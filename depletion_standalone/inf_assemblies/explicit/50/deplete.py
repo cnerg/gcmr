@@ -4,7 +4,7 @@ from pathlib import Path
 from argparse import ArgumentParser
 
 
-def main(multiprocessing, num_procs=1):
+def main(num_procs):
     sim_path = Path(__file__).parent
 
     model = openmc.Model.from_xml(
@@ -13,7 +13,7 @@ def main(multiprocessing, num_procs=1):
         tallies=f"{sim_path}/tallies.xml",
         settings=f"{sim_path}/settings.xml",
     )
-    if not multiprocessing:
+    if (num_procs==1):
         openmc.deplete.pool.USE_MULTIPROCESSING = False
     else:
         openmc.deplete.pool.NUM_PROCESSES = num_procs
@@ -32,13 +32,6 @@ def main(multiprocessing, num_procs=1):
 if __name__ == "__main__":
     ap = ArgumentParser()
     ap.add_argument(
-        "-multiprocessing",
-        dest="mp",
-        type=bool,
-        default=True,
-        help="Whether to deplete with multiple processes",
-    )
-    ap.add_argument(
         "-n_procs",
         dest="np",
         type=int,
@@ -46,4 +39,4 @@ if __name__ == "__main__":
         help="number of processes to deplete with",
     )
     args = ap.parse_args()
-    main(args.mp, args.np)
+    main(args.np)
