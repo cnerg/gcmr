@@ -10,34 +10,28 @@ def infinite_asembly(
     n_refl_axial, n_act_axial, n_particles, inactive_batches, active_batches
 ):
     #### SYSTEM PARAMETERS ####
-    f = 100  # cm per m
+    cm_per_m = 100
     inlet_temp = specs.inlet_T  # K
     outlet_temp = specs.outlet_T  # K
     triso_radii = [
-        specs.kernel_radius * f,
-        specs.buffer_radius * f,
-        specs.PyC1_radius * f,
-        specs.SiC_radius * f,
+        specs.kernel_radius * cm_per_m,
+        specs.buffer_radius * cm_per_m,
+        specs.PyC1_radius * cm_per_m,
+        specs.SiC_radius * cm_per_m,
     ]  # cm
-    poison_radii = [specs.poison_kernel_radius * f, specs.buffer_poison_radius * f]
+    poison_radii = [specs.poison_kernel_radius * cm_per_m, specs.buffer_poison_radius * cm_per_m]
     # compact radii
-    r_triso_compact = specs.fuel_compact_radius * f  # cm
-    r_moderator = specs.moderator_compact_radius * f  # cm
-    d_coating = specs.Cr_thickness * f  # cm
-    d_envelope = specs.FeCrAl_thickness * f  # cm
-    r_poison_compact = specs.poison_compact_radius * f  # cm
-    r_coolant = specs.coolant_compact_radius * f  # cm
-    r_control = specs.control_compact_radius * f  # cm
+    r_triso_compact = specs.fuel_compact_radius * cm_per_m  # cm
+    r_moderator = specs.moderator_compact_radius * cm_per_m  # cm
+    d_coating = specs.Cr_thickness * cm_per_m  # cm
+    d_envelope = specs.FeCrAl_thickness * cm_per_m  # cm
+    r_poison_compact = specs.poison_compact_radius * cm_per_m  # cm
+    r_coolant = specs.coolant_compact_radius * cm_per_m  # cm
+    r_control = specs.control_compact_radius * cm_per_m  # cm
     # axial lengths
-    pin_lattice_pitch = specs.pin_lattice_pitch * f
-    H_act = specs.active_height * f
-    H_refl = specs.refl_height * f
-
-    # region boundaries: | lower reflector | core | upper reflector |
-    z_bottom_refl_low = 0  # cm
-    z_graphite_low = H_refl  # 20 cm
-    z_graphite_high = H_refl + H_act  # 180 cm
-    z_top_refl_high = z_graphite_high + H_refl  # 200 cm
+    pin_lattice_pitch = specs.pin_lattice_pitch * cm_per_m
+    H_act = specs.active_height * cm_per_m
+    H_refl = specs.refl_height * cm_per_m
 
     model = openmc.Model()
 
@@ -47,8 +41,8 @@ def infinite_asembly(
     reflector.set_density("g/cm3", 3.01)
     reflector.add_element("Be", 1.0)
     reflector.add_element("O", 1.0)
-    reflector.add_s_alpha_beta("c_Be_in_BeO", fraction=0.5)
-    reflector.add_s_alpha_beta("c_O_in_BeO", fraction=0.5)
+    reflector.add_s_alpha_beta("c_Be_in_BeO")
+    reflector.add_s_alpha_beta("c_O_in_BeO")
 
     # create coolant for inlet and outlet temperatures (and densities)
     inlet_coolant = openmc.Material(name="inlet_coolant")
@@ -130,6 +124,12 @@ def infinite_asembly(
     poison.depletable = True  # set depletable so boron can burnup
 
     #### GEOMETRY ####
+    # region boundaries: | lower reflector | core | upper reflector |
+    z_bottom_refl_low = 0  # cm
+    z_graphite_low = H_refl  # 20 cm
+    z_graphite_high = H_refl + H_act  # 180 cm
+    z_top_refl_high = z_graphite_high + H_refl  # 200 cm
+
     # heights
     z_lower_refl_heights = np.linspace(
         z_bottom_refl_low, z_graphite_low, n_refl_axial + 1
@@ -194,13 +194,13 @@ def infinite_asembly(
     )
 
     triso_centers = openmc.model.pack_spheres(
-        radius=specs.PyC2_radius * f,
+        radius=specs.PyC2_radius * cm_per_m,
         region=triso_region,
         pf=specs.triso_pf,
         seed=124848351,
     )
     trisos = [
-        openmc.model.TRISO(specs.PyC2_radius * f, triso_univ, center)
+        openmc.model.TRISO(specs.PyC2_radius * cm_per_m, triso_univ, center)
         for center in triso_centers
     ]
 
@@ -212,13 +212,13 @@ def infinite_asembly(
         trisos, LL_triso, triso_pitch, shape, graphite
     )
     poison_centers = openmc.model.pack_spheres(
-        radius=specs.PyC_poison_radius * f,
+        radius=specs.PyC_poison_radius * cm_per_m,
         region=poison_region,
         pf=specs.poison_pf,
         seed=124848351,
     )
     poisons = [
-        openmc.model.TRISO(specs.PyC_poison_radius * f, poison_univ, center)
+        openmc.model.TRISO(specs.PyC_poison_radius * cm_per_m, poison_univ, center)
         for center in poison_centers
     ]
 
@@ -575,10 +575,10 @@ def infinite_asembly(
     print(f"There are {N_TRISOs} TRISO particles per compact per axial layer")
     print(f"There are {N_poisons} poison particles per compact per axial layer")
     v_fuel_in_full_compact = (
-        4 / 3 * math.pi * math.pow(specs.kernel_radius * f, 3) * N_TRISOs * 3
+        4 / 3 * math.pi * math.pow(specs.kernel_radius * cm_per_m, 3) * N_TRISOs * 3
     )  # exploiting 3-way symmetry means each clone needs 3x volume
     v_poison_in_compact = (
-        4 / 3 * math.pi * math.pow(specs.poison_kernel_radius * f, 3) * N_poisons * 3
+        4 / 3 * math.pi * math.pow(specs.poison_kernel_radius * cm_per_m, 3) * N_poisons * 3
     )  # There are three poison compacts per layer
 
     geom_IDs = list(geometry.get_all_materials().keys())
