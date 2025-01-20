@@ -1,0 +1,61 @@
+import openmc
+import openmc.deplete
+from pathlib import Path
+from argparse import ArgumentParser
+
+
+def main(num_procs, power_fraction):
+    if power_fraction > 1 or power_fraction <= 0:
+        raise ValueError(
+            f"The power fraction supplied ({power_fraction}) must be greater than zero and less than or equal to one"
+        )
+
+    # this file is intended to be run via a symlink from gcmr/depletion_standalone/inf_assemblies/FUEL_REP/POWER where the XML files are found at FUEL_REP
+    sim_path = Path(__file__).parent.parent
+
+    model = openmc.Model.from_xml(
+        geometry=f"{sim_path}/geometry.xml",
+        materials=f"{sim_path}/materials.xml",
+        tallies=f"{sim_path}/tallies.xml",
+        settings=f"{sim_path}/settings.xml",
+    )
+    if num_procs > 1:
+        openmc.deplete.pool.NUM_PROCESSES = num_procs
+    else:
+        openmc.deplete.pool.USE_MULTIPROCESSING = False
+
+    operator = openmc.deplete.CoupledOperator(model, f"{sim_path}/casl_chain.xml")
+
+    # full power values
+    power = 225000  # W (full power)
+    time_steps = [1] * 5 + [5] * 3 + [15] * 3 + [60] * 30  #  timesteps
+    # in order to accrue the same burnup as full powere for each step at the given poweer
+    power = power * power_fraction
+    time_steps = [t / power_fraction for t in time_steps]
+    print(
+        f"This simulation will deplete at {power} W with the following time steps (units of days) {time_steps}"
+    )
+    integrator = openmc.deplete.CECMIntegrator(
+        operator, time_steps, power=power, timestep_units="d"
+    )
+    integrator.integrate(final_step=True, output=True)
+
+
+if __name__ == "__main__":
+    ap = ArgumentParser()
+    ap.add_argument(
+        "-n_procs",
+        dest="np",
+        type=int,
+        default=1,
+        help="number of processes to deplete with",
+    )
+    ap.add_argument(
+        "-power_fraction",
+        dest="power_fraction",
+        type=float,
+        default=1,
+        help="the fraction of full power (0,1] to deplete the fuel at",
+    )
+    args = ap.parse_args()
+    main(args.np, args.power_fraction)
