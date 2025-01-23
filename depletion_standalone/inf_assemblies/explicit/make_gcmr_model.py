@@ -19,7 +19,10 @@ def infinite_asembly(
         specs.PyC1_radius * cm_per_m,
         specs.SiC_radius * cm_per_m,
     ]  # cm
-    poison_radii = [specs.poison_kernel_radius * cm_per_m, specs.buffer_poison_radius * cm_per_m]
+    poison_radii = [
+        specs.poison_kernel_radius * cm_per_m,
+        specs.buffer_poison_radius * cm_per_m,
+    ]
     # compact radii
     r_triso_compact = specs.fuel_compact_radius * cm_per_m  # cm
     r_moderator = specs.moderator_compact_radius * cm_per_m  # cm
@@ -130,14 +133,8 @@ def infinite_asembly(
     z_graphite_high = H_refl + H_act  # 180 cm
     z_top_refl_high = z_graphite_high + H_refl  # 200 cm
 
-    # heights
-    z_lower_refl_heights = np.linspace(
-        z_bottom_refl_low, z_graphite_low, n_refl_axial + 1
-    )
+    # heights used to assign a temperature distribution in the core loop
     z_active_heights = np.linspace(z_graphite_low, z_graphite_high, n_act_axial + 1)
-    z_upper_refl_heights = np.linspace(
-        z_graphite_high, z_top_refl_high, n_refl_axial + 1
-    )
 
     # system bounding planes (need to duplicate interface planes to prevent the same surface being assigned different IDS and create define valid geometry)
     zplane_min = openmc.ZPlane(z0=z_bottom_refl_low, boundary_type="vacuum")
@@ -266,29 +263,26 @@ def infinite_asembly(
     lower_reflector_lattice.outer = lower_outer_BeO_universe
 
     # build lower reflector
-    for ref_layer in range(n_refl_axial):
-        reflector_compact = openmc.Cell(region=-coolant_cyl, fill=reflector)
-        reflector_compact.temperature = inlet_temp
-        outside_reflector_compact = openmc.Cell(region=+coolant_cyl, fill=reflector)
-        outside_reflector_compact.temperature = inlet_temp
-        reflector_universe = openmc.Universe(
-            cells=[reflector_compact, outside_reflector_compact]
+    for refl_layer in range(n_refl_axial):
+        reflector_universe = create_compact_universe(
+            [
+                (-coolant_cyl, reflector, inlet_temp),
+                (+coolant_cyl, reflector, inlet_temp),
+            ]
         )
-
-        coolant_cell = openmc.Cell(region=-coolant_cyl, fill=inlet_coolant)
-        coolant_cell.temperature = inlet_temp
-        outside_coolant_reflector = openmc.Cell(region=+coolant_cyl, fill=reflector)
-        outside_coolant_reflector.temperature = inlet_temp
-        coolant_universe = openmc.Universe(
-            cells=[coolant_cell, outside_coolant_reflector]
+        coolant_universe = create_compact_universe(
+            [
+                (-coolant_cyl, inlet_coolant, inlet_temp),
+                (+coolant_cyl, reflector, inlet_temp),
+            ]
         )
         # fmt: off
         central_ring = [ reflector_universe ]
-        ring_1 = [ reflector_universe ] * 6
-        ring_2 = [ reflector_universe, coolant_universe ] * 6
-        ring_3 = [ coolant_universe, reflector_universe, reflector_universe ] * 6
-        ring_4 = [ reflector_universe,    reflector_universe, coolant_universe, reflector_universe ] * 6
-        ring_5 = [ reflector_universe, coolant_universe, reflector_universe, reflector_universe, coolant_universe ] * 6
+        ring_1 = multiphysics_ring_list([(reflector_universe, False)]*6, ring=1)
+        ring_2 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, False)] * 6, ring=2)
+        ring_3 = multiphysics_ring_list([(coolant_universe, False), (reflector_universe, False), (reflector_universe, False)] * 6, ring=3)
+        ring_4 = multiphysics_ring_list([(reflector_universe, False), (reflector_universe, False), (coolant_universe, False), (reflector_universe, False) ] * 6, ring=4)
+        ring_5 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, False), (reflector_universe, False), (reflector_universe, False), (coolant_universe, False)] * 6, ring=5)
         # fmt: on
 
         # append the list of universes for each layer so the final lattice unvierse list of lists is properly populated
@@ -334,7 +328,7 @@ def infinite_asembly(
         # grab Z midpoint and bounding planes for this axial section
         z_mid = 0.5 * (z_active_heights[core_layer] + z_active_heights[core_layer + 1])
 
-        # coolant at thsi layer
+        # create a new coolant material for this layer/temperaure
         coolant = openmc.Material(name=f"coolant_{z_mid}")
         T_coolant_mid = coolant_temp(
             inlet_temp, outlet_temp, H_act, z_mid - z_graphite_low
@@ -348,61 +342,37 @@ def infinite_asembly(
         control_rod_He.set_density("g/cm3", coolant_density(T_control))
         control_rod_He.add_element("He", 1.0)
 
-        # create fuel universe with randomly generated TRISO in graphite
-        fuel_compact = openmc.Cell(region=-fuel_cyl, fill=triso_lattice)
-        fuel_compact.temperature = T_coolant_mid
-        outside_fuel_graphite = openmc.Cell(region=+fuel_cyl, fill=graphite)
-        outside_fuel_graphite.temperature = T_coolant_mid
-        fuel_universe = openmc.Universe(cells=[fuel_compact, outside_fuel_graphite])
-
-        # create poison universe with randomly generated poison particles in graphite
-        poison_compact = openmc.Cell(region=poison_region, fill=poison_lattice)
-        poison_compact.temperature = T_coolant_mid
-        outside_poison_graphite = openmc.Cell(region=+poison_cyl, fill=graphite)
-        outside_poison_graphite.temperature = T_coolant_mid
-        poison_universe = openmc.Universe(
-            cells=[poison_compact, outside_poison_graphite]
-        )
-
-        moderator_compact = openmc.Cell(region=-moderator_cyl, fill=moderator)
-        moderator_compact.temperature = T_coolant_mid
-        coating_compact = openmc.Cell(
-            region=+moderator_cyl & -coating_boudnary, fill=chromium
-        )
-        coating_compact.temperature = T_coolant_mid
-        envelope_compact = openmc.Cell(
-            region=+coating_boudnary & -envelope_boundary, fill=envelope
-        )
-        envelope_compact.temperature = T_coolant_mid
-        outside_envelope_graphite = openmc.Cell(
-            region=+envelope_boundary, fill=graphite
-        )
-        outside_envelope_graphite.temperature = T_coolant_mid
-        moderator_universe = openmc.Universe(
-            cells=[
-                moderator_compact,
-                envelope_compact,
-                coating_compact,
-                outside_envelope_graphite,
+        fuel_universe = create_compact_universe(
+            [
+                (-fuel_cyl, triso_lattice, T_coolant_mid),
+                (+fuel_cyl, graphite, T_coolant_mid),
             ]
         )
-
-        # define coolant universe
-        coolant_cell = openmc.Cell(region=-coolant_cyl, fill=coolant)
-        coolant_cell.temperature = T_coolant_mid
-        outside_coolant_graphite = openmc.Cell(region=+coolant_cyl, fill=graphite)
-        outside_coolant_graphite.temperature = T_coolant_mid
-        coolant_universe = openmc.Universe(
-            cells=[coolant_cell, outside_coolant_graphite]
+        poison_universe = create_compact_universe(
+            [
+                (-poison_cyl, poison_lattice, T_coolant_mid),
+                (+poison_cyl, graphite, T_coolant_mid),
+            ]
         )
-
-        # define control rod universe
-        control_rod_cell = openmc.Cell(region=-control_cyl, fill=control_rod_He)
-        control_rod_cell.temperature = T_control
-        outside_control_graphite = openmc.Cell(region=+control_cyl, fill=graphite)
-        outside_control_graphite.temperature = T_coolant_mid
-        control_rod_universe = openmc.Universe(
-            cells=[control_rod_cell, outside_control_graphite]
+        moderator_universe = create_compact_universe(
+            [
+                (-moderator_cyl, moderator, T_coolant_mid),
+                (+moderator_cyl & -coating_boudnary, chromium, T_coolant_mid),
+                (+coating_boudnary & -envelope_boundary, envelope, T_coolant_mid),
+                (+envelope_boundary, graphite, T_coolant_mid),
+            ]
+        )
+        coolant_universe = create_compact_universe(
+            [
+                (-coolant_cyl, coolant, T_coolant_mid),
+                (+coolant_cyl, graphite, T_coolant_mid),
+            ]
+        )
+        control_rod_universe = create_compact_universe(
+            [
+                (-control_cyl, control_rod_He, T_control),
+                (+control_cyl, graphite, T_coolant_mid),
+            ]
         )
 
         # below is the set of lists composing the rings of the hexagonal lattice
@@ -415,62 +385,49 @@ def infinite_asembly(
         f_2  = fuel_universe.clone(clone_materials=True, clone_regions=False)
         whole_fuel_cells.append(f_1.get_all_materials().keys())
         whole_fuel_cells.append(f_2.get_all_materials().keys())
-        active_ring_1 = [ f_1, f_2,
-                          f_1, f_2,
-                          f_1, f_2]
+        active_ring_1 = multiphysics_ring_list([(f_1, False),(f_2, False)]*3, ring=1)
+
         f_3  = fuel_universe.clone(clone_materials=True, clone_regions=False)
         f_4  = fuel_universe.clone(clone_materials=True, clone_regions=False)
-        # assign volume to fuel comapcts
         whole_fuel_cells.append(f_3.get_all_materials().keys())
         whole_fuel_cells.append(f_4.get_all_materials().keys())
-        active_ring_2 = [ f_3, coolant_universe, f_4, coolant_universe,
-                          f_3, coolant_universe, f_4, coolant_universe,
-                          f_3, coolant_universe, f_4, coolant_universe
-                        ]
+        active_ring_2 = multiphysics_ring_list([(f_3, False), (coolant_universe, False), (f_4, False), (coolant_universe, False)]*3, ring=2)
+
         f_5  = fuel_universe.clone(clone_materials=True, clone_regions=False)
         f_6  = fuel_universe.clone(clone_materials=True, clone_regions=False)
-        # assign volume to fuel comapcts
         whole_fuel_cells.append(f_5.get_all_materials().keys())
         whole_fuel_cells.append(f_6.get_all_materials().keys())
         burnable_abs_cells.append(poison_universe.get_all_materials().keys())
-        active_ring_3 = [ coolant_universe, f_5, poison_universe, coolant_universe, f_6, moderator_universe,
-                          coolant_universe, f_5, poison_universe, coolant_universe, f_6, moderator_universe,
-                          coolant_universe, f_5, poison_universe, coolant_universe, f_6, moderator_universe
-                        ]
+        active_ring_3 = multiphysics_ring_list([(coolant_universe, False), (f_5, False), (poison_universe, False), (coolant_universe, False), (f_6, False), (moderator_universe, False)]*3, ring=3)
+
         f_7  = fuel_universe.clone(clone_materials=True, clone_regions=False)
         f_8  = fuel_universe.clone(clone_materials=True, clone_regions=False)
         f_9  = fuel_universe.clone(clone_materials=True, clone_regions=False)
         f_10 = fuel_universe.clone(clone_materials=True, clone_regions=False)
         f_11 = fuel_universe.clone(clone_materials=True, clone_regions=False)
         f_12 = fuel_universe.clone(clone_materials=True, clone_regions=False)
-        # assign volume to fuel comapcts
         whole_fuel_cells.append(f_7.get_all_materials().keys())
         whole_fuel_cells.append(f_8.get_all_materials().keys())
         whole_fuel_cells.append(f_9.get_all_materials().keys())
         whole_fuel_cells.append(f_10.get_all_materials().keys())
         whole_fuel_cells.append(f_11.get_all_materials().keys())
         whole_fuel_cells.append(f_12.get_all_materials().keys())
-        active_ring_4 = [ f_7, f_8, coolant_universe, f_9, f_10, f_11, coolant_universe, f_12,
-                          f_7, f_8, coolant_universe, f_9, f_10, f_11, coolant_universe, f_12,
-                          f_7, f_8, coolant_universe, f_9, f_10, f_11, coolant_universe, f_12
-                        ]
+        active_ring_4 = multiphysics_ring_list([(f_7, False), (f_8, False), (coolant_universe, False), (f_9, False), (f_10, False), (f_11, False), (coolant_universe, False), (f_12, False)]*3, ring=4)
+
         f_13 = fuel_universe.clone(clone_materials=True, clone_regions=False)
         f_14 = fuel_universe.clone(clone_materials=True, clone_regions=False)
         f_15 = fuel_universe.clone(clone_materials=True, clone_regions=False)
         f_16 = fuel_universe.clone(clone_materials=True, clone_regions=False)
         f_17 = fuel_universe.clone(clone_materials=True, clone_regions=False)
         f_18 = fuel_universe.clone(clone_materials=True, clone_regions=False)
-        # assign volume to fuel comapcts
+        # assign volume to fuel comapcts which are clipped and therefore not full volume in the infinite assembly model
         third_fuel_cells.append(f_13.get_all_materials().keys())  # f_13 is on the points of the outer rim, so 1/3
         half_fuel_cells.append(f_14.get_all_materials().keys()) # f_14 is on the edge of the outer rim, so 1/2
         half_fuel_cells.append(f_15.get_all_materials().keys()) # f_15 is on the edge of the outer rim, so 1/2
         third_fuel_cells.append(f_16.get_all_materials().keys())  # f_16 is on the points of the outer rim, so 1/3
         half_fuel_cells.append(f_17.get_all_materials().keys()) # f_17 is on the edge of the outer rim, so 1/2
         half_fuel_cells.append(f_18.get_all_materials().keys()) # f_18 is on the edge of the outer rim, so 1/2
-        active_ring_5 = [ f_13, coolant_universe, f_14, f_15, coolant_universe, f_16, coolant_universe, f_17, f_18, coolant_universe,
-                          f_13, coolant_universe, f_14, f_15, coolant_universe, f_16, coolant_universe, f_17, f_18, coolant_universe,
-                          f_13, coolant_universe, f_14, f_15, coolant_universe, f_16, coolant_universe, f_17, f_18, coolant_universe
-                        ]
+        active_ring_5 = multiphysics_ring_list([(f_13, False), (coolant_universe, False), (f_14, False), (f_15, False), (coolant_universe, False), (f_16, False), (coolant_universe, False), (f_17, False), (f_18, False), (coolant_universe, False)]*3, ring=5)
         # fmt: on
         core_universes.append(
             [
@@ -500,50 +457,32 @@ def infinite_asembly(
 
     # build upper reflector
     for refl_layer in range(n_refl_axial):
-        reflector_compact = openmc.Cell(
-            region=-coolant_cyl,
-            fill=reflector,
-        )
-        reflector_compact.temperature = outlet_temp
-        outside_reflector_compact = openmc.Cell(
-            region=+coolant_cyl,
-            fill=reflector,
-        )
-        outside_reflector_compact.temperature = outlet_temp
-        reflector_universe = openmc.Universe(
-            cells=[reflector_compact, outside_reflector_compact]
+        reflector_universe = create_compact_universe(
+            [
+                (-coolant_cyl, reflector, outlet_temp),
+                (+coolant_cyl, reflector, outlet_temp),
+            ]
         )
 
-        # define coolant universe
-        coolant_cell = openmc.Cell(
-            region=-coolant_cyl,
-            fill=outlet_coolant,
+        coolant_universe = create_compact_universe(
+            [
+                (-coolant_cyl, outlet_coolant, outlet_temp),
+                (+coolant_cyl, reflector, outlet_temp),
+            ]
         )
-        coolant_cell.temperature = outlet_temp
-        outside_upper_coolant_reflector = openmc.Cell(
-            region=+coolant_cyl,
-            fill=reflector,
-        )
-        outside_upper_coolant_reflector.temperature = outlet_temp
-        upper_coolant_universe = openmc.Universe(
-            cells=[coolant_cell, outside_upper_coolant_reflector]
-        )
-
-        # define control rod universe for the part that comes through the upper reflector
-        control_rod_cell = openmc.Cell(region=-control_cyl, fill=poison)
-        control_rod_cell.temperature = outlet_temp
-        outside_control_beo = openmc.Cell(region=+control_cyl, fill=reflector)
-        outside_control_beo.temperature = outlet_temp
-        upper_control_rod_universe = openmc.Universe(
-            cells=[control_rod_cell, outside_control_beo]
+        upper_control_rod_universe = create_compact_universe(
+            [
+                (-control_cyl, poison, outlet_temp),
+                (+control_cyl, reflector, outlet_temp),
+            ]
         )
         # fmt: off
-        ring_5 = [ reflector_universe, upper_coolant_universe, reflector_universe, reflector_universe, upper_coolant_universe] * 6
-        ring_4 = [ reflector_universe, reflector_universe, upper_coolant_universe,reflector_universe ] * 6
-        ring_3 = [ upper_coolant_universe, reflector_universe, reflector_universe] * 6
-        ring_2 = [reflector_universe, upper_coolant_universe] * 6
-        ring_1 = [reflector_universe] * 6
         central_ring = [upper_control_rod_universe]
+        ring_1 = multiphysics_ring_list([(reflector_universe, False)]*6, ring=1)
+        ring_2 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, False)] * 6, ring=2)
+        ring_3 = multiphysics_ring_list([(coolant_universe, False), (reflector_universe, False), (reflector_universe, False)] * 6, ring=3)
+        ring_4 = multiphysics_ring_list([(reflector_universe, False), (reflector_universe, False), (coolant_universe, False), (reflector_universe, False) ] * 6, ring=4)
+        ring_5 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, False), (reflector_universe, False), (reflector_universe, False), (coolant_universe, False)] * 6, ring=5)
         # fmt: on
 
         upper_refl_universes.append(
@@ -574,14 +513,10 @@ def infinite_asembly(
     N_poisons = len(poisons)  # number of poison particles in a fuel compact per layer
     print(f"There are {N_TRISOs} TRISO particles per compact per axial layer")
     print(f"There are {N_poisons} poison particles per compact per axial layer")
-    v_fuel_in_full_compact = (
-        4 / 3 * math.pi * math.pow(specs.kernel_radius * cm_per_m, 3) * N_TRISOs * 3
-    )  # exploiting 3-way symmetry means each clone needs 3x volume
-    v_poison_in_compact = (
-        4 / 3 * math.pi * math.pow(specs.poison_kernel_radius * cm_per_m, 3) * N_poisons * 3
-    )  # There are three poison compacts per layer
-
-    geom_IDs = list(geometry.get_all_materials().keys())
+    # fmt: off
+    v_fuel_in_full_compact = 4 / 3 * math.pi * math.pow(specs.kernel_radius * cm_per_m, 3) * N_TRISOs * 3 # exploiting 3-way symmetry means each clone needs 3x volume
+    v_poison_in_compact = 4 / 3 * math.pi * math.pow(specs.poison_kernel_radius * cm_per_m, 3) * N_poisons * 3 # deplete all 3 poisons per layer together
+    # fmt: on
     poison_IDs = sum([list(mat_dict) for mat_dict in burnable_abs_cells], [])
     whole_mat_IDs = sum([list(mat_dict) for mat_dict in whole_fuel_cells], [])
     half_mat_IDs = sum([list(mat_dict) for mat_dict in half_fuel_cells], [])
@@ -641,6 +576,67 @@ def infinite_asembly(
     model.settings = settings
 
     return model
+
+
+def multiphysics_ring_list(univ_clone_tuple_list, ring):
+    """
+    This function accepts a list of tuples where the first entry is an openmc.Universe object and the second is a boolean whether or not to clone this universe before adding it to the list for a given ring.
+    Parameters
+    ----------
+    univ_clone_tuple_list : list of (openmc.Universe, clone) tuples
+    ring: integer specifying which ring a list is being created for
+
+    Returns
+    _______
+    list of openmc.Universe objects
+    """
+    if isinstance(ring, int) and ring > 0:
+        # rings increase length in intervals of 6
+        num_univs = ring * 6
+    else:
+        raise ValueError("The ring number must be an integer one or greater.")
+    ring_list = []
+    for univ, clone in univ_clone_tuple_list:
+        if clone:
+            cloned_univ = univ.clone()
+            ring_list.append(cloned_univ)
+        else:
+            ring_list.append(univ)
+    if len(ring_list) != num_univs:
+        raise ValueError(
+            f"The number of universes supplied for the given ring number (ring {ring}) is incorrect. It should be {num_univs} however {len(ring_list)} were supplied"
+        )
+    return ring_list
+
+
+def create_compact_universe(tuple_list=[]):
+    """
+    Creates a universe for a given tuples list of (region, fill, temp) tuples. The regions, ordered from inner most to outer most, represent the spaces between surfaces containing each other and are paired with the material and temperature of that region.
+
+    For example, consider the surfaces S0, S1, ..., SN in which S1 contians S0, S2 contains S1, and so on. Define the region R0 as the space inside S0, R1 as the space between S0 and S1, R2 as the space between S2 and S1 and so on with corresponding fills F0, F1, F2, ... at temperatures T0, T1, T2, ... .
+
+    This funciton would return a universe created from a list of cells with the following tuples of properties (R0,F0,T0), (R1,F1,T1), (R2,F2,T2), and so on
+
+
+    Parameters
+    ----------
+    tuple_list : list of (region, fill, temp) tuples
+
+    Returns
+    _______
+    openmc.Universe object
+    """
+    if len(tuple_list) != 0 and all(len(tup) == 3 for tup in tuple_list):
+        cells = []
+    else:
+        print(f"supplied a list of {tuple_list}")
+        raise TypeError("At least one tuple in the tuple list has the incorrect size")
+
+    for region, fill, temp in tuple_list:
+        Cell = openmc.Cell(region=region, fill=fill)
+        Cell.temperature = temp
+        cells.append(Cell)
+    return openmc.Universe(cells=cells)
 
 
 def coolant_temp(t_in, t_out, l, z):
