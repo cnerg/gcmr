@@ -375,59 +375,41 @@ def infinite_asembly(
             ]
         )
 
-        # below is the set of lists composing the rings of the hexagonal lattice
-        # exploit three-way symmetry with the .clone() to make a clone for each unique position in the rings
-        # divide the number of fuel compacts per ring by 3 to get the unique number of fuel compacts
-        # e.g. ring 1 has 6 compacts, so 2 unique compacts. ring 4 has 18 compacts, so 6 unique compacts
+        # below are the ring lists defining the compacts in the hexagonal lattice
+        # each fuel compact is added to a list depending on if the full, half, or third of the compact is in the geometry
+
+        # populate list of fuel universes for 3-way symmetry
+        # 18 points representing the 54 total total fuel compacts, 1 representing 3 total poison compacts
+        n_fuel_compacts = 18
+        f = []
+        f.append(fuel_universe)
+
+        # append first fuel and poison materials to their lists
+        whole_fuel_cells.append(f[0].get_all_materials().keys())
+        burnable_abs_cells.append(poison_universe.get_all_materials().keys())
+
+        for fuel_idx in range(1, n_fuel_compacts):
+            f.append(fuel_universe.clone(clone_materials=True, clone_regions=False))
+            if fuel_idx in [13, 14, 16, 17]:
+                # compacts on hexagonal edge
+                half_fuel_cells.append(f[fuel_idx].get_all_materials().keys())
+            elif fuel_idx in [12, 15]:
+                # compacts at hex points
+                third_fuel_cells.append(f[fuel_idx].get_all_materials().keys())
+            else:
+                # internal compacts
+                whole_fuel_cells.append(f[fuel_idx].get_all_materials().keys())
         # fmt: off
         central_ring  = [ control_rod_universe ]
-        f_1  = fuel_universe
-        f_2  = fuel_universe.clone(clone_materials=True, clone_regions=False)
-        whole_fuel_cells.append(f_1.get_all_materials().keys())
-        whole_fuel_cells.append(f_2.get_all_materials().keys())
-        active_ring_1 = multiphysics_ring_list([(f_1, False),(f_2, False)]*3, ring=1)
+        active_ring_1 = multiphysics_ring_list([(f[0], False),(f[1], False)]*3, ring=1)
 
-        f_3  = fuel_universe.clone(clone_materials=True, clone_regions=False)
-        f_4  = fuel_universe.clone(clone_materials=True, clone_regions=False)
-        whole_fuel_cells.append(f_3.get_all_materials().keys())
-        whole_fuel_cells.append(f_4.get_all_materials().keys())
-        active_ring_2 = multiphysics_ring_list([(f_3, False), (coolant_universe, False), (f_4, False), (coolant_universe, False)]*3, ring=2)
+        active_ring_2 = multiphysics_ring_list([(f[2], False), (coolant_universe, False), (f[3], False), (coolant_universe, False)]*3, ring=2)
 
-        f_5  = fuel_universe.clone(clone_materials=True, clone_regions=False)
-        f_6  = fuel_universe.clone(clone_materials=True, clone_regions=False)
-        whole_fuel_cells.append(f_5.get_all_materials().keys())
-        whole_fuel_cells.append(f_6.get_all_materials().keys())
-        burnable_abs_cells.append(poison_universe.get_all_materials().keys())
-        active_ring_3 = multiphysics_ring_list([(coolant_universe, False), (f_5, False), (poison_universe, False), (coolant_universe, False), (f_6, False), (moderator_universe, False)]*3, ring=3)
+        active_ring_3 = multiphysics_ring_list([(coolant_universe, False), (f[4], False), (poison_universe, False), (coolant_universe, False), (f[5], False), (moderator_universe, False)]*3, ring=3)
 
-        f_7  = fuel_universe.clone(clone_materials=True, clone_regions=False)
-        f_8  = fuel_universe.clone(clone_materials=True, clone_regions=False)
-        f_9  = fuel_universe.clone(clone_materials=True, clone_regions=False)
-        f_10 = fuel_universe.clone(clone_materials=True, clone_regions=False)
-        f_11 = fuel_universe.clone(clone_materials=True, clone_regions=False)
-        f_12 = fuel_universe.clone(clone_materials=True, clone_regions=False)
-        whole_fuel_cells.append(f_7.get_all_materials().keys())
-        whole_fuel_cells.append(f_8.get_all_materials().keys())
-        whole_fuel_cells.append(f_9.get_all_materials().keys())
-        whole_fuel_cells.append(f_10.get_all_materials().keys())
-        whole_fuel_cells.append(f_11.get_all_materials().keys())
-        whole_fuel_cells.append(f_12.get_all_materials().keys())
-        active_ring_4 = multiphysics_ring_list([(f_7, False), (f_8, False), (coolant_universe, False), (f_9, False), (f_10, False), (f_11, False), (coolant_universe, False), (f_12, False)]*3, ring=4)
+        active_ring_4 = multiphysics_ring_list([(f[6], False), (f[7], False), (coolant_universe, False), (f[8], False), (f[9], False), (f[10], False), (coolant_universe, False), (f[11], False)]*3, ring=4)
 
-        f_13 = fuel_universe.clone(clone_materials=True, clone_regions=False)
-        f_14 = fuel_universe.clone(clone_materials=True, clone_regions=False)
-        f_15 = fuel_universe.clone(clone_materials=True, clone_regions=False)
-        f_16 = fuel_universe.clone(clone_materials=True, clone_regions=False)
-        f_17 = fuel_universe.clone(clone_materials=True, clone_regions=False)
-        f_18 = fuel_universe.clone(clone_materials=True, clone_regions=False)
-        # assign volume to fuel comapcts which are clipped and therefore not full volume in the infinite assembly model
-        third_fuel_cells.append(f_13.get_all_materials().keys())  # f_13 is on the points of the outer rim, so 1/3
-        half_fuel_cells.append(f_14.get_all_materials().keys()) # f_14 is on the edge of the outer rim, so 1/2
-        half_fuel_cells.append(f_15.get_all_materials().keys()) # f_15 is on the edge of the outer rim, so 1/2
-        third_fuel_cells.append(f_16.get_all_materials().keys())  # f_16 is on the points of the outer rim, so 1/3
-        half_fuel_cells.append(f_17.get_all_materials().keys()) # f_17 is on the edge of the outer rim, so 1/2
-        half_fuel_cells.append(f_18.get_all_materials().keys()) # f_18 is on the edge of the outer rim, so 1/2
-        active_ring_5 = multiphysics_ring_list([(f_13, False), (coolant_universe, False), (f_14, False), (f_15, False), (coolant_universe, False), (f_16, False), (coolant_universe, False), (f_17, False), (f_18, False), (coolant_universe, False)]*3, ring=5)
+        active_ring_5 = multiphysics_ring_list([(f[12], False), (coolant_universe, False), (f[13], False), (f[14], False), (coolant_universe, False), (f[15], False), (coolant_universe, False), (f[16], False), (f[17], False), (coolant_universe, False)]*3, ring=5)
         # fmt: on
         core_universes.append(
             [
@@ -695,14 +677,16 @@ def main():
 
     ap = ArgumentParser()
     ap.add_argument(
-        "-n_refl",
+        "-nr",
+        "--n_refl",
         dest="n_refl_axial",
         type=int,
         default=2,
         help="Number of axial cell divisions for each reflector: default 2 per reflector",
     )
     ap.add_argument(
-        "-n_act",
+        "-na",
+        "--n_act",
         dest="n_act_axial",
         type=int,
         default=8,
@@ -710,6 +694,7 @@ def main():
     )
     ap.add_argument(
         "-p",
+        "--n_particles",
         dest="n_particles",
         type=int,
         default=5000,
@@ -717,6 +702,7 @@ def main():
     )
     ap.add_argument(
         "-i",
+        "--n_inactive",
         dest="n_inactive",
         type=int,
         default=50,
@@ -724,6 +710,7 @@ def main():
     )
     ap.add_argument(
         "-a",
+        "--n_active",
         dest="n_active",
         type=int,
         default=100,
