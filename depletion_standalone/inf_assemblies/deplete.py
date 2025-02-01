@@ -44,14 +44,16 @@ def main(num_procs, power_fraction):
 if __name__ == "__main__":
     ap = ArgumentParser()
     ap.add_argument(
-        "-n_procs",
+        "-np",
+        "--n_procs",
         dest="np",
         type=int,
         default=1,
         help="number of processes to deplete with",
     )
     ap.add_argument(
-        "-power_fraction",
+        "-pf",
+        "--power_fraction",
         dest="power_fraction",
         type=float,
         default=1,

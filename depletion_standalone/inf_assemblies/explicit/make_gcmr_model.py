@@ -9,32 +9,6 @@ from argparse import ArgumentParser
 def infinite_asembly(
     n_refl_axial, n_act_axial, n_particles, inactive_batches, active_batches
 ):
-    #### SYSTEM PARAMETERS ####
-    cm_per_m = 100
-    inlet_temp = specs.inlet_T  # K
-    outlet_temp = specs.outlet_T  # K
-    triso_radii = [
-        specs.kernel_radius * cm_per_m,
-        specs.buffer_radius * cm_per_m,
-        specs.PyC1_radius * cm_per_m,
-        specs.SiC_radius * cm_per_m,
-    ]  # cm
-    poison_radii = [
-        specs.poison_kernel_radius * cm_per_m,
-        specs.buffer_poison_radius * cm_per_m,
-    ]
-    # compact radii
-    r_triso_compact = specs.fuel_compact_radius * cm_per_m  # cm
-    r_moderator = specs.moderator_compact_radius * cm_per_m  # cm
-    d_coating = specs.Cr_thickness * cm_per_m  # cm
-    d_envelope = specs.FeCrAl_thickness * cm_per_m  # cm
-    r_poison_compact = specs.poison_compact_radius * cm_per_m  # cm
-    r_coolant = specs.coolant_compact_radius * cm_per_m  # cm
-    r_control = specs.control_compact_radius * cm_per_m  # cm
-    # axial lengths
-    pin_lattice_pitch = specs.pin_lattice_pitch * cm_per_m
-    H_act = specs.active_height * cm_per_m
-    H_refl = specs.refl_height * cm_per_m
 
     model = openmc.Model()
 
@@ -49,11 +23,11 @@ def infinite_asembly(
 
     # create coolant for inlet and outlet temperatures (and densities)
     inlet_coolant = openmc.Material(name="inlet_coolant")
-    inlet_coolant.set_density("g/cm3", coolant_density(inlet_temp))
+    inlet_coolant.set_density("g/cm3", coolant_density(specs.inlet_T))
     inlet_coolant.add_element("He", 1.0)
 
     outlet_coolant = openmc.Material(name="outlet_coolant")
-    outlet_coolant.set_density("g/cm3", coolant_density(outlet_temp))
+    outlet_coolant.set_density("g/cm3", coolant_density(specs.outlet_T))
     outlet_coolant.add_element("He", 1.0)
 
     # Fuel
@@ -129,9 +103,9 @@ def infinite_asembly(
     #### GEOMETRY ####
     # region boundaries: | lower reflector | core | upper reflector |
     z_bottom_refl_low = 0  # cm
-    z_graphite_low = H_refl  # 20 cm
-    z_graphite_high = H_refl + H_act  # 180 cm
-    z_top_refl_high = z_graphite_high + H_refl  # 200 cm
+    z_graphite_low = specs.refl_height  # 20 cm
+    z_graphite_high = z_graphite_low + specs.active_height  # 180 cm
+    z_top_refl_high = z_graphite_high + specs.refl_height  # 200 cm
 
     # heights used to assign a temperature distribution in the core loop
     z_active_heights = np.linspace(z_graphite_low, z_graphite_high, n_act_axial + 1)
@@ -145,22 +119,37 @@ def infinite_asembly(
     zplane_max = openmc.ZPlane(z0=z_top_refl_high, boundary_type="vacuum")
 
     # define cylinders for each compact
-    fuel_cyl = openmc.ZCylinder(r=r_triso_compact)
-    poison_cyl = openmc.ZCylinder(r=r_poison_compact)
-    coolant_cyl = openmc.ZCylinder(r=r_coolant)
-    moderator_cyl = openmc.ZCylinder(r=r_moderator)
-    coating_boudnary = openmc.ZCylinder(r=r_moderator + d_coating)
-    envelope_boundary = openmc.ZCylinder(r=r_moderator + d_coating + d_envelope)
-    control_cyl = openmc.ZCylinder(r=r_control)
+    fuel_cyl = openmc.ZCylinder(r=specs.fuel_compact_radius)
+    poison_cyl = openmc.ZCylinder(r=specs.poison_compact_radius)
+    coolant_cyl = openmc.ZCylinder(r=specs.coolant_compact_radius)
+    moderator_cyl = openmc.ZCylinder(r=specs.moderator_compact_radius)
+    coating_boudnary = openmc.ZCylinder(
+        r=specs.moderator_compact_radius + specs.Cr_thickness
+    )
+    envelope_boundary = openmc.ZCylinder(
+        r=specs.moderator_compact_radius + specs.Cr_thickness + specs.FeCrAl_thickness
+    )
+    control_cyl = openmc.ZCylinder(r=specs.control_compact_radius)
 
     # create components for 3D lattice element bounds
-    dz_core = H_act / n_act_axial
-    dz_refl = H_refl / n_refl_axial
+    dz_core = specs.active_height / n_act_axial
+    dz_refl = specs.refl_height / n_refl_axial
 
     # the bounds of this region need to correpond to the lattice element
     # the center of triso_region maps to the center of the lattice element
     core_lattice_elem_lower_bound = openmc.ZPlane(z0=-dz_core / 2)
     core_lattice_elem_upper_bound = openmc.ZPlane(z0=dz_core / 2)
+
+    triso_radii = [
+        specs.kernel_radius,
+        specs.buffer_radius,
+        specs.PyC1_radius,
+        specs.SiC_radius,
+    ]
+    poison_radii = [
+        specs.poison_kernel_radius,
+        specs.buffer_poison_radius,
+    ]
 
     # create poison particle universe
     poison_spheres = [openmc.Sphere(r=r) for r in poison_radii]
@@ -191,13 +180,13 @@ def infinite_asembly(
     )
 
     triso_centers = openmc.model.pack_spheres(
-        radius=specs.PyC2_radius * cm_per_m,
+        radius=specs.PyC2_radius,
         region=triso_region,
         pf=specs.triso_pf,
         seed=124848351,
     )
     trisos = [
-        openmc.model.TRISO(specs.PyC2_radius * cm_per_m, triso_univ, center)
+        openmc.model.TRISO(specs.PyC2_radius, triso_univ, center)
         for center in triso_centers
     ]
 
@@ -209,13 +198,13 @@ def infinite_asembly(
         trisos, LL_triso, triso_pitch, shape, graphite
     )
     poison_centers = openmc.model.pack_spheres(
-        radius=specs.PyC_poison_radius * cm_per_m,
+        radius=specs.PyC_poison_radius,
         region=poison_region,
         pf=specs.poison_pf,
         seed=124848351,
     )
     poisons = [
-        openmc.model.TRISO(specs.PyC_poison_radius * cm_per_m, poison_univ, center)
+        openmc.model.TRISO(specs.PyC_poison_radius, poison_univ, center)
         for center in poison_centers
     ]
 
@@ -229,51 +218,50 @@ def infinite_asembly(
         poisons, LL_poison, poison_pitch, shape, graphite
     )
 
-    # create the hexagonal prismatic region to bound each lattice
-    lr_hex_boundary_region = openmc.model.HexagonalPrism(
-        edge_length=5 * pin_lattice_pitch, orientation="y", boundary_type="periodic"
-    )
-    core_hex_boundary_region = openmc.model.HexagonalPrism(
-        edge_length=5 * pin_lattice_pitch, orientation="y", boundary_type="periodic"
-    )
-    ur_hex_boundary_region = openmc.model.HexagonalPrism(
-        edge_length=5 * pin_lattice_pitch, orientation="y", boundary_type="periodic"
-    )
+    hex_boundary_regions = {}
+    for axial_region in ["lr", "core", "ur"]:
+        hex_boundary_regions[axial_region] = openmc.model.HexagonalPrism(
+            edge_length=5 * specs.pin_lattice_pitch,
+            orientation="y",
+            boundary_type="periodic",
+        )
 
     # universe lists to append for each lattice layer
     lower_refl_universes = []
     core_universes = []
     upper_refl_universes = []
 
-    # make outer BeO universe to give to lattice
-    lower_all_BeO_cell = openmc.Cell(fill=reflector)
-    lower_all_BeO_cell.temperature = inlet_temp
-    lower_outer_BeO_universe = openmc.Universe(cells=(lower_all_BeO_cell,))
-    upper_all_BeO_cell = openmc.Cell(fill=reflector)
-    upper_all_BeO_cell.temperature = outlet_temp
-    upper_outer_BeO_universe = openmc.Universe(cells=(upper_all_BeO_cell,))
+    outer_univs = {}
+    for axial_region, mat, temp in [
+        ("lower", reflector, specs.inlet_T),
+        ("core", graphite, (specs.inlet_T + specs.outlet_T) / 2),
+        ("upper", reflector, specs.outlet_T),
+    ]:
+        outer_cell = openmc.Cell(fill=mat)
+        outer_cell.temperature = temp
+        outer_univs[axial_region] = openmc.Universe(cells=(outer_cell,))
 
     # lower reflector hexagonal lattice
     lower_reflector_lattice = openmc.HexLattice()
     lower_reflector_lattice.pitch = (
-        pin_lattice_pitch,
+        specs.pin_lattice_pitch,
         dz_refl,
     )  # pin pitch within the lattice, dz_refl pitch between layers
     lower_reflector_lattice.center = (0.0, 0.0, z_graphite_low / 2)
-    lower_reflector_lattice.outer = lower_outer_BeO_universe
+    lower_reflector_lattice.outer = outer_univs["lower"]
 
     # build lower reflector
     for refl_layer in range(n_refl_axial):
         reflector_universe = create_compact_universe(
             [
-                (-coolant_cyl, reflector, inlet_temp),
-                (+coolant_cyl, reflector, inlet_temp),
+                (-coolant_cyl, reflector, specs.inlet_T),
+                (+coolant_cyl, reflector, specs.inlet_T),
             ]
         )
         coolant_universe = create_compact_universe(
             [
-                (-coolant_cyl, inlet_coolant, inlet_temp),
-                (+coolant_cyl, reflector, inlet_temp),
+                (-coolant_cyl, inlet_coolant, specs.inlet_T),
+                (+coolant_cyl, reflector, specs.inlet_T),
             ]
         )
         # fmt: off
@@ -299,7 +287,7 @@ def infinite_asembly(
 
     lower_reflector_lattice.universes = lower_refl_universes
     lower_refl_cell = openmc.Cell(
-        region=-lr_hex_boundary_region & +zplane_min & -zplane_lower_refl_max,
+        region=-hex_boundary_regions["lr"] & +zplane_min & -zplane_lower_refl_max,
         fill=lower_reflector_lattice,
     )
     # lists to store material IDs from compacts
@@ -308,20 +296,13 @@ def infinite_asembly(
     third_fuel_cells = []
     burnable_abs_cells = []
 
-    # make outer graphite universe to give to lattice
-    all_graphite_cell = openmc.Cell(fill=graphite)
-    all_graphite_cell.temperature = (
-        inlet_temp + outlet_temp
-    ) / 2  # TODO what temperature to put here?
-    outer_graphite_universe = openmc.Universe(cells=(all_graphite_cell,))
-
     core_lattice = openmc.HexLattice()
     core_lattice.pitch = (
-        pin_lattice_pitch,
+        specs.pin_lattice_pitch,
         dz_core,
     )  # pin pitch within the lattice, dz_core pitch between layers
     core_lattice.center = (0.0, 0.0, z_top_refl_high / 2)
-    core_lattice.outer = outer_graphite_universe
+    core_lattice.outer = outer_univs["core"]
 
     # build active core
     for core_layer in range(n_act_axial):
@@ -331,14 +312,14 @@ def infinite_asembly(
         # create a new coolant material for this layer/temperaure
         coolant = openmc.Material(name=f"coolant_{z_mid}")
         T_coolant_mid = coolant_temp(
-            inlet_temp, outlet_temp, H_act, z_mid - z_graphite_low
+            specs.inlet_T, specs.outlet_T, specs.active_height, z_mid - z_graphite_low
         )
         coolant.set_density("g/cm3", coolant_density(T_coolant_mid))
         coolant.add_element("He", 1.0)
 
         # fill control rod chamber with helium at average of inlet and outlet temp
         control_rod_He = openmc.Material(name="control_rod_He")
-        T_control = 0.5 * (inlet_temp + outlet_temp)  # TODO revisit this choice
+        T_control = 0.5 * (specs.inlet_T + specs.outlet_T)
         control_rod_He.set_density("g/cm3", coolant_density(T_control))
         control_rod_He.add_element("He", 1.0)
 
@@ -425,37 +406,37 @@ def infinite_asembly(
     core_lattice.universes = core_universes
 
     core_cell = openmc.Cell(
-        region=-core_hex_boundary_region & +zplane_core_min & -zplane_core_max,
+        region=-hex_boundary_regions["core"] & +zplane_core_min & -zplane_core_max,
         fill=core_lattice,
     )
     # upper reflector lattice
     upper_reflector_lattice = openmc.HexLattice()
     upper_reflector_lattice.pitch = (
-        pin_lattice_pitch,
+        specs.pin_lattice_pitch,
         dz_refl,
     )  # pin pitch within the lattice, dz_refl pitch between layers
     upper_reflector_lattice.center = (0.0, 0.0, (z_graphite_high + z_top_refl_high) / 2)
-    upper_reflector_lattice.outer = upper_outer_BeO_universe
+    upper_reflector_lattice.outer = outer_univs["upper"]
 
     # build upper reflector
     for refl_layer in range(n_refl_axial):
         reflector_universe = create_compact_universe(
             [
-                (-coolant_cyl, reflector, outlet_temp),
-                (+coolant_cyl, reflector, outlet_temp),
+                (-coolant_cyl, reflector, specs.outlet_T),
+                (+coolant_cyl, reflector, specs.outlet_T),
             ]
         )
 
         coolant_universe = create_compact_universe(
             [
-                (-coolant_cyl, outlet_coolant, outlet_temp),
-                (+coolant_cyl, reflector, outlet_temp),
+                (-coolant_cyl, outlet_coolant, specs.outlet_T),
+                (+coolant_cyl, reflector, specs.outlet_T),
             ]
         )
         upper_control_rod_universe = create_compact_universe(
             [
-                (-control_cyl, poison, outlet_temp),
-                (+control_cyl, reflector, outlet_temp),
+                (-control_cyl, poison, specs.outlet_T),
+                (+control_cyl, reflector, specs.outlet_T),
             ]
         )
         # fmt: off
@@ -480,7 +461,7 @@ def infinite_asembly(
 
     upper_reflector_lattice.universes = upper_refl_universes
     upper_refl_cell = openmc.Cell(
-        region=-ur_hex_boundary_region & +zplane_upper_refl_min & -zplane_max,
+        region=-hex_boundary_regions["ur"] & +zplane_upper_refl_min & -zplane_max,
         fill=upper_reflector_lattice,
     )
 
@@ -496,8 +477,8 @@ def infinite_asembly(
     print(f"There are {N_TRISOs} TRISO particles per compact per axial layer")
     print(f"There are {N_poisons} poison particles per compact per axial layer")
     # fmt: off
-    v_fuel_in_full_compact = 4 / 3 * math.pi * math.pow(specs.kernel_radius * cm_per_m, 3) * N_TRISOs * 3 # exploiting 3-way symmetry means each clone needs 3x volume
-    v_poison_in_compact = 4 / 3 * math.pi * math.pow(specs.poison_kernel_radius * cm_per_m, 3) * N_poisons * 3 # deplete all 3 poisons per layer together
+    v_fuel_in_full_compact = 4 / 3 * math.pi * math.pow(specs.kernel_radius, 3) * N_TRISOs * 3 # exploiting 3-way symmetry means each clone needs 3x volume
+    v_poison_in_compact = 4 / 3 * math.pi * math.pow(specs.poison_kernel_radius, 3) * N_poisons * 3 # deplete all 3 poisons per layer together
     # fmt: on
     poison_IDs = sum([list(mat_dict) for mat_dict in burnable_abs_cells], [])
     whole_mat_IDs = sum([list(mat_dict) for mat_dict in whole_fuel_cells], [])
@@ -521,7 +502,9 @@ def infinite_asembly(
                 mat.volume = v_poison_in_compact
                 mats_to_export.append(mat)
             else:
-                mat.volume = math.pi * math.pow(r_control, 2) * dz_refl
+                mat.volume = (
+                    math.pi * math.pow(specs.control_compact_radius, 2) * dz_refl
+                )
                 mats_to_export.append(mat)
         else:
             mats_to_export.append(mat)
@@ -531,17 +514,18 @@ def infinite_asembly(
     model.materials = materials
     # set simulation settings
     settings = openmc.Settings()
-    # source definition. fission source given bounding box of graphite active region
-    system_LL = (
-        -5 * pin_lattice_pitch * np.sqrt(3) / 2,
-        -5 * pin_lattice_pitch,
-        z_graphite_low,
+    # source definition
+    # chose isotropic distribution within active core region
+    mid_bbox = np.array([0, 0, z_top_refl_high / 2])
+    half_bbox = np.array(
+        [
+            5 * specs.pin_lattice_pitch * np.sqrt(3) / 2,
+            5 * specs.pin_lattice_pitch,
+            specs.active_height / 2,
+        ]
     )
-    system_UR = (
-        5 * pin_lattice_pitch * np.sqrt(3) / 2,
-        5 * pin_lattice_pitch,
-        z_graphite_high,
-    )
+    system_LL = mid_bbox - half_bbox
+    system_UR = mid_bbox + half_bbox
     source_dist = openmc.stats.Box(system_LL, system_UR)
     source = openmc.IndependentSource(space=source_dist)
     settings.output = {"summary": False}
@@ -551,7 +535,7 @@ def infinite_asembly(
     settings.inactive = inactive_batches
     settings.batches = active_batches
     settings.temperature = {
-        "default": 0.5 * (inlet_temp + outlet_temp),
+        "default": 0.5 * (specs.inlet_T + specs.outlet_T),
         "method": "interpolation",
         "range": (290.0, 2501.0),
     }  # h5 library contains 293 - 2500 K
@@ -673,12 +657,35 @@ def coolant_density(t):
     return 48.14 * p_in_bar / (t + 0.4446 * p_in_bar / math.pow(t, 0.2)) / 1000
 
 
+def convert_specs_to_cm():
+    # convert variables from MOOSE world to cm for OpenMC
+    cm_per_m = 100
+    specs.kernel_radius *= cm_per_m
+    specs.buffer_radius *= cm_per_m
+    specs.PyC1_radius *= cm_per_m
+    specs.SiC_radius *= cm_per_m
+    specs.PyC2_radius *= cm_per_m
+    specs.poison_kernel_radius *= cm_per_m
+    specs.buffer_poison_radius *= cm_per_m
+    specs.PyC_poison_radius *= cm_per_m
+    specs.fuel_compact_radius *= cm_per_m  # cm
+    specs.moderator_compact_radius *= cm_per_m  # cm
+    specs.Cr_thickness *= cm_per_m  # cm
+    specs.FeCrAl_thickness *= cm_per_m  # cm
+    specs.poison_compact_radius *= cm_per_m  # cm
+    specs.coolant_compact_radius *= cm_per_m  # cm
+    specs.control_compact_radius *= cm_per_m  # cm
+    specs.pin_lattice_pitch *= cm_per_m
+    specs.active_height *= cm_per_m
+    specs.refl_height *= cm_per_m
+
+
 def main():
 
     ap = ArgumentParser()
     ap.add_argument(
         "-nr",
-        "--n_refl",
+        "--n_refl_axial",
         dest="n_refl_axial",
         type=int,
         default=2,
@@ -686,7 +693,7 @@ def main():
     )
     ap.add_argument(
         "-na",
-        "--n_act",
+        "--n_act_axial",
         dest="n_act_axial",
         type=int,
         default=8,
@@ -697,7 +704,7 @@ def main():
         "--n_particles",
         dest="n_particles",
         type=int,
-        default=5000,
+        default=50000,
         help="Number of active cycles: default 100",
     )
     ap.add_argument(
@@ -718,7 +725,8 @@ def main():
     )
 
     args = ap.parse_args()
-
+    # convert length unit parameters to cm
+    convert_specs_to_cm()
     # create model object
     model = infinite_asembly(
         args.n_refl_axial,
