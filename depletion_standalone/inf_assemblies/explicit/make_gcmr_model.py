@@ -145,81 +145,32 @@ def infinite_asembly(
         specs.buffer_radius,
         specs.PyC1_radius,
         specs.SiC_radius,
+        specs.PyC2_radius,
     ]
-    poison_radii = [
-        specs.poison_kernel_radius,
-        specs.buffer_poison_radius,
-    ]
-
-    # create poison particle universe
-    poison_spheres = [openmc.Sphere(r=r) for r in poison_radii]
-    poison_cells = [
-        openmc.Cell(fill=poison, region=-poison_spheres[0]),
-        openmc.Cell(fill=buff, region=+poison_spheres[0] & -poison_spheres[1]),
-        openmc.Cell(fill=PyC1, region=+poison_spheres[1]),
-    ]
-    poison_univ = openmc.Universe(cells=poison_cells)
-
-    # create TRISO particle universe
-    triso_spheres = [openmc.Sphere(r=r) for r in triso_radii]
-    triso_cells = [
-        openmc.Cell(fill=fuel, region=-triso_spheres[0]),
-        openmc.Cell(fill=buff, region=+triso_spheres[0] & -triso_spheres[1]),
-        openmc.Cell(fill=PyC1, region=+triso_spheres[1] & -triso_spheres[2]),
-        openmc.Cell(fill=SiC, region=+triso_spheres[2] & -triso_spheres[3]),
-        openmc.Cell(fill=PyC2, region=+triso_spheres[3]),
-    ]
-    triso_univ = openmc.Universe(cells=triso_cells)
-
-    # pack particles into the below regions
+    triso_mats = [fuel, buff, PyC1, SiC, PyC2]
     triso_region = (
         +core_lattice_elem_lower_bound & -core_lattice_elem_upper_bound & -fuel_cyl
     )
+
+    poison_radii = [
+        specs.poison_kernel_radius,
+        specs.buffer_poison_radius,
+        specs.PyC_poison_radius,
+    ]
+    poison_mats = [poison, buff, PyC1]
     poison_region = (
         +core_lattice_elem_lower_bound & -core_lattice_elem_upper_bound & -poison_cyl
     )
 
-    triso_centers = openmc.model.pack_spheres(
-        radius=specs.PyC2_radius,
-        region=triso_region,
-        pf=specs.triso_pf,
-        seed=124848351,
+    triso_lattice, N_TRISOs = create_and_pack_spheres_into_lattice(
+        (triso_radii, triso_mats), triso_region, specs.triso_pf, graphite
     )
-    trisos = [
-        openmc.model.TRISO(specs.PyC2_radius, triso_univ, center)
-        for center in triso_centers
-    ]
-
-    # put TRISO in lattice to accelerate transport
-    LL_triso, UR_triso = triso_region.bounding_box  # LL = lower left, UR = upper right
-    shape = (3, 3, 3)  # 3 in each dimension for simplistic way
-    triso_pitch = (UR_triso - LL_triso) / shape
-    triso_lattice = openmc.model.create_triso_lattice(
-        trisos, LL_triso, triso_pitch, shape, graphite
-    )
-    poison_centers = openmc.model.pack_spheres(
-        radius=specs.PyC_poison_radius,
-        region=poison_region,
-        pf=specs.poison_pf,
-        seed=124848351,
-    )
-    poisons = [
-        openmc.model.TRISO(specs.PyC_poison_radius, poison_univ, center)
-        for center in poison_centers
-    ]
-
-    # put TRISO in lattice to accelerate transport
-    LL_poison, UR_poison = (
-        poison_region.bounding_box
-    )  # LL = lower left, UR = upper right
-    shape = (3, 3, 3)  # 3 in each dimension for simplistic way
-    poison_pitch = (UR_poison - LL_poison) / shape
-    poison_lattice = openmc.model.create_triso_lattice(
-        poisons, LL_poison, poison_pitch, shape, graphite
+    poison_lattice, N_poisons = create_and_pack_spheres_into_lattice(
+        (poison_radii, poison_mats), poison_region, specs.poison_pf, graphite
     )
 
     hex_boundary_regions = {}
-    for axial_region in ["lr", "core", "ur"]:
+    for axial_region in ["lower", "core", "upper"]:
         hex_boundary_regions[axial_region] = openmc.model.HexagonalPrism(
             edge_length=5 * specs.pin_lattice_pitch,
             orientation="y",
@@ -287,7 +238,7 @@ def infinite_asembly(
 
     lower_reflector_lattice.universes = lower_refl_universes
     lower_refl_cell = openmc.Cell(
-        region=-hex_boundary_regions["lr"] & +zplane_min & -zplane_lower_refl_max,
+        region=-hex_boundary_regions["lower"] & +zplane_min & -zplane_lower_refl_max,
         fill=lower_reflector_lattice,
     )
     # lists to store material IDs from compacts
@@ -461,7 +412,7 @@ def infinite_asembly(
 
     upper_reflector_lattice.universes = upper_refl_universes
     upper_refl_cell = openmc.Cell(
-        region=-hex_boundary_regions["ur"] & +zplane_upper_refl_min & -zplane_max,
+        region=-hex_boundary_regions["upper"] & +zplane_upper_refl_min & -zplane_max,
         fill=upper_reflector_lattice,
     )
 
@@ -472,8 +423,6 @@ def infinite_asembly(
     mats_to_export = []
 
     # compute the volume of delpetable materials in a compact per layer
-    N_TRISOs = len(trisos)  # number of TRISOs in a fuel compact per layer
-    N_poisons = len(poisons)  # number of poison particles in a fuel compact per layer
     print(f"There are {N_TRISOs} TRISO particles per compact per axial layer")
     print(f"There are {N_poisons} poison particles per compact per axial layer")
     # fmt: off
@@ -542,6 +491,74 @@ def infinite_asembly(
     model.settings = settings
 
     return model
+
+
+def create_and_pack_spheres_into_lattice(
+    radii_mats_tuple, pack_region, packing_fraction, background_mat
+):
+    """
+    This function creates a lattice of packed spheres which can be used in geometry building. It returns the lattice and the number of spheres in it.
+
+    Parameters
+    ----------
+    radii_mats_tuple : a tuple conatining two lists: the radii for the spherical object and the corresponding material at each layer
+    pack_region : the openmc.Region object to pack the spheres into
+    packing_fraction : the volumetric fraction the spheres should occupy in the region
+    background_mat : the material found outside the spheres in the region
+
+    Returns
+    _______
+    lattice : an openmc.RectLattice containing the spherical particle universes at the randomly generated positions
+    N_spheres : the number spheres in the lattice
+
+    """
+    rads = radii_mats_tuple[0]
+    mats = radii_mats_tuple[1]
+    if len(rads) != len(mats):
+        raise ValueError(
+            "You've supplied two lists of different lengths and therefore there is not one material per spherical region. Please send a tuple containing two lists with equal lengths"
+        )
+    else:
+        num_regions = len(rads)
+
+    sphere_list = [
+        openmc.Sphere(r=r) for r in radii_mats_tuple[0][:-1]
+    ]  # only make a sphere for each internal radius
+
+    spherical_cell_list = []
+    # create cells for each concentric spherical region
+    for reg_idx in range(num_regions):
+        if reg_idx == 0:
+            # inner most region is inside first sphere
+            cell = openmc.Cell(fill=mats[reg_idx], region=-sphere_list[reg_idx])
+        elif reg_idx == num_regions - 1:
+            # outer most region is outside second to last sphere
+            cell = openmc.Cell(fill=mats[reg_idx], region=+sphere_list[reg_idx - 1])
+        else:
+            # internal region is outside last region index sphere and inside current region index sphere
+            cell = openmc.Cell(
+                fill=mats[reg_idx],
+                region=+sphere_list[reg_idx - 1] & -sphere_list[reg_idx],
+            )
+        spherical_cell_list.append(cell)
+
+    concentric_sphere_univ = openmc.Universe(cells=spherical_cell_list)
+    centers = openmc.model.pack_spheres(
+        radius=rads[-1], region=pack_region, pf=packing_fraction, seed=124848351
+    )
+    spheres = [
+        openmc.model.TRISO(rads[-1], concentric_sphere_univ, center)
+        for center in centers
+    ]
+    N_spheres = len(spheres)
+
+    LL_region, UR_region = pack_region.bounding_box
+    shape = (3, 3, 3)
+    pitch = (UR_region - LL_region) / shape
+    lattice = openmc.model.create_triso_lattice(
+        spheres, LL_region, pitch, shape, background_mat
+    )
+    return lattice, N_spheres
 
 
 def multiphysics_ring_list(univ_clone_tuple_list, ring):
