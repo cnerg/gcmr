@@ -498,11 +498,11 @@ def multiphysics_ring_list(univ_clone_tuple_list, ring):
     _______
     list of openmc.Universe objects
     """
-    if isinstance(ring, int) and ring > 0:
-        # rings increase length in intervals of 6
-        num_univs = ring * 6
-    else:
+    if !isinstance(ring, int) or ring < 1:
         raise ValueError("The ring number must be an integer one or greater.")
+        
+    # rings increase length in intervals of 6
+    num_univs = ring * 6
     ring_list = []
     for univ, clone in univ_clone_tuple_list:
         if clone:
