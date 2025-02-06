@@ -11,94 +11,7 @@ def infinite_asembly(
 ):
 
     model = openmc.Model()
-
-    #### MATERIALS ####
-    # Beryllium Oxide Reflector
-    reflector = openmc.Material(name="reflector")
-    reflector.set_density("g/cm3", 3.01)
-    reflector.add_element("Be", 1.0)
-    reflector.add_element("O", 1.0)
-    reflector.add_s_alpha_beta("c_Be_in_BeO")
-    reflector.add_s_alpha_beta("c_O_in_BeO")
-
-    # create coolant for inlet and outlet temperatures (and densities)
-    inlet_coolant = openmc.Material(name="inlet_coolant")
-    inlet_coolant.set_density("g/cm3", coolant_density(specs.inlet_T))
-    inlet_coolant.add_element("He", 1.0)
-
-    outlet_coolant = openmc.Material(name="outlet_coolant")
-    outlet_coolant.set_density("g/cm3", coolant_density(specs.outlet_T))
-    outlet_coolant.add_element("He", 1.0)
-
-    # Fuel
-    fuel = openmc.Material(name="Fuel")
-    fuel.set_density("g/cm3", 10.744)
-    fuel.add_nuclide("U235", 6.8794e-02)
-    fuel.add_nuclide("U238", 2.7604e-01)
-    fuel.add_element("C", 1.3793e-01)
-    fuel.add_nuclide("O16", 5.1724e-01)
-
-    # Buffer
-    buff = openmc.Material(name="Buffer")
-    buff.set_density("g/cm3", 1.04)
-    buff.add_element("C", 1.0)
-    buff.add_s_alpha_beta("c_Graphite")
-
-    # Pyrolitic Carbon high dense
-    PyC1 = openmc.Material(name="PyC1")
-    PyC1.set_density("g/cm3", 1.882)
-    PyC1.add_element("C", 1.0)
-    PyC1.add_s_alpha_beta("c_Graphite")
-
-    # Pyrolitic Carbon low dense
-    PyC2 = openmc.Material(name="PyC2")
-    PyC2.set_density("g/cm3", 1.882)
-    PyC2.add_element("C", 1.0)
-    PyC2.add_s_alpha_beta("c_Graphite")
-
-    # Silicon Carbide
-    SiC = openmc.Material(name="SiC")
-    SiC.set_density("g/cm3", 3.171)
-    SiC.add_element("C", 0.5)
-    SiC.add_element("Si", 0.5)
-
-    # Graphite in Compacts
-    graphite = openmc.Material(name="Graphite")
-    graphite.set_density("g/cm3", 1.1995)
-    graphite.add_element("C", 1.0)
-    graphite.add_s_alpha_beta("c_Graphite")
-
-    # Moderator compact has YH2, Cr, FeCrAl concentric cylinders
-    moderator = openmc.Material(name="moderator")
-    moderator.set_density("g/cm3", 4.085)
-    moderator.add_element("H", 2.0)
-    moderator.add_element("Y", 1.0)
-    moderator.add_s_alpha_beta("c_Y_in_YH2")
-    moderator.add_s_alpha_beta("c_H_in_YH2")
-
-    chromium = openmc.Material(name="chromium")
-    chromium.add_element("Cr", 1.0)
-    chromium.set_density("g/cm3", 7.19)
-
-    # FeCrAl envelope - (properties at 900K)
-    envelope = openmc.Material(name="envelope")
-    envelope.set_density("g/cm3", 7.055)
-    envelope.add_nuclide("Cr50", 8.6800e-03)
-    envelope.add_nuclide("Cr52", 1.6762e-01)
-    envelope.add_nuclide("Cr53", 1.8980e-02)
-    envelope.add_nuclide("Cr54", 4.7200e-03)
-    envelope.add_nuclide("Fe54", 4.3790e-02)
-    envelope.add_nuclide("Fe56", 6.9249e-01)
-    envelope.add_nuclide("Fe57", 1.6610e-02)
-    envelope.add_nuclide("Fe58", 2.1140e-03)
-    envelope.add_nuclide("Al27", 4.5000e-02)
-
-    # B4C Poison - for control rod and burnable poison absorber particles
-    poison = openmc.Material(name="poison_particle")
-    poison.set_density("g/cm3", 2.47)
-    poison.add_element("B", 4.0)
-    poison.add_element("C", 1.0)
-    poison.depletable = True  # set depletable so boron can burnup
+    material_dict = create_gcmr_materials()
 
     #### GEOMETRY ####
     # region boundaries: | lower reflector | core | upper reflector |
@@ -147,7 +60,13 @@ def infinite_asembly(
         specs.SiC_radius,
         specs.PyC2_radius,
     ]
-    triso_mats = [fuel, buff, PyC1, SiC, PyC2]
+    triso_mats = [
+        material_dict["Fuel"],
+        material_dict["Buffer"],
+        material_dict["PyC"],
+        material_dict["SiC"],
+        material_dict["PyC"],
+    ]
     triso_region = (
         +core_lattice_elem_lower_bound & -core_lattice_elem_upper_bound & -fuel_cyl
     )
@@ -157,16 +76,26 @@ def infinite_asembly(
         specs.buffer_poison_radius,
         specs.PyC_poison_radius,
     ]
-    poison_mats = [poison, buff, PyC1]
+    poison_mats = [
+        material_dict["Poison"],
+        material_dict["Buffer"],
+        material_dict["PyC"],
+    ]
     poison_region = (
         +core_lattice_elem_lower_bound & -core_lattice_elem_upper_bound & -poison_cyl
     )
 
     triso_lattice, N_TRISOs = create_and_pack_spheres_into_lattice(
-        (triso_radii, triso_mats), triso_region, specs.triso_pf, graphite
+        (triso_radii, triso_mats),
+        triso_region,
+        specs.triso_pf,
+        material_dict["Graphite"],
     )
     poison_lattice, N_poisons = create_and_pack_spheres_into_lattice(
-        (poison_radii, poison_mats), poison_region, specs.poison_pf, graphite
+        (poison_radii, poison_mats),
+        poison_region,
+        specs.poison_pf,
+        material_dict["Graphite"],
     )
 
     hex_boundary_regions = {}
@@ -184,9 +113,9 @@ def infinite_asembly(
 
     outer_univs = {}
     for axial_region, mat, temp in [
-        ("lower", reflector, specs.inlet_T),
-        ("core", graphite, (specs.inlet_T + specs.outlet_T) / 2),
-        ("upper", reflector, specs.outlet_T),
+        ("lower", material_dict["Reflector"], specs.inlet_T),
+        ("core", material_dict["Graphite"], (specs.inlet_T + specs.outlet_T) / 2),
+        ("upper", material_dict["Reflector"], specs.outlet_T),
     ]:
         outer_cell = openmc.Cell(fill=mat)
         outer_cell.temperature = temp
@@ -205,14 +134,14 @@ def infinite_asembly(
     for refl_layer in range(n_refl_axial):
         reflector_universe = create_compact_universe(
             [
-                (-coolant_cyl, reflector, specs.inlet_T),
-                (+coolant_cyl, reflector, specs.inlet_T),
+                (-coolant_cyl, material_dict["Reflector"], specs.inlet_T),
+                (+coolant_cyl, material_dict["Reflector"], specs.inlet_T),
             ]
         )
         coolant_universe = create_compact_universe(
             [
-                (-coolant_cyl, inlet_coolant, specs.inlet_T),
-                (+coolant_cyl, reflector, specs.inlet_T),
+                (-coolant_cyl, material_dict["inlet_coolant"], specs.inlet_T),
+                (+coolant_cyl, material_dict["Reflector"], specs.inlet_T),
             ]
         )
         # fmt: off
@@ -277,33 +206,41 @@ def infinite_asembly(
         fuel_universe = create_compact_universe(
             [
                 (-fuel_cyl, triso_lattice, T_coolant_mid),
-                (+fuel_cyl, graphite, T_coolant_mid),
+                (+fuel_cyl, material_dict["Graphite"], T_coolant_mid),
             ]
         )
         poison_universe = create_compact_universe(
             [
                 (-poison_cyl, poison_lattice, T_coolant_mid),
-                (+poison_cyl, graphite, T_coolant_mid),
+                (+poison_cyl, material_dict["Graphite"], T_coolant_mid),
             ]
         )
         moderator_universe = create_compact_universe(
             [
-                (-moderator_cyl, moderator, T_coolant_mid),
-                (+moderator_cyl & -coating_boudnary, chromium, T_coolant_mid),
-                (+coating_boudnary & -envelope_boundary, envelope, T_coolant_mid),
-                (+envelope_boundary, graphite, T_coolant_mid),
+                (-moderator_cyl, material_dict["Moderator"], T_coolant_mid),
+                (
+                    +moderator_cyl & -coating_boudnary,
+                    material_dict["Chromium"],
+                    T_coolant_mid,
+                ),
+                (
+                    +coating_boudnary & -envelope_boundary,
+                    material_dict["Envelope"],
+                    T_coolant_mid,
+                ),
+                (+envelope_boundary, material_dict["Graphite"], T_coolant_mid),
             ]
         )
         coolant_universe = create_compact_universe(
             [
                 (-coolant_cyl, coolant, T_coolant_mid),
-                (+coolant_cyl, graphite, T_coolant_mid),
+                (+coolant_cyl, material_dict["Graphite"], T_coolant_mid),
             ]
         )
         control_rod_universe = create_compact_universe(
             [
                 (-control_cyl, control_rod_He, T_control),
-                (+control_cyl, graphite, T_coolant_mid),
+                (+control_cyl, material_dict["Graphite"], T_coolant_mid),
             ]
         )
 
@@ -373,21 +310,21 @@ def infinite_asembly(
     for refl_layer in range(n_refl_axial):
         reflector_universe = create_compact_universe(
             [
-                (-coolant_cyl, reflector, specs.outlet_T),
-                (+coolant_cyl, reflector, specs.outlet_T),
+                (-coolant_cyl, material_dict["Reflector"], specs.outlet_T),
+                (+coolant_cyl, material_dict["Reflector"], specs.outlet_T),
             ]
         )
 
         coolant_universe = create_compact_universe(
             [
-                (-coolant_cyl, outlet_coolant, specs.outlet_T),
-                (+coolant_cyl, reflector, specs.outlet_T),
+                (-coolant_cyl, material_dict["outlet_coolant"], specs.outlet_T),
+                (+coolant_cyl, material_dict["Reflector"], specs.outlet_T),
             ]
         )
         upper_control_rod_universe = create_compact_universe(
             [
-                (-control_cyl, poison, specs.outlet_T),
-                (+control_cyl, reflector, specs.outlet_T),
+                (-control_cyl, material_dict["Poison"], specs.outlet_T),
+                (+control_cyl, material_dict["Reflector"], specs.outlet_T),
             ]
         )
         # fmt: off
@@ -425,10 +362,13 @@ def infinite_asembly(
     # compute the volume of delpetable materials in a compact per layer
     print(f"There are {N_TRISOs} TRISO particles per compact per axial layer")
     print(f"There are {N_poisons} poison particles per compact per axial layer")
-    # fmt: off
-    v_fuel_in_full_compact = 4 / 3 * math.pi * math.pow(specs.kernel_radius, 3) * N_TRISOs * 3 # exploiting 3-way symmetry means each clone needs 3x volume
-    v_poison_in_compact = 4 / 3 * math.pi * math.pow(specs.poison_kernel_radius, 3) * N_poisons * 3 # deplete all 3 poisons per layer together
-    # fmt: on
+    v_fuel_in_full_compact = (
+        4 / 3 * math.pi * specs.kernel_radius**3 * N_TRISOs * 3
+    )  # exploiting 3-way symmetry means each clone needs 3x volume
+    v_poison_in_compact = (
+        4 / 3 * math.pi * specs.poison_kernel_radius**3 * N_poisons * 3
+    )  # deplete all 3 poisons per layer together
+
     poison_IDs = sum([list(mat_dict) for mat_dict in burnable_abs_cells], [])
     whole_mat_IDs = sum([list(mat_dict) for mat_dict in whole_fuel_cells], [])
     half_mat_IDs = sum([list(mat_dict) for mat_dict in half_fuel_cells], [])
@@ -461,11 +401,9 @@ def infinite_asembly(
     # create materials object with correct volume information
     materials = openmc.Materials(mats_to_export)
     model.materials = materials
-    # set simulation settings
-    settings = openmc.Settings()
+    mid_bbox = np.array([0, 0, z_top_refl_high / 2])
     # source definition
     # chose isotropic distribution within active core region
-    mid_bbox = np.array([0, 0, z_top_refl_high / 2])
     half_bbox = np.array(
         [
             5 * specs.pin_lattice_pitch * np.sqrt(3) / 2,
@@ -473,22 +411,9 @@ def infinite_asembly(
             specs.active_height / 2,
         ]
     )
-    system_LL = mid_bbox - half_bbox
-    system_UR = mid_bbox + half_bbox
-    source_dist = openmc.stats.Box(system_LL, system_UR)
-    source = openmc.IndependentSource(space=source_dist)
-    settings.output = {"summary": False}
-    settings.source = source
-    # k-eigenvalue settings
-    settings.particles = n_particles
-    settings.inactive = inactive_batches
-    settings.batches = active_batches
-    settings.temperature = {
-        "default": 0.5 * (specs.inlet_T + specs.outlet_T),
-        "method": "interpolation",
-        "range": (290.0, 2501.0),
-    }  # h5 library contains 293 - 2500 K
-    model.settings = settings
+    model.settings = create_gcmr_settings(
+        n_particles, inactive_batches, active_batches, mid_bbox, half_bbox
+    )
 
     return model
 
@@ -674,17 +599,20 @@ def coolant_density(t):
     return 48.14 * p_in_bar / (t + 0.4446 * p_in_bar / math.pow(t, 0.2)) / 1000
 
 
-def convert_specs_to_cm():
-    # convert variables from MOOSE world to cm for OpenMC
+def convert_specs_to_openmc_units():
+    """convert variables from SI MOOSE world to g and cm for OpenMC"""
     cm_per_m = 100
-    specs.kernel_radius *= cm_per_m
-    specs.buffer_radius *= cm_per_m
-    specs.PyC1_radius *= cm_per_m
-    specs.SiC_radius *= cm_per_m
-    specs.PyC2_radius *= cm_per_m
-    specs.poison_kernel_radius *= cm_per_m
-    specs.buffer_poison_radius *= cm_per_m
-    specs.PyC_poison_radius *= cm_per_m
+    g_per_kg = 1000
+
+    # the final units are commented after each line
+    specs.kernel_radius *= cm_per_m  # cm
+    specs.buffer_radius *= cm_per_m  # cm
+    specs.PyC1_radius *= cm_per_m  # cm
+    specs.SiC_radius *= cm_per_m  # cm
+    specs.PyC2_radius *= cm_per_m  # cm
+    specs.poison_kernel_radius *= cm_per_m  # cm
+    specs.buffer_poison_radius *= cm_per_m  # cm
+    specs.PyC_poison_radius *= cm_per_m  # cm
     specs.fuel_compact_radius *= cm_per_m  # cm
     specs.moderator_compact_radius *= cm_per_m  # cm
     specs.Cr_thickness *= cm_per_m  # cm
@@ -692,9 +620,146 @@ def convert_specs_to_cm():
     specs.poison_compact_radius *= cm_per_m  # cm
     specs.coolant_compact_radius *= cm_per_m  # cm
     specs.control_compact_radius *= cm_per_m  # cm
-    specs.pin_lattice_pitch *= cm_per_m
-    specs.active_height *= cm_per_m
-    specs.refl_height *= cm_per_m
+    specs.pin_lattice_pitch *= cm_per_m  # cm
+    specs.active_height *= cm_per_m  # cm
+    specs.refl_height *= cm_per_m  # cm
+    specs.BeO_density *= g_per_kg / cm_per_m**3  # g/cm^3
+    specs.kernel_density *= g_per_kg / cm_per_m**3  # g/cm^3
+    specs.buffer_density *= g_per_kg / cm_per_m**3  # g/cm^3
+    specs.PyC_density *= g_per_kg / cm_per_m**3  # g/cm^3
+    specs.SiC_density *= g_per_kg / cm_per_m**3  # g/cm^3
+    specs.graphite_density *= g_per_kg / cm_per_m**3  # g/cm^3
+    specs.YH2_density *= g_per_kg / cm_per_m**3  # g/cm^3
+    specs.Cr_density *= g_per_kg / cm_per_m**3  # g/cm^3
+    specs.FeCrAl_density *= g_per_kg / cm_per_m**3  # g/cm^3
+    specs.B4C_density *= g_per_kg / cm_per_m**3  # g/cm^3
+
+
+def create_gcmr_materials():
+    material_dict = {}
+
+    reflector = openmc.Material(name="Reflector")
+    reflector.set_density("g/cm3", specs.BeO_density)
+    reflector.add_element("Be", 1.0)
+    reflector.add_element("O", 1.0)
+    reflector.add_s_alpha_beta("c_Be_in_BeO")
+    reflector.add_s_alpha_beta("c_O_in_BeO")
+    material_dict["Reflector"] = reflector
+
+    # create coolant for inlet and outlet temperatures (and densities)
+    inlet_coolant = openmc.Material(name="inlet_coolant")
+    inlet_coolant.set_density("g/cm3", coolant_density(specs.inlet_T))
+    inlet_coolant.add_element("He", 1.0)
+    material_dict["inlet_coolant"] = inlet_coolant
+
+    outlet_coolant = openmc.Material(name="outlet_coolant")
+    outlet_coolant.set_density("g/cm3", coolant_density(specs.outlet_T))
+    outlet_coolant.add_element("He", 1.0)
+    material_dict["outlet_coolant"] = outlet_coolant
+
+    fuel = openmc.Material(name="Fuel")
+    fuel.set_density("g/cm3", specs.kernel_density)
+    fuel.add_nuclide("U235", 6.8794e-02)
+    fuel.add_nuclide("U238", 2.7604e-01)
+    fuel.add_element("C", 1.3793e-01)
+    fuel.add_nuclide("O16", 5.1724e-01)
+    material_dict["Fuel"] = fuel
+
+    buffer = openmc.Material(name="Buffer")
+    buffer.set_density("g/cm3", specs.buffer_density)
+    buffer.add_element("C", 1.0)
+    buffer.add_s_alpha_beta("c_Graphite")
+    material_dict["Buffer"] = buffer
+
+    PyC = openmc.Material(name="PyC")
+    PyC.set_density("g/cm3", specs.PyC_density)
+    PyC.add_element("C", 1.0)
+    PyC.add_s_alpha_beta("c_Graphite")
+    material_dict["PyC"] = PyC
+
+    SiC = openmc.Material(name="SiC")
+    SiC.set_density("g/cm3", specs.SiC_density)
+    SiC.add_element("C", 0.5)
+    SiC.add_element("Si", 0.5)
+    material_dict["SiC"] = SiC
+
+    graphite = openmc.Material(name="Graphite")
+    graphite.set_density("g/cm3", specs.graphite_density)
+    graphite.add_element("C", 1.0)
+    graphite.add_s_alpha_beta("c_Graphite")
+    material_dict["Graphite"] = graphite
+
+    moderator = openmc.Material(name="Moderator")
+    moderator.set_density("g/cm3", specs.YH2_density)
+    moderator.add_element("H", 1.8)  # report uses YH1.8
+    moderator.add_element("Y", 1.0)
+    moderator.add_s_alpha_beta("c_Y_in_YH2")
+    moderator.add_s_alpha_beta("c_H_in_YH2")
+    material_dict["Moderator"] = moderator
+
+    chromium = openmc.Material(name="Chromium")
+    chromium.add_element("Cr", 1.0)
+    chromium.set_density("g/cm3", specs.Cr_density)
+    material_dict["Chromium"] = chromium
+
+    # FeCrAl envelope - (properties at 900K)
+    envelope = openmc.Material(name="Envelope")
+    envelope.set_density("g/cm3", specs.FeCrAl_density)
+    envelope.add_nuclide("Cr50", 8.6800e-03)
+    envelope.add_nuclide("Cr52", 1.6762e-01)
+    envelope.add_nuclide("Cr53", 1.8980e-02)
+    envelope.add_nuclide("Cr54", 4.7200e-03)
+    envelope.add_nuclide("Fe54", 4.3790e-02)
+    envelope.add_nuclide("Fe56", 6.9249e-01)
+    envelope.add_nuclide("Fe57", 1.6610e-02)
+    envelope.add_nuclide("Fe58", 2.1140e-03)
+    envelope.add_nuclide("Al27", 4.5000e-02)
+    material_dict["Envelope"] = envelope
+
+    # B4C Poison - for control rod and burnable poison absorber particles
+    poison = openmc.Material(name="Poison")
+    poison.set_density("g/cm3", specs.B4C_density)
+    poison.add_element("B", 4.0)
+    poison.add_element("C", 1.0)
+    poison.depletable = True  # set depletable so boron can burnup
+    material_dict["Poison"] = poison
+
+    return material_dict
+
+
+def create_gcmr_settings(
+    n_particles, inactive_batches, active_batches, mid_bbox, half_bbox
+):
+    """
+    Parameters
+    ----------
+    n_particles : number of particles per batch
+    inactive_batches : number of inactive batches
+    active_batches : number of active batches
+    mid_bbox : middle of bounding box for initial neutron source distribution
+    half_bbox : half of bounding box size
+
+    Returns
+    _______
+    openmc.Settings object : conatins all the settings needed for the simulation
+    """
+    settings = openmc.Settings()
+    system_LL = mid_bbox - half_bbox
+    system_UR = mid_bbox + half_bbox
+    source_dist = openmc.stats.Box(system_LL, system_UR)
+    source = openmc.IndependentSource(space=source_dist)
+    settings.output = {"summary": False}
+    settings.source = source
+    # k-eigenvalue settings
+    settings.particles = n_particles
+    settings.inactive = inactive_batches
+    settings.batches = active_batches
+    settings.temperature = {
+        "default": 0.5 * (specs.inlet_T + specs.outlet_T),
+        "method": "interpolation",
+        "range": (290.0, 2501.0),
+    }  # h5 library contains 293 - 2500 K
+    return settings
 
 
 def main():
@@ -743,7 +808,7 @@ def main():
 
     args = ap.parse_args()
     # convert length unit parameters to cm
-    convert_specs_to_cm()
+    convert_specs_to_openmc_units()
     # create model object
     model = infinite_asembly(
         args.n_refl_axial,

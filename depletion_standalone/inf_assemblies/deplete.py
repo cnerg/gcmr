@@ -1,5 +1,6 @@
 import openmc
 import openmc.deplete
+import common_input as specs
 from pathlib import Path
 from argparse import ArgumentParser
 
@@ -27,7 +28,7 @@ def main(num_procs, power_fraction):
     operator = openmc.deplete.CoupledOperator(model, f"{sim_path}/casl_chain.xml")
 
     # full power values
-    power = 225000  # W (full power)
+    power = specs.sys_power  # W (full power)
     time_steps = [1] * 5 + [5] * 3 + [15] * 3 + [60] * 30  #  timesteps
     # in order to accrue the same burnup as full powere for each step at the given poweer
     power = power * power_fraction
