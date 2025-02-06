@@ -534,11 +534,11 @@ def create_compact_universe(tuple_list=[]):
     _______
     openmc.Universe object
     """
-    if len(tuple_list) != 0 and all(len(tup) == 3 for tup in tuple_list):
-        cells = []
-    else:
+    if len(tuple_list) == 0 or any(len(tup) != 3 for tup in tuple_list):
         print(f"supplied a list of {tuple_list}")
         raise TypeError("At least one tuple in the tuple list has the incorrect size")
+        
+    cells = []
 
     for region, fill, temp in tuple_list:
         Cell = openmc.Cell(region=region, fill=fill)
