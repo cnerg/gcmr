@@ -53,46 +53,32 @@ def infinite_asembly(
     core_lattice_elem_lower_bound = openmc.ZPlane(z0=-dz_core / 2)
     core_lattice_elem_upper_bound = openmc.ZPlane(z0=dz_core / 2)
 
-    triso_radii = [
-        specs.kernel_radius,
-        specs.buffer_radius,
-        specs.PyC1_radius,
-        specs.SiC_radius,
-        specs.PyC2_radius,
-    ]
-    triso_mats = [
-        material_dict["Fuel"],
-        material_dict["Buffer"],
-        material_dict["PyC"],
-        material_dict["SiC"],
-        material_dict["PyC"],
-    ]
     triso_region = (
         +core_lattice_elem_lower_bound & -core_lattice_elem_upper_bound & -fuel_cyl
     )
 
-    poison_radii = [
-        specs.poison_kernel_radius,
-        specs.buffer_poison_radius,
-        specs.PyC_poison_radius,
-    ]
-    poison_mats = [
-        material_dict["Poison"],
-        material_dict["Buffer"],
-        material_dict["PyC"],
-    ]
     poison_region = (
         +core_lattice_elem_lower_bound & -core_lattice_elem_upper_bound & -poison_cyl
     )
 
     triso_lattice, N_TRISOs = create_and_pack_spheres_into_lattice(
-        [(rad, mat) for rad, mat in zip(triso_radii, triso_mats)],
+        [
+            (specs.kernel_radius, material_dict["Fuel"]),
+            (specs.buffer_radius, material_dict["Buffer"]),
+            (specs.PyC1_radius, material_dict["PyC"]),
+            (specs.SiC_radius, material_dict["SiC"]),
+            (specs.PyC2_radius, material_dict["PyC"]),
+        ],
         triso_region,
         specs.triso_pf,
         material_dict["Graphite"],
     )
     poison_lattice, N_poisons = create_and_pack_spheres_into_lattice(
-        [(rad, mat) for rad, mat in zip(poison_radii, poison_mats)],
+        [
+            (specs.poison_kernel_radius, material_dict["Poison"]),
+            (specs.buffer_poison_radius, material_dict["Buffer"]),
+            (specs.PyC_poison_radius, material_dict["PyC"]),
+        ],
         poison_region,
         specs.poison_pf,
         material_dict["Graphite"],
