@@ -86,32 +86,22 @@ def infinite_asembly(
     )
 
     triso_lattice, N_TRISOs = create_and_pack_spheres_into_lattice(
-        (triso_radii, triso_mats),
+        [(rad, mat) for rad, mat in zip(triso_radii, triso_mats)],
         triso_region,
         specs.triso_pf,
         material_dict["Graphite"],
     )
     poison_lattice, N_poisons = create_and_pack_spheres_into_lattice(
-        (poison_radii, poison_mats),
+        [(rad, mat) for rad, mat in zip(poison_radii, poison_mats)],
         poison_region,
         specs.poison_pf,
         material_dict["Graphite"],
     )
 
-    hex_boundary_regions = {}
-    for axial_region in ["lower", "core", "upper"]:
-        hex_boundary_regions[axial_region] = openmc.model.HexagonalPrism(
-            edge_length=5 * specs.pin_lattice_pitch,
-            orientation="y",
-            boundary_type="periodic",
-        )
-
-    # universe lists to append for each lattice layer
-    lower_refl_universes = []
-    core_universes = []
-    upper_refl_universes = []
-
-    outer_univs = {}
+    # create dictionaries to contain data common to each axial_region
+    universe_list_dict = {}
+    outer_univ_dict = {}
+    hex_boundary_region_dict = {}
     for axial_region, mat, temp in [
         ("lower", material_dict["Reflector"], specs.inlet_T),
         ("core", material_dict["Graphite"], (specs.inlet_T + specs.outlet_T) / 2),
@@ -119,7 +109,16 @@ def infinite_asembly(
     ]:
         outer_cell = openmc.Cell(fill=mat)
         outer_cell.temperature = temp
-        outer_univs[axial_region] = openmc.Universe(cells=(outer_cell,))
+        outer_univ_dict[axial_region] = openmc.Universe(cells=(outer_cell,))
+
+        hex_boundary_region_dict[axial_region] = openmc.model.HexagonalPrism(
+            edge_length=5 * specs.pin_lattice_pitch,
+            orientation="y",
+            boundary_type="periodic",
+        )
+
+        # universe lists to append for each lattice layer
+        universe_list_dict[axial_region] = []
 
     # lower reflector hexagonal lattice
     lower_reflector_lattice = openmc.HexLattice()
@@ -128,7 +127,7 @@ def infinite_asembly(
         dz_refl,
     )  # pin pitch within the lattice, dz_refl pitch between layers
     lower_reflector_lattice.center = (0.0, 0.0, z_graphite_low / 2)
-    lower_reflector_lattice.outer = outer_univs["lower"]
+    lower_reflector_lattice.outer = outer_univ_dict["lower"]
 
     # build lower reflector
     for refl_layer in range(n_refl_axial):
@@ -154,7 +153,7 @@ def infinite_asembly(
         # fmt: on
 
         # append the list of universes for each layer so the final lattice unvierse list of lists is properly populated
-        lower_refl_universes.append(
+        universe_list_dict["lower"].append(
             [
                 ring_5,
                 ring_4,
@@ -165,9 +164,11 @@ def infinite_asembly(
             ]
         )
 
-    lower_reflector_lattice.universes = lower_refl_universes
+    lower_reflector_lattice.universes = universe_list_dict["lower"]
     lower_refl_cell = openmc.Cell(
-        region=-hex_boundary_regions["lower"] & +zplane_min & -zplane_lower_refl_max,
+        region=-hex_boundary_region_dict["lower"]
+        & +zplane_min
+        & -zplane_lower_refl_max,
         fill=lower_reflector_lattice,
     )
     # lists to store material IDs from compacts
@@ -182,7 +183,7 @@ def infinite_asembly(
         dz_core,
     )  # pin pitch within the lattice, dz_core pitch between layers
     core_lattice.center = (0.0, 0.0, z_top_refl_high / 2)
-    core_lattice.outer = outer_univs["core"]
+    core_lattice.outer = outer_univ_dict["core"]
 
     # build active core
     for core_layer in range(n_act_axial):
@@ -280,7 +281,7 @@ def infinite_asembly(
 
         active_ring_5 = multiphysics_ring_list([(f[12], False), (coolant_universe, False), (f[13], False), (f[14], False), (coolant_universe, False), (f[15], False), (coolant_universe, False), (f[16], False), (f[17], False), (coolant_universe, False)]*3, ring=5)
         # fmt: on
-        core_universes.append(
+        universe_list_dict["core"].append(
             [
                 active_ring_5,
                 active_ring_4,
@@ -291,10 +292,10 @@ def infinite_asembly(
             ]
         )
 
-    core_lattice.universes = core_universes
+    core_lattice.universes = universe_list_dict["core"]
 
     core_cell = openmc.Cell(
-        region=-hex_boundary_regions["core"] & +zplane_core_min & -zplane_core_max,
+        region=-hex_boundary_region_dict["core"] & +zplane_core_min & -zplane_core_max,
         fill=core_lattice,
     )
     # upper reflector lattice
@@ -304,7 +305,7 @@ def infinite_asembly(
         dz_refl,
     )  # pin pitch within the lattice, dz_refl pitch between layers
     upper_reflector_lattice.center = (0.0, 0.0, (z_graphite_high + z_top_refl_high) / 2)
-    upper_reflector_lattice.outer = outer_univs["upper"]
+    upper_reflector_lattice.outer = outer_univ_dict["upper"]
 
     # build upper reflector
     for refl_layer in range(n_refl_axial):
@@ -336,7 +337,7 @@ def infinite_asembly(
         ring_5 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, False), (reflector_universe, False), (reflector_universe, False), (coolant_universe, False)] * 6, ring=5)
         # fmt: on
 
-        upper_refl_universes.append(
+        universe_list_dict["upper"].append(
             [
                 ring_5,
                 ring_4,
@@ -347,9 +348,11 @@ def infinite_asembly(
             ]
         )
 
-    upper_reflector_lattice.universes = upper_refl_universes
+    upper_reflector_lattice.universes = universe_list_dict["upper"]
     upper_refl_cell = openmc.Cell(
-        region=-hex_boundary_regions["upper"] & +zplane_upper_refl_min & -zplane_max,
+        region=-hex_boundary_region_dict["upper"]
+        & +zplane_upper_refl_min
+        & -zplane_max,
         fill=upper_reflector_lattice,
     )
 
@@ -419,14 +422,14 @@ def infinite_asembly(
 
 
 def create_and_pack_spheres_into_lattice(
-    radii_mats_tuple, pack_region, packing_fraction, background_mat
+    layer_tuple_list, pack_region, packing_fraction, background_mat
 ):
     """
     This function creates a lattice of packed spheres which can be used in geometry building. It returns the lattice and the number of spheres in it.
 
     Parameters
     ----------
-    radii_mats_tuple : a tuple conatining two lists: the radii for the spherical object and the corresponding material at each layer
+    layer_tuple_list : a list of (rad,mat) tuples where rad is outer radius of and mat is the material within that layer
     pack_region : the openmc.Region object to pack the spheres into
     packing_fraction : the volumetric fraction the spheres should occupy in the region
     background_mat : the material found outside the spheres in the region
@@ -437,42 +440,53 @@ def create_and_pack_spheres_into_lattice(
     N_spheres : the number spheres in the lattice
 
     """
-    rads = radii_mats_tuple[0]
-    mats = radii_mats_tuple[1]
-    if len(rads) != len(mats):
-        raise ValueError(
-            "You've supplied two lists of different lengths and therefore there is not one material per spherical region. Please send a tuple containing two lists with equal lengths"
+    if any(len(tup) != 2 for tup in layer_tuple_list):
+        print(f"tuple list: {layer_tuple_list}")
+        raise TypeError(
+            "At least one tuple in the tuple list does not contain two items: (rad, mat)"
         )
-    else:
-        num_regions = len(rads)
+
+    radii = [tup[0] for tup in layer_tuple_list]
+    if any([radii[idx + 1] <= radii[idx] for idx in range(len(radii) - 1)]):
+        print(f"radii: {radii}")
+        raise ValueError(
+            "At least one radius in the tuple list does not proceed in monotonically increasing order"
+        )
 
     sphere_list = [
-        openmc.Sphere(r=r) for r in radii_mats_tuple[0][:-1]
+        openmc.Sphere(r=r) for r in radii
     ]  # only make a sphere for each internal radius
 
     spherical_cell_list = []
-    # create cells for each concentric spherical region
-    for reg_idx in range(num_regions):
-        if reg_idx == 0:
-            # inner most region is inside first sphere
-            cell = openmc.Cell(fill=mats[reg_idx], region=-sphere_list[reg_idx])
-        elif reg_idx == num_regions - 1:
-            # outer most region is outside second to last sphere
-            cell = openmc.Cell(fill=mats[reg_idx], region=+sphere_list[reg_idx - 1])
-        else:
-            # internal region is outside last region index sphere and inside current region index sphere
-            cell = openmc.Cell(
-                fill=mats[reg_idx],
-                region=+sphere_list[reg_idx - 1] & -sphere_list[reg_idx],
+
+    # center of spherical particle
+    spherical_cell_list.append(
+        openmc.Cell(fill=layer_tuple_list[0][1], region=-sphere_list[0])
+    )
+
+    # loop through all internal layers
+    for layer_idx, tup in enumerate(layer_tuple_list[1:-1], start=1):
+        spherical_cell_list.append(
+            openmc.Cell(
+                fill=tup[1],
+                region=+sphere_list[layer_idx - 1] & -sphere_list[layer_idx],
             )
-        spherical_cell_list.append(cell)
+        )
+
+    # final layer_idx after loop is second to last in the tuple list
+    # add one to get the material, but the region should be outside the second to last sphere
+    spherical_cell_list.append(
+        openmc.Cell(
+            fill=layer_tuple_list[layer_idx + 1][1], region=+sphere_list[layer_idx]
+        )
+    )
 
     concentric_sphere_univ = openmc.Universe(cells=spherical_cell_list)
     centers = openmc.model.pack_spheres(
-        radius=rads[-1], region=pack_region, pf=packing_fraction, seed=124848351
+        radius=radii[-1], region=pack_region, pf=packing_fraction, seed=124848351
     )
     spheres = [
-        openmc.model.TRISO(rads[-1], concentric_sphere_univ, center)
+        openmc.model.TRISO(radii[-1], concentric_sphere_univ, center)
         for center in centers
     ]
     N_spheres = len(spheres)
@@ -498,22 +512,24 @@ def multiphysics_ring_list(univ_clone_tuple_list, ring):
     _______
     list of openmc.Universe objects
     """
-    if !isinstance(ring, int) or ring < 1:
+    if not isinstance(ring, int) or ring < 1:
         raise ValueError("The ring number must be an integer one or greater.")
-        
+
     # rings increase length in intervals of 6
     num_univs = ring * 6
     ring_list = []
+
+    if len(univ_clone_tuple_list) != num_univs:
+        raise ValueError(
+            f"The number of universes supplied for the given ring number (ring {ring}) is incorrect. It should be {num_univs} however {len(univ_clone_tuple_list)} were supplied"
+        )
+
     for univ, clone in univ_clone_tuple_list:
         if clone:
-            cloned_univ = univ.clone()
-            ring_list.append(cloned_univ)
+            ring_list.append(univ.clone())
         else:
             ring_list.append(univ)
-    if len(ring_list) != num_univs:
-        raise ValueError(
-            f"The number of universes supplied for the given ring number (ring {ring}) is incorrect. It should be {num_univs} however {len(ring_list)} were supplied"
-        )
+
     return ring_list
 
 
@@ -537,7 +553,7 @@ def create_compact_universe(tuple_list=[]):
     if len(tuple_list) == 0 or any(len(tup) != 3 for tup in tuple_list):
         print(f"supplied a list of {tuple_list}")
         raise TypeError("At least one tuple in the tuple list has the incorrect size")
-        
+
     cells = []
 
     for region, fill, temp in tuple_list:
