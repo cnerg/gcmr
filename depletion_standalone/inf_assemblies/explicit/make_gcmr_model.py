@@ -17,8 +17,8 @@ def infinite_asembly(
     # region boundaries: | lower reflector | core | upper reflector |
     z_bottom_refl_low = 0  # cm
     z_graphite_low = specs.refl_height  # 20 cm
-    z_graphite_high = z_graphite_low + specs.active_height  # 180 cm
-    z_top_refl_high = z_graphite_high + specs.refl_height  # 200 cm
+    z_graphite_high = z_graphite_low + specs.active_height  # 220 cm
+    z_top_refl_high = z_graphite_high + specs.refl_height  # 240 cm
 
     # heights used to assign a temperature distribution in the core loop
     z_active_heights = np.linspace(z_graphite_low, z_graphite_high, n_act_axial + 1)
@@ -98,9 +98,9 @@ def infinite_asembly(
         outer_univ_dict[axial_region] = openmc.Universe(cells=(outer_cell,))
 
         hex_boundary_region_dict[axial_region] = openmc.model.HexagonalPrism(
-            edge_length=5 * specs.pin_lattice_pitch,
+            edge_length=specs.lattice_flat_to_flat / math.sqrt(3),
             orientation="y",
-            boundary_type="periodic",
+            boundary_type="reflective",
         )
 
         # universe lists to append for each lattice layer
@@ -132,15 +132,17 @@ def infinite_asembly(
         # fmt: off
         central_ring = [ reflector_universe ]
         ring_1 = multiphysics_ring_list([(reflector_universe, False)]*6, ring=1)
-        ring_2 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, False)] * 6, ring=2)
-        ring_3 = multiphysics_ring_list([(coolant_universe, False), (reflector_universe, False), (reflector_universe, False)] * 6, ring=3)
-        ring_4 = multiphysics_ring_list([(reflector_universe, False), (reflector_universe, False), (coolant_universe, False), (reflector_universe, False) ] * 6, ring=4)
-        ring_5 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, False), (reflector_universe, False), (reflector_universe, False), (coolant_universe, False)] * 6, ring=5)
+        ring_2 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, False)]*6, ring=2)
+        ring_3 = multiphysics_ring_list([(coolant_universe, False), (reflector_universe, False), (reflector_universe, False)]*6, ring=3)
+        ring_4 = multiphysics_ring_list([(reflector_universe, False), (reflector_universe, False), (coolant_universe, False), (reflector_universe, False)]*6, ring=4)
+        ring_5 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, False), (reflector_universe, False), (reflector_universe, False), (coolant_universe, False)]*6, ring=5)
+        BeO_ring = multiphysics_ring_list([(reflector_universe, False)]*36, ring=6) # TODO verify this works as needed
         # fmt: on
 
         # append the list of universes for each layer so the final lattice unvierse list of lists is properly populated
         universe_list_dict["lower"].append(
             [
+                BeO_ring,
                 ring_5,
                 ring_4,
                 ring_3,
@@ -158,9 +160,7 @@ def infinite_asembly(
         fill=lower_reflector_lattice,
     )
     # lists to store material IDs from compacts
-    whole_fuel_cells = []
-    half_fuel_cells = []
-    third_fuel_cells = []
+    fuel_cells = []
     burnable_abs_cells = []
 
     core_lattice = openmc.HexLattice()
@@ -230,45 +230,40 @@ def infinite_asembly(
                 (+control_cyl, material_dict["Graphite"], T_coolant_mid),
             ]
         )
-
+        graphite_universe = create_compact_universe(
+            [
+                (-fuel_cyl, material_dict["Graphite"], T_coolant_mid),
+                (+fuel_cyl, material_dict["Graphite"], T_coolant_mid),
+            ]
+        )
         # below are the ring lists defining the compacts in the hexagonal lattice
-        # each fuel compact is added to a list depending on if the full, half, or third of the compact is in the geometry
 
-        # populate list of fuel universes for 3-way symmetry
-        # 18 points representing the 54 total total fuel compacts, 1 representing 3 total poison compacts
-        n_fuel_compacts = 18
+        # populate list of fuel universes for 6-way symmetry
+        # 8 points representing the 48 total total fuel compacts, 1 point representing 6 total poison compacts
+        n_fuel_compacts = 8
         f = []
         f.append(fuel_universe)
 
         # append first fuel and poison materials to their lists
-        whole_fuel_cells.append(f[0].get_all_materials().keys())
+        fuel_cells.append(f[0].get_all_materials().keys())
         burnable_abs_cells.append(poison_universe.get_all_materials().keys())
 
         for fuel_idx in range(1, n_fuel_compacts):
             f.append(fuel_universe.clone(clone_materials=True, clone_regions=False))
-            if fuel_idx in [13, 14, 16, 17]:
-                # compacts on hexagonal edge
-                half_fuel_cells.append(f[fuel_idx].get_all_materials().keys())
-            elif fuel_idx in [12, 15]:
-                # compacts at hex points
-                third_fuel_cells.append(f[fuel_idx].get_all_materials().keys())
-            else:
-                # internal compacts
-                whole_fuel_cells.append(f[fuel_idx].get_all_materials().keys())
+            fuel_cells.append(f[fuel_idx].get_all_materials().keys())
+
         # fmt: off
         central_ring  = [ control_rod_universe ]
-        active_ring_1 = multiphysics_ring_list([(f[0], False),(f[1], False)]*3, ring=1)
-
-        active_ring_2 = multiphysics_ring_list([(f[2], False), (coolant_universe, False), (f[3], False), (coolant_universe, False)]*3, ring=2)
-
-        active_ring_3 = multiphysics_ring_list([(coolant_universe, False), (f[4], False), (poison_universe, False), (coolant_universe, False), (f[5], False), (moderator_universe, False)]*3, ring=3)
-
-        active_ring_4 = multiphysics_ring_list([(f[6], False), (f[7], False), (coolant_universe, False), (f[8], False), (f[9], False), (f[10], False), (coolant_universe, False), (f[11], False)]*3, ring=4)
-
-        active_ring_5 = multiphysics_ring_list([(f[12], False), (coolant_universe, False), (f[13], False), (f[14], False), (coolant_universe, False), (f[15], False), (coolant_universe, False), (f[16], False), (f[17], False), (coolant_universe, False)]*3, ring=5)
+        active_ring_1 = multiphysics_ring_list([(f[0], False)]*6, ring=1)
+        active_ring_2 = multiphysics_ring_list([(poison_universe, False), (coolant_universe, False)]*6, ring=2)
+        active_ring_3 = multiphysics_ring_list([(coolant_universe, False), (f[1], False), (f[2], False)]*6, ring=3)
+        active_ring_4 = multiphysics_ring_list([(moderator_universe, False), (f[3], False), (coolant_universe, False), (f[4], False)]*6, ring=4)
+        active_ring_5 = multiphysics_ring_list([(f[5], False), (coolant_universe, False), (f[6], False), (f[7], False), (coolant_universe, False)]*6, ring=5)
+        graphite_ring  = multiphysics_ring_list([(graphite_universe, False)]*36, ring=6)
         # fmt: on
         universe_list_dict["core"].append(
             [
+                graphite_ring,
                 active_ring_5,
                 active_ring_4,
                 active_ring_3,
@@ -310,21 +305,24 @@ def infinite_asembly(
         )
         upper_control_rod_universe = create_compact_universe(
             [
-                (-control_cyl, material_dict["Poison"], specs.outlet_T),
+                (-control_cyl, material_dict["control_rod"], specs.outlet_T),
                 (+control_cyl, material_dict["Reflector"], specs.outlet_T),
             ]
         )
         # fmt: off
         central_ring = [upper_control_rod_universe]
         ring_1 = multiphysics_ring_list([(reflector_universe, False)]*6, ring=1)
-        ring_2 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, False)] * 6, ring=2)
-        ring_3 = multiphysics_ring_list([(coolant_universe, False), (reflector_universe, False), (reflector_universe, False)] * 6, ring=3)
-        ring_4 = multiphysics_ring_list([(reflector_universe, False), (reflector_universe, False), (coolant_universe, False), (reflector_universe, False) ] * 6, ring=4)
-        ring_5 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, False), (reflector_universe, False), (reflector_universe, False), (coolant_universe, False)] * 6, ring=5)
+        ring_2 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, False)]*6, ring=2)
+        ring_3 = multiphysics_ring_list([(coolant_universe, False), (reflector_universe, False), (reflector_universe, False)]*6, ring=3)
+        ring_4 = multiphysics_ring_list([(reflector_universe, False), (reflector_universe, False), (coolant_universe, False), (reflector_universe, False)]*6, ring=4)
+        ring_5 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, False), (reflector_universe, False), (reflector_universe, False), (coolant_universe, False)]*6, ring=5)
+        BeO_ring = multiphysics_ring_list([(reflector_universe, False)]*36, ring=6) # TODO verify this works as needed
         # fmt: on
 
+        # append the list of universes for each layer so the final lattice unvierse list of lists is properly populated
         universe_list_dict["upper"].append(
             [
+                BeO_ring,
                 ring_5,
                 ring_4,
                 ring_3,
@@ -352,37 +350,27 @@ def infinite_asembly(
     print(f"There are {N_TRISOs} TRISO particles per compact per axial layer")
     print(f"There are {N_poisons} poison particles per compact per axial layer")
     v_fuel_in_full_compact = (
-        4 / 3 * math.pi * specs.kernel_radius**3 * N_TRISOs * 3
-    )  # exploiting 3-way symmetry means each clone needs 3x volume
+        4 / 3 * math.pi * specs.kernel_radius**3 * N_TRISOs * 6
+    )  # exploiting 6-way symmetry means each clone needs 6x volume
     v_poison_in_compact = (
-        4 / 3 * math.pi * specs.poison_kernel_radius**3 * N_poisons * 3
-    )  # deplete all 3 poisons per layer together
+        4 / 3 * math.pi * specs.poison_kernel_radius**3 * N_poisons * 6
+    )  # deplete all 6 poisons per layer together
 
     poison_IDs = sum([list(mat_dict) for mat_dict in burnable_abs_cells], [])
-    whole_mat_IDs = sum([list(mat_dict) for mat_dict in whole_fuel_cells], [])
-    half_mat_IDs = sum([list(mat_dict) for mat_dict in half_fuel_cells], [])
-    third_mat_IDs = sum([list(mat_dict) for mat_dict in third_fuel_cells], [])
+    fuel_IDs = sum([list(mat_dict) for mat_dict in fuel_cells], [])
 
     # iterate through all materials
     # if depletable, look in each of the lists and assign 1, 1/2, or 1/3 volume depending on which list
     for mat in mats_from_geom:
         if mat.depletable:
-            if mat.id in whole_mat_IDs:
+            if mat.id in fuel_IDs:
                 mat.volume = v_fuel_in_full_compact
-                mats_to_export.append(mat)
-            elif mat.id in half_mat_IDs:
-                mat.volume = v_fuel_in_full_compact / 2
-                mats_to_export.append(mat)
-            elif mat.id in third_mat_IDs:
-                mat.volume = v_fuel_in_full_compact / 3
                 mats_to_export.append(mat)
             elif mat.id in poison_IDs:
                 mat.volume = v_poison_in_compact
                 mats_to_export.append(mat)
             else:
-                mat.volume = (
-                    math.pi * math.pow(specs.control_compact_radius, 2) * dz_refl
-                )
+                mat.volume = math.pi * specs.control_compact_radius**2 * dz_refl
                 mats_to_export.append(mat)
         else:
             mats_to_export.append(mat)
@@ -391,12 +379,10 @@ def infinite_asembly(
     materials = openmc.Materials(mats_to_export)
     model.materials = materials
     mid_bbox = np.array([0, 0, z_top_refl_high / 2])
-    # source definition
-    # chose isotropic distribution within active core region
     half_bbox = np.array(
         [
-            5 * specs.pin_lattice_pitch * np.sqrt(3) / 2,
-            5 * specs.pin_lattice_pitch,
+            specs.lattice_flat_to_flat / 2,
+            specs.lattice_flat_to_flat / math.sqrt(3),
             specs.active_height / 2,
         ]
     )
@@ -623,6 +609,7 @@ def convert_specs_to_openmc_units():
     specs.coolant_compact_radius *= cm_per_m  # cm
     specs.control_compact_radius *= cm_per_m  # cm
     specs.pin_lattice_pitch *= cm_per_m  # cm
+    specs.lattice_flat_to_flat *= cm_per_m
     specs.active_height *= cm_per_m  # cm
     specs.refl_height *= cm_per_m  # cm
     specs.BeO_density *= g_per_kg / cm_per_m**3  # g/cm^3
@@ -634,6 +621,7 @@ def convert_specs_to_openmc_units():
     specs.YH2_density *= g_per_kg / cm_per_m**3  # g/cm^3
     specs.Cr_density *= g_per_kg / cm_per_m**3  # g/cm^3
     specs.FeCrAl_density *= g_per_kg / cm_per_m**3  # g/cm^3
+    specs.Gd2O3_density *= g_per_kg / cm_per_m**3  # g/cm^3
     specs.B4C_density *= g_per_kg / cm_per_m**3  # g/cm^3
 
 
@@ -718,13 +706,19 @@ def create_gcmr_materials():
     envelope.add_nuclide("Al27", 4.5000e-02)
     material_dict["Envelope"] = envelope
 
-    # B4C Poison - for control rod and burnable poison absorber particles
+    # Gd2O3 Poison - burnable absorber
     poison = openmc.Material(name="Poison")
-    poison.set_density("g/cm3", specs.B4C_density)
-    poison.add_element("B", 4.0)
-    poison.add_element("C", 1.0)
-    poison.depletable = True  # set depletable so boron can burnup
+    poison.set_density("g/cm3", specs.Gd2O3_density)
+    poison.add_elements_from_formula("Gd2O3")
+    poison.depletable = True  # set depletable so Gd2O3 can burnup
     material_dict["Poison"] = poison
+
+    # B4C - for control rod
+    control_rod = openmc.Material(name="control_rod")
+    control_rod.set_density("g/cm3", specs.B4C_density)
+    control_rod.add_elements_from_formula("B4C")
+    control_rod.depletable = True  # set depletable so boron can burnup
+    material_dict["control_rod"] = control_rod
 
     return material_dict
 
@@ -746,6 +740,8 @@ def create_gcmr_settings(
     openmc.Settings object : conatins all the settings needed for the simulation
     """
     settings = openmc.Settings()
+    # source definition
+    # chose isotropic distribution within active core bbox
     system_LL = mid_bbox - half_bbox
     system_UR = mid_bbox + half_bbox
     source_dist = openmc.stats.Box(system_LL, system_UR)
@@ -780,7 +776,7 @@ def main():
         "--n_act_axial",
         dest="n_act_axial",
         type=int,
-        default=8,
+        default=10,
         help="Number of axial cell divisions for fuel containing region: default 8",
     )
     ap.add_argument(

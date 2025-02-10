@@ -1,20 +1,18 @@
 # This "input" file has various common parameters to be shared across
 # OpenMC python scripts for the VTB GCMR.
 # All parameters in this input file are be in SI units
-# Specifications come from https://mooseframework.inl.gov/virtual_test_bed/microreactors/gcmr/GCMR_Assembly_Model_Description.html
+# Specifications come from https://mooseframework.inl.gov/virtual_test_bed/microreactors/gcmr/GCMR_Core_Neutronics.html
 
-# geometric parameters
-
-fuel_compact_radius = 0.009  # m
-moderator_compact_radius = 0.00843  # m
+fuel_compact_radius = 0.0085  # m
+moderator_compact_radius = 0.00693  # m
 Cr_thickness = 0.00007  # m
 FeCrAl_thickness = 0.0005  # m
 poison_compact_radius = 0.0025  # m
 coolant_compact_radius = 0.006  # m
-control_compact_radius = 0.0099  # m
+control_compact_radius = 0.0095  # m
 pin_lattice_pitch = 0.02  # m
 lattice_flat_to_flat = 0.208  # m
-active_height = 1.6  # m
+active_height = 2  # m
 refl_height = 0.2  # m
 triso_pf = 0.4  # -
 poison_pf = 0.25  # -
