@@ -15,10 +15,10 @@ def infinite_asembly(
 
     #### GEOMETRY ####
     # region boundaries: | lower reflector | core | upper reflector |
-    z_bottom_refl_low = 0  # cm
-    z_graphite_low = specs.refl_height  # 20 cm
-    z_graphite_high = z_graphite_low + specs.active_height  # 220 cm
-    z_top_refl_high = z_graphite_high + specs.refl_height  # 240 cm
+    z_bottom_refl_low = 0
+    z_graphite_low = specs.refl_height
+    z_graphite_high = z_graphite_low + specs.active_height
+    z_top_refl_high = z_graphite_high + specs.refl_height
 
     # heights used to assign a temperature distribution in the core loop
     z_active_heights = np.linspace(z_graphite_low, z_graphite_high, n_act_axial + 1)
@@ -349,35 +349,31 @@ def infinite_asembly(
     # compute the volume of delpetable materials in a compact per layer
     print(f"There are {N_TRISOs} TRISO particles per compact per axial layer")
     print(f"There are {N_poisons} poison particles per compact per axial layer")
+    num_clones = 6
     v_fuel_in_full_compact = (
-        4 / 3 * math.pi * specs.kernel_radius**3 * N_TRISOs * 6
+        4 / 3 * math.pi * specs.kernel_radius**3 * N_TRISOs * num_clones
     )  # exploiting 6-way symmetry means each clone needs 6x volume
     v_poison_in_compact = (
-        4 / 3 * math.pi * specs.poison_kernel_radius**3 * N_poisons * 6
+        4 / 3 * math.pi * specs.poison_kernel_radius**3 * N_poisons * num_clones
     )  # deplete all 6 poisons per layer together
 
     poison_IDs = sum([list(mat_dict) for mat_dict in burnable_abs_cells], [])
     fuel_IDs = sum([list(mat_dict) for mat_dict in fuel_cells], [])
 
-    # iterate through all materials
-    # if depletable, look in each of the lists and assign 1, 1/2, or 1/3 volume depending on which list
+    # create materials object with volume information for depletable mats
     for mat in mats_from_geom:
         if mat.depletable:
             if mat.id in fuel_IDs:
                 mat.volume = v_fuel_in_full_compact
-                mats_to_export.append(mat)
             elif mat.id in poison_IDs:
                 mat.volume = v_poison_in_compact
-                mats_to_export.append(mat)
             else:
                 mat.volume = math.pi * specs.control_compact_radius**2 * dz_refl
-                mats_to_export.append(mat)
-        else:
-            mats_to_export.append(mat)
+        mats_to_export.append(mat)
 
-    # create materials object with correct volume information
     materials = openmc.Materials(mats_to_export)
     model.materials = materials
+
     mid_bbox = np.array([0, 0, z_top_refl_high / 2])
     half_bbox = np.array(
         [
