@@ -20,9 +20,6 @@ def infinite_asembly(
     z_graphite_high = z_graphite_low + specs.active_height
     z_top_refl_high = z_graphite_high + specs.refl_height
 
-    # heights used to assign a temperature distribution in the core loop
-    z_active_heights = np.linspace(z_graphite_low, z_graphite_high, n_act_axial + 1)
-
     # system bounding planes (need to duplicate interface planes to prevent the same surface being assigned different IDS and create define valid geometry)
     zplane_min = openmc.ZPlane(z0=z_bottom_refl_low, boundary_type="vacuum")
     zplane_lower_refl_max = openmc.ZPlane(z0=z_graphite_low)
@@ -36,7 +33,7 @@ def infinite_asembly(
     poison_cyl = openmc.ZCylinder(r=specs.poison_compact_radius)
     coolant_cyl = openmc.ZCylinder(r=specs.coolant_compact_radius)
     moderator_cyl = openmc.ZCylinder(r=specs.moderator_compact_radius)
-    coating_boudnary = openmc.ZCylinder(
+    coating_boundary = openmc.ZCylinder(
         r=specs.moderator_compact_radius + specs.Cr_thickness
     )
     envelope_boundary = openmc.ZCylinder(
@@ -173,8 +170,7 @@ def infinite_asembly(
 
     # build active core
     for core_layer in range(n_act_axial):
-        # grab Z midpoint and bounding planes for this axial section
-        z_mid = 0.5 * (z_active_heights[core_layer] + z_active_heights[core_layer + 1])
+        z_mid = z_graphite_low + dz_core * (1 / 2 + core_layer)
 
         # create a new coolant material for this layer/temperaure
         coolant = openmc.Material(name=f"coolant_{z_mid}")
@@ -206,12 +202,12 @@ def infinite_asembly(
             [
                 (-moderator_cyl, material_dict["Moderator"], T_coolant_mid),
                 (
-                    +moderator_cyl & -coating_boudnary,
+                    +moderator_cyl & -coating_boundary,
                     material_dict["Chromium"],
                     T_coolant_mid,
                 ),
                 (
-                    +coating_boudnary & -envelope_boundary,
+                    +coating_boundary & -envelope_boundary,
                     material_dict["Envelope"],
                     T_coolant_mid,
                 ),
