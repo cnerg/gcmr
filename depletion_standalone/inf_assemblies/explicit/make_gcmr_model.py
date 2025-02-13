@@ -428,22 +428,20 @@ def create_and_pack_spheres_into_lattice(
         openmc.Cell(fill=layer_tuple_list[0][1], region=-sphere_list[0])
     )
 
-    # loop through all internal layers
-    for layer_idx, tup in enumerate(layer_tuple_list[1:-1], start=1):
-        spherical_cell_list.append(
-            openmc.Cell(
-                fill=tup[1],
-                region=+sphere_list[layer_idx - 1] & -sphere_list[layer_idx],
+    if len(layer_tuple_list) > 1:
+        # loop through all internal layers
+        for layer_idx, tup in enumerate(layer_tuple_list[1:-1], start=1):
+            spherical_cell_list.append(
+                openmc.Cell(
+                    fill=tup[1],
+                    region=+sphere_list[layer_idx - 1] & -sphere_list[layer_idx],
+                )
             )
-        )
 
-    # final layer_idx after loop is second to last in the tuple list
-    # add one to get the material, but the region should be outside the second to last sphere
-    spherical_cell_list.append(
-        openmc.Cell(
-            fill=layer_tuple_list[layer_idx + 1][1], region=+sphere_list[layer_idx]
+        # add last material outside second to last sphere
+        spherical_cell_list.append(
+            openmc.Cell(fill=layer_tuple_list[-1][1], region=+sphere_list[-2])
         )
-    )
 
     concentric_sphere_univ = openmc.Universe(cells=spherical_cell_list)
     centers = openmc.model.pack_spheres(
