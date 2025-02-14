@@ -664,56 +664,31 @@ def create_gcmr_materials():
     # the best way is to express in terms of the packing fraction of triso and the volume fraction of each TRISO layer
     # compute volume fractions of spherical (shell) regions
     v_frac_fuel = specs.triso_pf * specs.kernel_radius**3 / specs.PyC2_radius**3
-    v_frac_buffer = (
-        specs.triso_pf
-        * (specs.buffer_radius**3 - specs.kernel_radius**3)
-        / specs.PyC2_radius**3
-    )
-    v_frac_PyC1 = (
-        specs.triso_pf
-        * (specs.PyC1_radius**3 - specs.buffer_radius**3)
-        / specs.PyC2_radius**3
-    )
-    v_frac_SiC = (
-        specs.triso_pf
-        * (specs.SiC_radius**3 - specs.PyC1_radius**3)
-        / specs.PyC2_radius**3
-    )
-    v_frac_PyC2 = (
-        specs.triso_pf
-        * (specs.PyC2_radius**3 - specs.SiC_radius**3)
-        / specs.PyC2_radius**3
-    )
 
-    # consider that (1-triso_pf)*V_compact is normal graphite
-    # then each TRISO layer is triso_pf*V_compact*V_frac_layer
-    # summing all those volumes and dividing by the total cancels the V_compact and we are left with the below
+    radii = np.ndarray([0] + [ r for r,_ in layers["explicit"]])
+    v_frac_in_kernel =  (np.pow(radii[1:],3) - np.pow(radii[:-1],3) ) / specs.PyC2_radius**3
+    v_frac_fuel = v_frac_in_kernel[0] * specs.triso_pf
 
-    # fmt: off
-    f_graph_in_compact  = (1-specs.triso_pf)/(1 - specs.triso_pf + specs.triso_pf*(v_frac_buffer + v_frac_PyC1 + v_frac_SiC + v_frac_PyC2))
-    f_buffer_in_compact = specs.triso_pf*v_frac_buffer/(1 - specs.triso_pf + specs.triso_pf*(v_frac_buffer + v_frac_PyC1 + v_frac_SiC + v_frac_PyC2))
-    f_PyC1_in_compact   = specs.triso_pf*v_frac_PyC1/(1 - specs.triso_pf + specs.triso_pf*(v_frac_buffer + v_frac_PyC1 + v_frac_SiC + v_frac_PyC2))
-    f_SiC_in_compact    = specs.triso_pf*v_frac_SiC/(1 - specs.triso_pf + specs.triso_pf*(v_frac_buffer + v_frac_PyC1 + v_frac_SiC + v_frac_PyC2))
-    f_PyC2_in_compact   = specs.triso_pf*v_frac_PyC2/(1 - specs.triso_pf + specs.triso_pf*(v_frac_buffer + v_frac_PyC1 + v_frac_SiC + v_frac_PyC2))
-    frac_list = [ f_graph_in_compact, f_buffer_in_compact, f_PyC1_in_compact, f_SiC_in_compact, f_PyC1_in_compact]
-    # fmt: on
-    if any([f > 1 or f < 0 for f in frac_list]):
-        print(f"list of material fractions: {frac_list}")
-        raise ValueError(
-            "One or more material fractions computed was not between 0 and 1"
-        )
+    v_frac_non_fuel = 1 - v_frac_fuel
+
+    v_frac_in_new_compact = v_frac_in_kernel[1:] * specs.triso_pf/v_frac_non_fuel
+    v_frac_orig_compact = (1 - specs.triso_pf)/v_frac_non_fuel
+
+    v_frac_in_new_compact.append(v_frac_orig_compact)
+
+    if np.any(v_frac_in_new_compact[v_frac_in_new_compact>1]) or
+        np.any(v_frac_in_new_compact[v_frac_in_new_compact<0]):
+            print(f"list of material fractions: {frac_list}")
+            raise ValueError(
+                "One or more material fractions computed was not between 0 and 1"
+            )
+
 
     # Graphite + non fuel TRISO materials (used as background material in fuel compacts to facilitate only packing fuel kernels)
     fuel_graphite = openmc.Material.mix_materials(
-        [graphite, buffer, PyC, SiC, PyC],
+        [buffer, PyC, SiC, PyC, graphite],
         percent_type="vo",
-        fracs=[
-            f_graph_in_compact,
-            f_buffer_in_compact,
-            f_PyC1_in_compact,
-            f_SiC_in_compact,
-            f_PyC2_in_compact,
-        ],
+        frac=v_frac_in_new_compact,
         name="fuel_graphite",
     )
     fuel_graphite.add_s_alpha_beta("c_Graphite")
