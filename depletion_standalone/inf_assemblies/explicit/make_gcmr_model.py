@@ -11,7 +11,7 @@ def infinite_asembly(
 ):
 
     model = openmc.Model()
-    material_dict = create_gcmr_materials(fuel_rep)
+    material_dict = create_gcmr_materials()
 
     #### GEOMETRY ####
     # region boundaries: | lower reflector | core | upper reflector |
@@ -58,49 +58,48 @@ def infinite_asembly(
         +core_lattice_elem_lower_bound & -core_lattice_elem_upper_bound & -poison_cyl
     )
 
-    # add the correct material to the material dictionary dependent on the fuel_rep argument
-    if fuel_rep == "explicit":
-        triso_layer_tuple_list = [
+    # populate dictionary with fuel design info
+    # key is fuel_rep and it maps to a layer_tuple_lists
+    # corresponding to the correct fuel representation and
+    # a background material
+    triso_layer_def_dict = {}
+    triso_layer_def_dict["explicit"] = (
+        [
             (specs.kernel_radius, material_dict["Fuel"]),
             (specs.buffer_radius, material_dict["Buffer"]),
             (specs.PyC1_radius, material_dict["PyC"]),
             (specs.SiC_radius, material_dict["SiC"]),
             (specs.PyC2_radius, material_dict["PyC"]),
-        ]
-        triso_lattice, N_TRISOs = create_and_pack_spheres_into_lattice(
-            triso_layer_tuple_list,
-            triso_region,
-            specs.triso_pf,
-            material_dict["Graphite"],
-        )
-    elif fuel_rep == "kernel only":
-        # kernel only, use the outside_fuel material in the tuple list and as the background material
-        triso_layer_tuple_list = [
+        ],
+        material_dict["Graphite"],
+    )
+    triso_layer_def_dict["kernel only"] = (
+        [
             (specs.kernel_radius, material_dict["Fuel"]),
             (specs.PyC2_radius, material_dict["outside_fuel"]),
-        ]
-        triso_lattice, N_TRISOs = create_and_pack_spheres_into_lattice(
-            triso_layer_tuple_list,
-            triso_region,
-            specs.triso_pf,
-            material_dict["outside_fuel"],
-        )
-    elif fuel_rep == "two_layer":
-        # two layer, use the non_fuel_layer in the tuple list and graphite as the background material
-        triso_layer_tuple_list = [
+        ],
+        material_dict["outside_fuel"],
+    )
+    triso_layer_def_dict["two layer"] = (
+        [
             (specs.kernel_radius, material_dict["Fuel"]),
             (specs.PyC2_radius, material_dict["non_fuel_layer"]),
-        ]
+        ],
+        material_dict["Graphite"],
+    )
+
+    if fuel_rep == "full_volume":
+        triso_lattice = material_dict[
+            "homog_fuel"
+        ]  # set as a material instead of lattice for full volume case
+        N_TRISOs = 0
+    else:
         triso_lattice, N_TRISOs = create_and_pack_spheres_into_lattice(
-            triso_layer_tuple_list,
+            triso_layer_def_dict[fuel_rep][0],
             triso_region,
             specs.triso_pf,
-            material_dict["Graphite"],
+            triso_layer_def_dict[fuel_rep][1],
         )
-    else:
-        # fuly homogenized case, pass homog_fuel material instead of creating a lattice
-        triso_lattice = material_dict["homog_fuel"]
-        N_TRISOs = 0
 
     poison_lattice, N_poisons = create_and_pack_spheres_into_lattice(
         [
@@ -647,7 +646,7 @@ def convert_specs_to_openmc_units():
     specs.B4C_density *= g_per_kg / cm_per_m**3  # g/cm^3
 
 
-def create_gcmr_materials(fuel_rep):
+def create_gcmr_materials():
     material_dict = {}
 
     reflector = openmc.Material(name="Reflector")
@@ -702,20 +701,18 @@ def create_gcmr_materials(fuel_rep):
         (specs.SiC_radius, SiC),
         (specs.PyC2_radius, PyC),
     ]
-    # add the correct material to the material dictionary dependent on the fuel_rep argument
-    if fuel_rep == "kernel only":
-        material_dict["outside_fuel"] = homogenize(
-            triso_layer_tuple_list,
-            background_mat=graphite,
-        )
-    if fuel_rep == "two layer":
-        material_dict["non_fuel_layer"] = homogenize(triso_layer_tuple_list)
-    if fuel_rep == "full volume":
-        material_dict["homog_fuel"] = homogenize(
-            triso_layer_tuple_list,
-            include_fuel=True,
-            background_mat=graphite,
-        )
+
+    # add all the possible homogenization strategies to the material_dict
+    material_dict["outside_fuel"] = homogenize(
+        triso_layer_tuple_list,
+        background_mat=graphite,
+    )
+    material_dict["non_fuel_layer"] = homogenize(triso_layer_tuple_list)
+    material_dict["homog_fuel"] = homogenize(
+        triso_layer_tuple_list,
+        include_fuel=True,
+        background_mat=graphite,
+    )
 
     # must add s(a,b) after materials are used in mix_materials
     buffer.add_s_alpha_beta("c_Graphite")
@@ -798,7 +795,9 @@ def homogenize(layer_tuple_list, include_fuel=False, background_mat=None):
     layer_frac = (
         np.power(radii[1:], 3) - np.power(radii[:-1], 3)
     ) / specs.PyC2_radius**3
-    v_frac_fuel = layer_frac[0] * specs.triso_pf
+    v_frac_fuel = (
+        layer_frac[0] * specs.triso_pf
+    )  # fraction of space fuel kernel occupies
     v_frac_non_fuel = 1 - v_frac_fuel  # fraction of volume outside the fuel
 
     if include_fuel:
@@ -808,17 +807,20 @@ def homogenize(layer_tuple_list, include_fuel=False, background_mat=None):
             raise ValueError(
                 "You've tried to fully homogenize without specifying a background material, which is not supported."
             )
-        v_frac_in_homog_mat = layer_frac * specs.triso_pf / v_frac_non_fuel
+        v_frac_in_homog_mat = (
+            layer_frac * specs.triso_pf
+        )  # multiply TRISO volume fraction by pf and normalize to total volume to find proportion in new homog mat
         mats.append(background_mat)
         v_frac_in_homog_mat = np.append(
-            v_frac_in_homog_mat, (1 - specs.triso_pf) / v_frac_non_fuel
-        )
+            v_frac_in_homog_mat, 1 - specs.triso_pf
+        )  # append fraction background material is to volume fracs, should by 1 now
     else:
-        # fuel should not be passed to mix_materials
-        del mats[0]
-        v_frac_in_homog_mat = layer_frac[1:] * specs.triso_pf / v_frac_non_fuel
+        del mats[0]  # remove fuel from mats
+        v_frac_in_homog_mat = (
+            layer_frac[1:] * specs.triso_pf / v_frac_non_fuel
+        )  # remove fuel from layer_frac
         if background_mat is not None:
-            # homogenizing all non-triso layers and the backgruond graphite, packing kernels only
+            # homogenizing all non-triso layers and the background mat
             name = "outside_fuel"
             mats.append(background_mat)
             v_frac_in_homog_mat = np.append(
@@ -827,6 +829,10 @@ def homogenize(layer_tuple_list, include_fuel=False, background_mat=None):
         else:
             # homogenizing all non triso layers to create a two-layer triso
             name = "non_fuel_layer"
+            # no fuel and no background means homog only non-fuel TRISO layers
+            v_frac_in_homog_mat = v_frac_in_homog_mat / sum(
+                v_frac_in_homog_mat
+            )  # normalize
 
     if np.any(v_frac_in_homog_mat[v_frac_in_homog_mat > 1]) or np.any(
         v_frac_in_homog_mat[v_frac_in_homog_mat < 0]
