@@ -11,7 +11,6 @@ def infinite_asembly(
 ):
 
     model = openmc.Model()
-    material_dict = create_gcmr_materials()
 
     #### GEOMETRY ####
     # region boundaries: | lower reflector | core | upper reflector |
@@ -58,19 +57,41 @@ def infinite_asembly(
         +core_lattice_elem_lower_bound & -core_lattice_elem_upper_bound & -poison_cyl
     )
 
+    #### MATERIALS ####
+    material_dict = create_gcmr_materials()
+
+    triso_layer_tuple_list = [
+        (specs.kernel_radius, material_dict["Fuel"]),
+        (specs.buffer_radius, material_dict["Buffer"]),
+        (specs.PyC1_radius, material_dict["PyC"]),
+        (specs.SiC_radius, material_dict["SiC"]),
+        (specs.PyC2_radius, material_dict["PyC"]),
+    ]
+
+    # add all the possible homogenization strategies to the material_dict
+    material_dict["outside_fuel"] = homogenize(
+        triso_layer_tuple_list,
+        background_mat=material_dict["Graphite"],
+    )
+    material_dict["non_fuel_layer"] = homogenize(triso_layer_tuple_list)
+    material_dict["homog_fuel"] = homogenize(
+        triso_layer_tuple_list,
+        include_fuel=True,
+        background_mat=material_dict["Graphite"],
+    )
+
+    # must add s(a,b) after mix_materials call in homogenize
+    material_dict["Buffer"].add_s_alpha_beta("c_Graphite")
+    material_dict["PyC"].add_s_alpha_beta("c_Graphite")
+    material_dict["Graphite"].add_s_alpha_beta("c_Graphite")
+
     # populate dictionary with fuel design info
     # key is fuel_rep and it maps to a layer_tuple_lists
     # corresponding to the correct fuel representation and
     # a background material
     triso_layer_def_dict = {}
     triso_layer_def_dict["explicit"] = (
-        [
-            (specs.kernel_radius, material_dict["Fuel"]),
-            (specs.buffer_radius, material_dict["Buffer"]),
-            (specs.PyC1_radius, material_dict["PyC"]),
-            (specs.SiC_radius, material_dict["SiC"]),
-            (specs.PyC2_radius, material_dict["PyC"]),
-        ],
+        triso_layer_tuple_list,
         material_dict["Graphite"],
     )
     triso_layer_def_dict["kernel only"] = (
@@ -88,7 +109,7 @@ def infinite_asembly(
         material_dict["Graphite"],
     )
 
-    if fuel_rep == "full_volume":
+    if fuel_rep == "full volume":
         triso_lattice = material_dict[
             "homog_fuel"
         ]  # set as a material instead of lattice for full volume case
@@ -459,17 +480,17 @@ def create_and_pack_spheres_into_lattice(
         openmc.Cell(fill=layer_tuple_list[0][1], region=-sphere_list[0])
     )
 
-    if len(layer_tuple_list) > 1:
-        # loop through all internal layers
-        for layer_idx, tup in enumerate(layer_tuple_list[1:-1], start=1):
-            spherical_cell_list.append(
-                openmc.Cell(
-                    fill=tup[1],
-                    region=+sphere_list[layer_idx - 1] & -sphere_list[layer_idx],
-                )
+    # loop through all internal layers
+    for layer_idx, tup in enumerate(layer_tuple_list[1:-1], start=1):
+        spherical_cell_list.append(
+            openmc.Cell(
+                fill=tup[1],
+                region=+sphere_list[layer_idx - 1] & -sphere_list[layer_idx],
             )
+        )
 
         # add last material outside second to last sphere
+    if len(layer_tuple_list) > 1:
         spherical_cell_list.append(
             openmc.Cell(fill=layer_tuple_list[-1][1], region=+sphere_list[-2])
         )
@@ -679,10 +700,12 @@ def create_gcmr_materials():
     buffer = openmc.Material(name="Buffer")
     buffer.set_density("g/cm3", specs.buffer_density)
     buffer.add_element("C", 1.0)
+    material_dict["Buffer"] = buffer
 
     PyC = openmc.Material(name="PyC")
     PyC.set_density("g/cm3", specs.PyC_density)
     PyC.add_element("C", 1.0)
+    material_dict["PyC"] = PyC
 
     SiC = openmc.Material(name="SiC")
     SiC.set_density("g/cm3", specs.SiC_density)
@@ -693,35 +716,6 @@ def create_gcmr_materials():
     graphite = openmc.Material(name="Graphite")
     graphite.set_density("g/cm3", specs.graphite_density)
     graphite.add_element("C", 1.0)
-
-    triso_layer_tuple_list = [
-        (specs.kernel_radius, fuel),
-        (specs.buffer_radius, buffer),
-        (specs.PyC1_radius, PyC),
-        (specs.SiC_radius, SiC),
-        (specs.PyC2_radius, PyC),
-    ]
-
-    # add all the possible homogenization strategies to the material_dict
-    material_dict["outside_fuel"] = homogenize(
-        triso_layer_tuple_list,
-        background_mat=graphite,
-    )
-    material_dict["non_fuel_layer"] = homogenize(triso_layer_tuple_list)
-    material_dict["homog_fuel"] = homogenize(
-        triso_layer_tuple_list,
-        include_fuel=True,
-        background_mat=graphite,
-    )
-
-    # must add s(a,b) after materials are used in mix_materials
-    buffer.add_s_alpha_beta("c_Graphite")
-    material_dict["Buffer"] = buffer
-
-    PyC.add_s_alpha_beta("c_Graphite")
-    material_dict["PyC"] = PyC
-
-    graphite.add_s_alpha_beta("c_Graphite")
     material_dict["Graphite"] = graphite
 
     moderator = openmc.Material(name="Moderator")
