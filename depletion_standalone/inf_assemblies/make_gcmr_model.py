@@ -871,7 +871,7 @@ def create_gcmr_settings(
     # k-eigenvalue settings
     settings.particles = n_particles
     settings.inactive = inactive_batches
-    settings.batches = active_batches
+    settings.batches = active_batches + inactive_batches
     settings.temperature = {
         "default": 0.5 * (specs.inlet_T + specs.outlet_T),
         "method": "interpolation",
@@ -913,7 +913,7 @@ def main():
         dest="n_particles",
         type=int,
         default=50000,
-        help="Number of active cycles: default 100",
+        help="Number of particles per batch: default 50000",
     )
     ap.add_argument(
         "-i",
