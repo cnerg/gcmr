@@ -1,9 +1,12 @@
 import openmc
 import openmc.deplete
 import common_input as specs
+from mpi4py import MPI
 from pathlib import Path
 from argparse import ArgumentParser
 
+comm = MPI.COMM_WORLD
+rank = comm.Get_rank()
 
 def main(num_procs, power_fraction):
     if power_fraction > 1 or power_fraction <= 0:
@@ -33,12 +36,13 @@ def main(num_procs, power_fraction):
     # in order to accrue the same burnup as full powere for each step at the given poweer
     power = power * power_fraction
     time_steps = [t / power_fraction for t in time_steps]
-    print(
-        f"This simulation will deplete at {power} W with the following time steps (units of days) {time_steps}"
-    )
+    if rank == 0:
+        print(
+            f"This simulation will deplete at {power} W with the following time steps (units of days) {time_steps}"
+        )
     integrator = openmc.deplete.CECMIntegrator(
         operator, time_steps, power=power, timestep_units="d"
-    )
+    ) 
     integrator.integrate(final_step=True, output=True)
 
 
