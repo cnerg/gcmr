@@ -19,7 +19,7 @@ mpiexec -np NUM_MPI_PROCS python deplete.py -np NUM_MPI_PROCS -pf POWER_FRACTION
 ```
 Only the power fraction is required. It should be a number greater than zero and less than or equal to one. The more MPI processes used, the faster depletion will run, but it will also require more memory. Generally, it is best to pick the largest number memory will allow.
 
-If running on INL's Bitterroot cluser, make sure to launch the simulation with the argument for power fraction. For example, the command
+A script is provided to submit a job on INL's Bitterroot cluster. If you use this script, make sure to launch the simulation with the argument for power fraction. For example, the command
 ```
 sbatch bitterroot_depletion.sh 0.5
 ```
