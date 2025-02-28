@@ -4,7 +4,7 @@ To run a depletion simulation, two steps are necessary. First, navigate to the p
 ```
 python make_gcmr_model.py -f FUEL_REP
 ```
-where the choices for `FUEL_REP` are `"explicit"`, `"kernel only"`, `"two layer"`, or `"full volume"`.
+where the choices for `FUEL_REP` are `"explicit"`, `"kernel_only"`, `"two_layer"`, or `"full_volume"`.
 
  The `-f` (fuel representation) is the only required flag, but user can override the defaults if desired for the following
 - `--n_refl_axial` or `-nr` for the number of reflector layers

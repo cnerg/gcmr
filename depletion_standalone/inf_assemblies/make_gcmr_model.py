@@ -94,14 +94,14 @@ def infinite_asembly(
         triso_layer_tuple_list,
         material_dict["Graphite"],
     )
-    triso_layer_def_dict["kernel only"] = (
+    triso_layer_def_dict["kernel_only"] = (
         [
             (specs.kernel_radius, material_dict["Fuel"]),
             (specs.PyC2_radius, material_dict["outside_fuel"]),
         ],
         material_dict["outside_fuel"],
     )
-    triso_layer_def_dict["two layer"] = (
+    triso_layer_def_dict["two_layer"] = (
         [
             (specs.kernel_radius, material_dict["Fuel"]),
             (specs.PyC2_radius, material_dict["non_fuel_layer"]),
@@ -109,10 +109,10 @@ def infinite_asembly(
         material_dict["Graphite"],
     )
 
-    if fuel_rep == "full volume":
+    if fuel_rep == "full_volume":
         triso_lattice = material_dict[
             "homog_fuel"
-        ]  # set as a material instead of lattice for full volume case
+        ]  # set as a material instead of lattice for full_volume case
         N_TRISOs = 0
     else:
         triso_lattice, N_TRISOs = create_and_pack_spheres_into_lattice(
@@ -796,7 +796,7 @@ def homogenize(layer_tuple_list, include_fuel=False, background_mat=None):
 
     if include_fuel:
         name = "homog_fuel"
-        # for full volume homogenization, require background material be set
+        # for full_volume homogenization, require background material be set
         if background_mat is None:
             raise ValueError(
                 "You've tried to fully homogenize without specifying a background material, which is not supported."
@@ -888,7 +888,7 @@ def main():
         "--fuel_rep",
         dest="fuel_rep",
         type=str,
-        choices=["explicit", "kernel only", "two layer", "full volume"],
+        choices=["explicit", "kernel_only", "two_layer", "full_volume"],
         help="The fuel representation",
     )
     ap.add_argument(
