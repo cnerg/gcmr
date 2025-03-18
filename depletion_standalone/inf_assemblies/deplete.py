@@ -8,7 +8,7 @@ from argparse import ArgumentParser
 comm = MPI.COMM_WORLD
 rank = comm.Get_rank()
 
-def main(num_procs, power_fraction):
+def main(num_procs, power_fraction, continue_run):
     if power_fraction > 1 or power_fraction <= 0:
         raise ValueError(
             f"The power fraction supplied ({power_fraction}) must be greater than zero and less than or equal to one"
@@ -28,8 +28,6 @@ def main(num_procs, power_fraction):
     else:
         openmc.deplete.pool.USE_MULTIPROCESSING = False
 
-    operator = openmc.deplete.CoupledOperator(model, f"{sim_path}/casl_chain.xml")
-
     # full power values
     power = specs.sys_power  # W (full power)
     time_steps = [1] * 5 + [5] * 3 + [15] * 3 + [60] * 30  #  timesteps
@@ -40,9 +38,14 @@ def main(num_procs, power_fraction):
         print(
             f"This simulation will deplete at {power} W with the following time steps (units of days) {time_steps}"
         )
-    integrator = openmc.deplete.CECMIntegrator(
-        operator, time_steps, power=power, timestep_units="d"
-    ) 
+    if(continue_run):
+        prev_results = openmc.deplete.Results("depletion_results.h5")
+        operator = openmc.deplete.CoupledOperator(model, prev_results=prev_results, chain_file=f"{sim_path}/casl_chain.xml")
+        integrator = openmc.deplete.CECMIntegrator(operator, time_steps, power=power, timestep_units="d", continue_timesteps=True)
+    else:
+        operator = openmc.deplete.CoupledOperator(model, chain_file=f"{sim_path}/casl_chain.xml")
+        integrator = openmc.deplete.CECMIntegrator(operator, time_steps, power=power, timestep_units="d")
+
     integrator.integrate(final_step=True, output=True)
 
 
@@ -64,5 +67,12 @@ if __name__ == "__main__":
         default=1,
         help="the fraction of full power (0,1] to deplete the fuel at",
     )
+    ap.add_argument(
+        "-c",
+        "--continue",
+        dest="continue_run"
+        action="store_true",
+        help="whether to run depletion as a continue run or not",
+    )
     args = ap.parse_args()
-    main(args.np, args.power_fraction)
+    main(args.np, args.power_fraction, args.continue_run)

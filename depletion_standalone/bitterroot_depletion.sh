@@ -17,4 +17,9 @@ export APPTAINERENV_OPENMC_CROSS_SECTIONS=~/cross_sections/endfb-viii.0-hdf5/cro
 export OMP_NUM_THREADS=${SLURM_CPUS_PER_TASK}
 
 # make sure to launch this script with an argument for the power fraction so $1 evalutes to a number greater than 0 and less than or equal to 1
-mpiexec -np ${SLURM_NNODES} python deplete.py -np ${SLURM_NNODES} -pf $1
+# if sbatch submitted with a c after the pf argument, then do a continue run
+if [[ $2 == "c" ]]; then
+    mpiexec -np ${SLURM_NNODES} python deplete.py -np ${SLURM_NNODES} -pf $1 -c
+else
+    mpiexec -np ${SLURM_NNODES} python deplete.py -np ${SLURM_NNODES} -pf $1
+fi
