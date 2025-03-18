@@ -29,21 +29,17 @@ def compute_burnups(results_path, power):
 
     # compute burnup at each time step
     amu_to_kg = 1.6605390666e-27  # kg per amu
-    amu_235 = 235.0439299  # amu of U235
-    kg_per_atom_U235 = (
-        amu_235 * amu_to_kg
-    )  # kg per U235 atom, use to convert atoms to mass
-    amu_238 = 238.05078826  # amu of U238
-    kg_per_atom_U238 = (
-        amu_238 * amu_to_kg
-    )  # kg per U238 atom, use to convert atoms to mass
+    amu = { 235 : 235.0439299,  # amu of U235
+        238 : 238.05078826 }  # amu of U238
+    # kg per atom, use to convert atoms to mass
+    kg_per_atom = { mass : amu * amu_to_kg  for mass, amu in amu.items() }
     kg_per_tonne = 1000  # amount of kg in one metric tonne
     masses_235 = np.zeros(num_depl_fuel_mats)
     masses_238 = np.zeros(num_depl_fuel_mats)
     # sum all mass at first time step of U235
-    for idx in range(num_depl_fuel_mats):
+    for idx, mat in enumerate(depletable_fuel_mat_ids):
         times, atoms_U235 = results.get_atoms(
-            mat=depletable_fuel_mat_ids[idx],
+            mat=mat,
             nuc="U235",
             nuc_units="atoms",
             time_units="d",
@@ -65,10 +61,7 @@ def compute_burnups(results_path, power):
         )  # get initial mass in tonne of U235 for each material containig U235 in the reactor
     initial_mass_U238 = sum(masses_238)
     initial_mass_U = initial_mass_U235 + initial_mass_U238
-    burnups = np.zeros(len(times))
-    for step in range(len(times)):
-        t = times[step]
-        burnups[step] = t * power / initial_mass_U * 1e-9  # GWd/tonne-U
+    burnups = times * power / initial_mass_U * 1e-9 # GWd/tonne-U
     return (
         burnups,
         num_depl_fuel_mats,
@@ -114,7 +107,7 @@ def compare_eigenvalues(
             + np.divide(np.multiply(sig_k_2, sig_k_2), np.multiply(k_2, k_2))
         )
         if report_average:
-            mean_delta_rho = 100000 * np.sum(pcm_diff) / len(pcm_diff)
+            mean_delta_rho = 100000 * np.average(pcm_diff)
             uncertainty_in_mean_delta_rho = (
                 100000
                 * np.sqrt(np.sum(np.multiply(uncertainty, uncertainty)))
