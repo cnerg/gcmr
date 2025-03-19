@@ -8,6 +8,7 @@ from argparse import ArgumentParser
 comm = MPI.COMM_WORLD
 rank = comm.Get_rank()
 
+
 def main(num_procs, power_fraction, continue_run):
     if power_fraction > 1 or power_fraction <= 0:
         raise ValueError(
@@ -31,21 +32,26 @@ def main(num_procs, power_fraction, continue_run):
     # full power values
     power = specs.sys_power  # W (full power)
     time_steps = [1] * 5 + [5] * 3 + [15] * 3 + [60] * 30  #  timesteps
-    # in order to accrue the same burnup as full powere for each step at the given poweer
+    # in order to accrue the same burnup as full powere for each step at the given power
     power = power * power_fraction
     time_steps = [t / power_fraction for t in time_steps]
     if rank == 0:
         print(
             f"This simulation will deplete at {power} W with the following time steps (units of days) {time_steps}"
         )
-    if(continue_run):
-        prev_results = openmc.deplete.Results("depletion_results.h5")
-        operator = openmc.deplete.CoupledOperator(model, prev_results=prev_results, chain_file=f"{sim_path}/casl_chain.xml")
-        integrator = openmc.deplete.CECMIntegrator(operator, time_steps, power=power, timestep_units="d", continue_timesteps=True)
-    else:
-        operator = openmc.deplete.CoupledOperator(model, chain_file=f"{sim_path}/casl_chain.xml")
-        integrator = openmc.deplete.CECMIntegrator(operator, time_steps, power=power, timestep_units="d")
-
+    prev_results = (
+        openmc.deplete.Results("depletion_results.h5") if (continue_run) else None
+    )
+    operator = openmc.deplete.CoupledOperator(
+        model, prev_results=prev_results, chain_file=f"{sim_path}/casl_chain.xml"
+    )
+    integrator = openmc.deplete.CECMIntegrator(
+        operator,
+        time_steps,
+        power=power,
+        timestep_units="d",
+        continue_timesteps=continue_run,
+    )
     integrator.integrate(final_step=True, output=True)
 
 
@@ -70,7 +76,7 @@ if __name__ == "__main__":
     ap.add_argument(
         "-c",
         "--continue",
-        dest="continue_run"
+        dest="continue_run",
         action="store_true",
         help="whether to run depletion as a continue run or not",
     )
