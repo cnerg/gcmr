@@ -10,6 +10,37 @@ import warnings
 warnings.filterwarnings("ignore")
 
 
+def compute_initial_mass_isotope(results, depletable_fuel_mat_ids, nuc, kg_per_atom):
+    """
+    computes the initial mass of an isotope in tonnes
+    Parameters
+    __________
+    results : openmc.deplete.Results object to use
+    depletable_fuel_mat_ids : list of openmc material IDs for each fuel material
+    nuc : nuclide string
+    kg_per_atom : mass of one atom of the nuclide specified in kg
+
+    Returns
+    _______
+    total mass in tonnne of the isotope specified by nuc
+    """
+    masses = np.zeros(len(depletable_fuel_mat_ids))  # entry for each fuel material
+    kg_per_tonne = 1000  # amount of kg in one metric tonne
+    # sum all mass at first time step of U235
+    for idx, mat in enumerate(depletable_fuel_mat_ids):
+        _, atoms = results.get_atoms(
+            mat=mat,
+            nuc=nuc,
+            nuc_units="atoms",
+            time_units="d",
+        )
+        # get initial mass in tonne of U235 for each material containig U235 in the reactor
+        masses[idx] = (
+            kg_per_atom * atoms[0]
+        )  # grab mass in kg from each depletable fuel material
+    return sum(masses) / kg_per_tonne
+
+
 def compute_burnups(results_path, power):
     """
     computes the burnups for a given simulation time steps
@@ -69,7 +100,7 @@ def compute_burnups(results_path, power):
 
 
 def compare_eigenvalues(
-    base_path, rep_1, rep_2, sim_power, compute_pcm_diff=True, report_average=True
+    base_path, rep_1, rep_2, power, compute_pcm_diff=True, report_average=True
 ):
     """ "
     compares two simulation of eigenvalues either by the reactivity difference in pcm or a ratio between the two
@@ -77,15 +108,15 @@ def compare_eigenvalues(
     base_path: path to the directory containing both simulations
     rep_1: the name of the directory for simulation 1
     rep_2: the name of the directory for simulation 2
-    sim_power: the power for the desired comparison
+    power: the power for the desired comparisonc
     compute_pcm diff: True if the difference is desired and False if the ratio is instead desired, default True
     report_average: printing utility, which is True by default. False for no printing
     """
     results_1 = openmc.deplete.Results(
-        filename=f"{base_path}/{rep_1}/{sim_power}/depletion_results.h5"
+        filename=f"{base_path}/{rep_1}/{power}/depletion_results.h5"
     )
     results_2 = openmc.deplete.Results(
-        filename=f"{base_path}/{rep_2}/{sim_power}/depletion_results.h5"
+        filename=f"{base_path}/{rep_2}/{power}/depletion_results.h5"
     )
     _, eigs_1 = results_1.get_keff(time_units="d")
     _, eigs_2 = results_2.get_keff(time_units="d")
@@ -114,7 +145,9 @@ def compare_eigenvalues(
                 / len(pcm_diff)
             )
             print(
-                f"For the comparison of {rep_1} and {rep_2} at {sim_power}% power, the average reactivity difference is {mean_delta_rho} +/- {2*uncertainty_in_mean_delta_rho} pcm (2 sigma)"
+                f"For the comparison of {rep_1} and {rep_2} at {power}% power, "
+                f"the average reactivity difference is {mean_delta_rho} +/- "
+                f"{2*uncertainty_in_mean_delta_rho} pcm (2 sigma)"
             )
         return pcm_diff * 100000, uncertainty * 100000  # return in units of pcm
     else:
@@ -131,26 +164,26 @@ def compare_eigenvalues(
 
 
 # this function builds a dictionary containing ratios for all the isotopes in a nuclide_list between rep_1 and rep_2 either for the whole system or for one particular compact as a function of burnup
-def build_isotope_ratio_dict(base_path, rep_1, rep_2, sims, nuclide_list, idx):
+def build_isotope_ratio_dict(base_path, rep_1, rep_2, powers, nuclide_list, idx):
     """
     builds a doubly-nested dictionary to store isotopic information comparing two fuel comapcts between the two fuel representations
 
-    outer key: sim (which simulation power)
+    outer key: power
     middle key: idx (which compact in the system is the comparison for)
     inner key: nuc (which nuclide)
 
-    value: tuple ( burnups  [numpy array]
+    value: tuple ( burnups  [numpy array],
                   ratios    [numpy array],
                   ref_atoms [numpy array])
 
     base_path: path to the directory containing both simulations
     rep_1: the name of the directory for simulation 1
     rep_2: the name of the directory for simulation 2
-    sims: list of simulation powers to collect data for
+    powers: list of simulation powers to collect data for
     nuclide_list: list of nuclides to collect data for
     idx: the idx corresponding to the fuel compact of interest for the data
     """
-    # base_path is the root path. sims are organized like: base_path/rep/sim
+    # base_path is the root path. powers are organized like: base_path/rep/power
     # nuclide list is the set of nuclides to put in the ratio dictionary
     isotope_ratio_dict = {
         "100": defaultdict(dict),
@@ -159,7 +192,7 @@ def build_isotope_ratio_dict(base_path, rep_1, rep_2, sims, nuclide_list, idx):
     }
     # outermost key is simulation string, each maps to a dictinary of dictionaries
     # the outer dictionary is keyed by the idx corresponding to the Material ID in the model)
-    # once a simulation (sim) and OpenMC Material are specified, the final key is nuclide
+    # once a power and OpenMC Material are specified, the final key is nuclide
     # at this point, it maps to a tuple:
     # ( numpy array of burnup steps,
     #   numpy array of the ratios between rep_1 and rep_2 that correspond to each burnup,
@@ -170,33 +203,34 @@ def build_isotope_ratio_dict(base_path, rep_1, rep_2, sims, nuclide_list, idx):
     burnups, _ = compute_burnups(
         "/home/lgross/gcmr_playground/depletion/explicit_8/100", 225000
     )
-    for sim in sims:
+    for power in powers:
         results_1 = openmc.deplete.Results(
-            filename=f"{base_path}/{rep_1}/{sim}/depletion_results.h5"
+            filename=f"{base_path}/{rep_1}/{power}/depletion_results.h5"
         )
         results_2 = openmc.deplete.Results(
-            filename=f"{base_path}/{rep_2}/{sim}/depletion_results.h5"
+            filename=f"{base_path}/{rep_2}/{power}/depletion_results.h5"
         )
         # get depletable material IDs
         materials_1 = openmc.Materials.from_xml(
-            f"{base_path}/{rep_1}/{sim}/materials.xml"
+            f"{base_path}/{rep_1}/{power}/materials.xml"
         )
         depletable_fuel_mat_ids_1 = []  # list to store OpenMC material IDs
         for mat in materials_1:
             if mat.depletable and mat.name != "poison particle":
                 depletable_fuel_mat_ids_1.append(str(mat.id))
         materials_2 = openmc.Materials.from_xml(
-            f"{base_path}/{rep_2}/{sim}/materials.xml"
+            f"{base_path}/{rep_2}/{power}/materials.xml"
         )
         depletable_fuel_mat_ids_2 = []  # list to store OpenMC material IDs
         for mat in materials_2:
             if mat.depletable and mat.name != "poison particle":
                 depletable_fuel_mat_ids_2.append(str(mat.id))
         if len(depletable_fuel_mat_ids_1) != len(depletable_fuel_mat_ids_2):
-            print(
-                f"The number of depletable materials is not the same between the two systems. {rep_1} has {len(depletable_fuel_mat_ids_1)} depletable materials and {rep_2} has {len(depletable_fuel_mat_ids_2)}."
+            raise AssertionError(
+                f"The number of depletable materials is not the same between the two systems. "
+                f"{rep_1} has {len(depletable_fuel_mat_ids_1)} depletable materials and "
+                f"{rep_2} has {len(depletable_fuel_mat_ids_2)}."
             )
-            exit()
         for nuc in nuclide_list:
             _, atoms_1 = results_1.get_atoms(
                 mat=depletable_fuel_mat_ids_1[idx],
@@ -221,26 +255,26 @@ def build_isotope_ratio_dict(base_path, rep_1, rep_2, sims, nuclide_list, idx):
     return isotope_ratio_dict, ratio_string
 
 
-def build_system_wide_isotope_ratio_dict(base_path, rep_1, rep_2, sims, nuclide_list):
+def build_system_wide_isotope_ratio_dict(base_path, rep_1, rep_2, powers, nuclide_list):
     """
     builds a nested dictionary to store isotopic information all fuel comapcts in the system between the two fuel representations
 
-    outer key: sim (which simulation power)
+    outer key: power
     inner key: nuc (which nuclide)
 
-    value: tuple ( burnups  [numpy array]
+    value: tuple ( burnups  [numpy array],
                   ratios    [numpy array],
                   ref_atoms [numpy array])
 
     base_path: path to the directory containing both simulations
     rep_1: the name of the directory for simulation 1
     rep_2: the name of the directory for simulation 2
-    sims: list of simulation powers to collect data for
+    powers: list of simulation powers to collect data for
     nuclide_list: list of nuclides to collect data for
     """
     system_wide_isotope_ratio_dict = defaultdict(dict)
     # outermost key is simulation string, each maps to a dictinary of dictionaries
-    # once a simulation (sim) and OpenMC Material are specified, the final key is nuclide
+    # once a power and OpenMC Material are specified, the final key is nuclide
     # at this point, it maps to a tuple:
     # ( numpy array of burnup steps,
     #   numpy array of the ratios between rep_1 and rep_2 that correspond to each burnup,
@@ -248,43 +282,42 @@ def build_system_wide_isotope_ratio_dict(base_path, rep_1, rep_2, sims, nuclide_
     #   atoms of the reference case only (rep_1))
     ratio_string = f"ratio_{rep_1}_to_{rep_2}_sys_wide"
     # compute burnups from full power explicit (225000 W). it shares the same burnups as all cases by design
-    sim_burnups, num_depl_fuel_mats = compute_burnups(
+    burnups, num_depl_fuel_mats = compute_burnups(
         "/home/lgross/gcmr_playground/depletion/explicit_8/100", 225000
     )
-    for sim in sims:
+    for power in powers:
         results_1 = openmc.deplete.Results(
-            filename=f"{base_path}/{rep_1}/{sim}/depletion_results.h5"
+            filename=f"{base_path}/{rep_1}/{power}/depletion_results.h5"
         )
         results_2 = openmc.deplete.Results(
-            filename=f"{base_path}/{rep_2}/{sim}/depletion_results.h5"
+            filename=f"{base_path}/{rep_2}/{power}/depletion_results.h5"
         )
         # get depletable material IDs
         materials_1 = openmc.Materials.from_xml(
-            f"{base_path}/{rep_1}/{sim}/materials.xml"
+            f"{base_path}/{rep_1}/{power}/materials.xml"
         )
         depletable_fuel_mat_ids_1 = []  # list to store OpenMC material IDs
         for mat in materials_1:
             if mat.depletable and mat.name != "poison particle":
                 depletable_fuel_mat_ids_1.append(str(mat.id))
         materials_2 = openmc.Materials.from_xml(
-            f"{base_path}/{rep_2}/{sim}/materials.xml"
+            f"{base_path}/{rep_2}/{power}/materials.xml"
         )
         depletable_fuel_mat_ids_2 = []  # list to store OpenMC material IDs
         for mat in materials_2:
             if mat.depletable and mat.name != "poison particle":
                 depletable_fuel_mat_ids_2.append(str(mat.id))
         if len(depletable_fuel_mat_ids_1) != len(depletable_fuel_mat_ids_2):
-            print(
-                f"The number of depletable materials is not the same between the two systems. {rep_1} has {len(depletable_fuel_mat_ids_1)} depletable materials and {rep_2} has {len(depletable_fuel_mat_ids_2)}."
+            raise AssertionError(
+                f"The number of depletable materials is not the same between the two systems. "
+                f"{rep_1} has {len(depletable_fuel_mat_ids_1)}: depletable materials and "
+                f"{rep_2} has {len(depletable_fuel_mat_ids_2)}."
             )
-            exit()
         # user wants ratios for all fuel compacts
         for nuc in nuclide_list:
             nuc_ratios_list = []
             nuc_refs_list = []
-            burnup_list = (
-                []
-            )  # append the burnups too so that the burnup of each nuc_ratio and nuc_ref can be easily checked
+            burnup_list = []
             for idx in range(num_depl_fuel_mats):
                 _, atoms_1 = results_1.get_atoms(
                     mat=depletable_fuel_mat_ids_1[idx],
@@ -310,9 +343,26 @@ def build_system_wide_isotope_ratio_dict(base_path, rep_1, rep_2, sims, nuclide_
             # store the burnups that correspond with each ratio
             # store ratio_string for verification
             # store the reference case (rep_1) atoms
-            system_wide_isotope_ratio_dict[sim][nuc] = (burnups, nuc_ratios, nuc_refs)
+            system_wide_isotope_ratio_dict[power][nuc] = (burnups, nuc_ratios, nuc_refs)
 
     return system_wide_isotope_ratio_dict, ratio_string
+
+
+def plot_eigenvalue_comparison(x, y, xticks, yticks, yerr, title, label):
+    """
+    plots using matplotlib.pyplot.errorbar to compare the delta rho between
+    """
+    plt.errorbar(
+        x, y, fmt=".", yerr=yerr, elinewidth=1, capsize=2, capthick=1, label=label
+    )
+    plt.xticks(xticks)
+    plt.yticks(yticks)
+    plt.title(title)
+    plt.grid()
+    plt.legend()
+    plt.xlabel("Burnup [GWd/tonne-U]")
+    plt.ylabel(r"$\Delta \rho$ [pcm]")
+    plt.tight_layout()
 
 
 def main(base_path, full_power, idx):
@@ -340,11 +390,10 @@ def main(base_path, full_power, idx):
     plt.rcParams['ytick.labelsize'] = 8
     plt.rcParams['lines.markersize'] = 4
 
-    # define simulation types to compare
-    sims = ["100", "50", "10"]
+    powers = ["100", "50", "10"]
 
     # compute full power burnups from explicit case, but all 3 cases should give the same
-    burnups_e, _ = compute_burnups(f"{base_path}/explicit_8/100", full_power)
+    burnups, _ = compute_burnups(f"{base_path}/explicit_8/100", full_power)
 
     ###############################################################################
     # ISOTOPIC COMPARISONS
@@ -353,53 +402,29 @@ def main(base_path, full_power, idx):
         idx = 54 # this corresponds to the inner most ring, compact 1 of layer 4 3*18 + 1 - 1 = 54
     unified_histogram_bins = np.linspace(0.9,1.1,21)
     # build isotope ratio dictionaries
-    e2k_isotope_ratio_dict, _  = build_isotope_ratio_dict(base_path=base_path, rep_1="explicit_8", rep_2="pack_kernel_only", sims=sims, nuclide_list=nuclide_list, idx=idx)
+    e2k_isotope_ratio_dict, _  = build_isotope_ratio_dict(base_path=base_path, rep_1="explicit_8", rep_2="pack_kernel_only", powers=powers, nuclide_list=nuclide_list, idx=idx)
 
     ###############################################################################
     # EIGENVALUE COMPARISONS
     ###############################################################################
     # compare EXPLICIT to HOMOGENIZED
-    for sim in sims:
-        explicit_minus_homog, uncertainty_e_minus_h = compare_eigenvalues(base_path, "explicit_8", "homogenized", sim)
-        plt.errorbar(burnups_e, explicit_minus_homog, fmt='.', yerr=2*uncertainty_e_minus_h, elinewidth=1, capsize=2, capthick=1, label=f"{sim}% power")
-        plt.xticks(np.linspace(0, 30, 16))
-        plt.yticks(np.linspace(800, 2400, 9))
-        plt.title(r"Difference in $k_{inf}$ (Explicit $-$ Homogenized ) vs Burnup ")
-        plt.grid()
-        plt.legend()
-        plt.xlabel("Burnup [GWd/tonne-U]")
-        plt.ylabel(r"$\Delta \rho$ [pcm]")
-        plt.tight_layout()
+    for power in powers:
+        explicit_minus_homog, uncertainty_e_minus_h = compare_eigenvalues(base_path, "explicit_8", "homogenized", power)
+        plot_eigenvalue_comparison(burnups, explicit_minus_homog, xticks=np.linspace(0, 30, 16), yticks=np.linspace(800, 2400, 9), yerr=2*uncertainty_e_minus_h, title=r"Difference in $k_{inf}$ (Explicit $-$ Homogenized ) vs Burnup", label=f"{power}% power")
     plt.savefig("explicit_minus_homog.png")
     plt.clf()
 
     # compare KERNEL ONLY to HOMOGENIZED
-    for sim in sims:
-        kern_minus_homog, uncertainty_k_minus_h = compare_eigenvalues(base_path, "pack_kernel_only", "homogenized", sim)
-        plt.errorbar(burnups_e, kern_minus_homog, fmt='.', yerr=2*uncertainty_k_minus_h, elinewidth=1, capsize=2, capthick=1, label=f"{sim}% power")
-        plt.xticks(np.linspace(0, 30, 16))
-        plt.yticks(np.linspace(1000, 2400, 8))
-        plt.title(r"Difference in $k_{inf}$ (Kernel Only $-$ Homogenized ) vs Burnup ")
-        plt.grid()
-        plt.legend()
-        plt.xlabel("Burnup [GWd/tonne-U]")
-        plt.ylabel(r"$\Delta \rho$ [pcm]")
-        plt.tight_layout()
+    for power in powers:
+        kern_minus_homog, uncertainty_k_minus_h = compare_eigenvalues(base_path, "pack_kernel_only", "homogenized", power)
+        plot_eigenvalue_comparison(burnups, kern_minus_homog, xticks=np.linspace(0, 30, 16), yticks=np.linspace(1000, 2400, 8), yerr=2*uncertainty_k_minus_h, title=r"Difference in $k_{inf}$ (Kernel Only $-$ Homogenized ) vs Burnup", label=f"{power}% power")
     plt.savefig("kern_minus_homog.png")
     plt.clf()
 
     # compare EXPLICIT to KERNEL ONLY
-    for sim in sims:
-        explicit_minus_kern, uncertainty_e_minus_k = compare_eigenvalues(base_path, "explicit_8", "pack_kernel_only", sim)
-        plt.errorbar(burnups_e, explicit_minus_kern, fmt='.', yerr=2*uncertainty_e_minus_k, elinewidth=1, capsize=2, capthick=1, label=f"{sim}% power")
-        plt.xticks(np.linspace(0, 30, 16))
-        plt.yticks(np.linspace(600, -800, 8))
-        plt.title(r"Difference in $k_{inf}$ (Explicit $-$ Kernel Only ) vs Burnup ")
-        plt.grid()
-        plt.legend()
-        plt.xlabel("Burnup [GWd/tonne-U]")
-        plt.ylabel(r"$\Delta \rho$ [pcm]")
-        plt.tight_layout()
+    for power in powers:
+        explicit_minus_kern, uncertainty_e_minus_k = compare_eigenvalues(base_path, "explicit_8", "pack_kernel_only", power)
+        plot_eigenvalue_comparison(burnups, explicit_minus_kern, xticks=np.linspace(0, 30, 16), yticks=np.linspace(600, -800, 8), yerr=2*uncertainty_e_minus_k, title=r"Difference in $k_{inf}$ (Explicit $-$ Kernel Only ) vs Burnup ", label=f"{power}% power")
     plt.savefig("explicit_minus_kern.png")
     plt.clf()
     # fmt:on
