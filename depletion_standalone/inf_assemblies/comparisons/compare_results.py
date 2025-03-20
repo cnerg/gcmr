@@ -24,7 +24,7 @@ def compute_initial_mass_isotope(results, depletable_fuel_mat_ids, nuc, kg_per_a
     _______
     total mass in tonnne of the isotope specified by nuc
     """
-    masses = np.zeros(len(depletable_fuel_mat_ids))  # entry for each fuel material
+    total_atoms = 0.0
     kg_per_tonne = 1000  # amount of kg in one metric tonne
     # sum all mass at first time step of U235
     for idx, mat in enumerate(depletable_fuel_mat_ids):
@@ -35,10 +35,8 @@ def compute_initial_mass_isotope(results, depletable_fuel_mat_ids, nuc, kg_per_a
             time_units="d",
         )
         # get initial mass in tonne of U235 for each material containig U235 in the reactor
-        masses[idx] = (
-            kg_per_atom * atoms[0]
-        )  # grab mass in kg from each depletable fuel material
-    return sum(masses) / kg_per_tonne
+        total_atoms += atoms[0]
+    return total_atoms * kg_per_atom / kg_per_tonne
 
 
 def compute_burnups(results_path, power):
@@ -50,53 +48,30 @@ def compute_burnups(results_path, power):
     """
     results = openmc.deplete.Results(filename=f"{results_path}/depletion_results.h5")
     materials = openmc.Materials.from_xml(f"{results_path}/materials.xml")
-    depletable_fuel_mat_ids = (
-        []
-    )  # list to store OpenMC fuel material IDs ordered by material index
+    times = results.get_times(
+        time_units="d"
+    )  # physical time (starts at t=0), use days for GWd/tonne-U
+    # list to store OpenMC fuel material IDs ordered by material index
+    depletable_fuel_mat_ids = []
     for mat in materials:
         if mat.depletable and mat.name != "poison particle":
             depletable_fuel_mat_ids.append(str(mat.id))
-    num_depl_fuel_mats = len(depletable_fuel_mat_ids)
 
     # compute burnup at each time step
     amu_to_kg = 1.6605390666e-27  # kg per amu
-    amu = { 235 : 235.0439299,  # amu of U235
-        238 : 238.05078826 }  # amu of U238
-    # kg per atom, use to convert atoms to mass
-    kg_per_atom = { mass : amu * amu_to_kg  for mass, amu in amu.items() }
-    kg_per_tonne = 1000  # amount of kg in one metric tonne
-    masses_235 = np.zeros(num_depl_fuel_mats)
-    masses_238 = np.zeros(num_depl_fuel_mats)
-    # sum all mass at first time step of U235
-    for idx, mat in enumerate(depletable_fuel_mat_ids):
-        times, atoms_U235 = results.get_atoms(
-            mat=mat,
-            nuc="U235",
-            nuc_units="atoms",
-            time_units="d",
-        )
-        masses_235[idx] = (
-            kg_per_atom_U235 * atoms_U235[0] / kg_per_tonne
-        )  # get initial mass in tonne of U235 for each material containig U235 in the reactor
-    initial_mass_U235 = sum(masses_235)
-    # sum all mass at first time step of U238
-    for idx in range(num_depl_fuel_mats):
-        times, atoms_U238 = results.get_atoms(
-            mat=depletable_fuel_mat_ids[idx],
-            nuc="U238",
-            nuc_units="atoms",
-            time_units="d",
-        )
-        masses_238[idx] = (
-            kg_per_atom_U238 * atoms_U238[0] / kg_per_tonne
-        )  # get initial mass in tonne of U235 for each material containig U235 in the reactor
-    initial_mass_U238 = sum(masses_238)
-    initial_mass_U = initial_mass_U235 + initial_mass_U238
-    burnups = times * power / initial_mass_U * 1e-9 # GWd/tonne-U
-    return (
-        burnups,
-        num_depl_fuel_mats,
+    amu = {235: 235.0439299, 238: 238.05078826}  # amu of U235,  amu of U238
+    # dictionary of kg per atom for fuel isotopes
+    kg_per_atom = {mass: amu * amu_to_kg for mass, amu in amu.items()}
+
+    initial_mass_U235 = compute_initial_mass_isotope(
+        results, depletable_fuel_mat_ids, "U235", kg_per_atom[235]
     )
+    initial_mass_U238 = compute_initial_mass_isotope(
+        results, depletable_fuel_mat_ids, "U238", kg_per_atom[238]
+    )
+    initial_mass_U = initial_mass_U235 + initial_mass_U238  # in tonne
+    burnups = times * power / initial_mass_U * 1e-9
+    return burnups, len(depletable_fuel_mat_ids)
 
 
 def compare_eigenvalues(
@@ -112,31 +87,27 @@ def compare_eigenvalues(
     compute_pcm diff: True if the difference is desired and False if the ratio is instead desired, default True
     report_average: printing utility, which is True by default. False for no printing
     """
-    results_1 = openmc.deplete.Results(
-        filename=f"{base_path}/{rep_1}/{power}/depletion_results.h5"
-    )
-    results_2 = openmc.deplete.Results(
-        filename=f"{base_path}/{rep_2}/{power}/depletion_results.h5"
-    )
-    _, eigs_1 = results_1.get_keff(time_units="d")
-    _, eigs_2 = results_2.get_keff(time_units="d")
-    # shorthand for clarity of reading
-    # eigenvalues (grab all the rows of the first column)
-    k_1 = eigs_1[:, 0]
-    rho_1 = np.divide(k_1 - 1, k_1)
-    k_2 = eigs_2[:, 0]
-    rho_2 = np.divide(k_2 - 1, k_2)
-    # uncertainty in eigenvalues (grab all the rows of the second column)
-    sig_k_1_rel = eigs_1[:, 1]
-    sig_k_2_rel = eigs_2[:, 1]
-    sig_k_1 = np.multiply(k_1, sig_k_1_rel)
-    sig_k_2 = np.multiply(k_2, sig_k_2_rel)
-    if compute_pcm_diff:
-        pcm_diff = rho_1 - rho_2  # compute delta rho
-        uncertainty = np.sqrt(
-            np.divide(np.multiply(sig_k_1, sig_k_1), np.multiply(k_1, k_1))
-            + np.divide(np.multiply(sig_k_2, sig_k_2), np.multiply(k_2, k_2))
+    eig_data_dict = {}
+    reps = [rep_1, rep_2]
+    for rep in reps:
+        results = openmc.deplete.Results(
+            filename=f"{base_path}/{rep}/{power}/depletion_results.h5"
         )
+        _, eigs = results.get_keff(time_units="d")
+        k, sig_k_rel = eigs[:, 0], eigs[:, 1]
+        eig_data_dict[rep] = (
+            k,
+            (k - 1) / k,
+            k * sig_k_rel,
+        )  # tuple of results for k, rho, and uncertainty in k
+    if compute_pcm_diff:
+        pcm_diff = eig_data_dict[rep_1][1] - eig_data_dict[rep_2][1]  # delta rho
+        uncertainty = np.sqrt(
+            (eig_data_dict[rep_1][2] * eig_data_dict[rep_1][2])
+            / (eig_data_dict[rep_1][0] * eig_data_dict[rep_1][0])
+            + (eig_data_dict[rep_2][2] * eig_data_dict[rep_2][2])
+            / (eig_data_dict[rep_2][0] * eig_data_dict[rep_2][0])
+        )  # sqrt ( sig_k_1^2/k_1^2 + sig_k_2^2/k_2^2 )
         if report_average:
             mean_delta_rho = 100000 * np.average(pcm_diff)
             uncertainty_in_mean_delta_rho = (
@@ -152,14 +123,15 @@ def compare_eigenvalues(
         return pcm_diff * 100000, uncertainty * 100000  # return in units of pcm
     else:
         # if compute_pcm_diff is false, compute the ratio and the corresponding uncertainty in the ratio
-        ratio = np.divide(k_1, k_2)
+        ratio = eig_data_dict[rep_1][0] / eig_data_dict[rep_2][0]
         uncertainty = np.sqrt(
-            np.divide(
-                np.multiply(sig_k_1, sig_k_1)
-                + np.multiply(np.multiply(ratio, ratio), np.multiply(sig_k_2, sig_k_2)),
-                np.multiply(k_2, k_2),
+            (
+                eig_data_dict[rep_1][2] * eig_data_dict[rep_1][2]
+                + (ratio * ratio * eig_data_dict[rep_2][2] * eig_data_dict[rep_2][2])
             )
-        )
+            / (eig_data_dict[rep_2][0] * eig_data_dict[rep_2][0])
+        )  # sqrt( ( sig_k_1^2 +  r^2 * sig_k_2^2 ) / k_2^2 ) )
+
         return ratio, uncertainty
 
 
@@ -247,7 +219,7 @@ def build_isotope_ratio_dict(base_path, rep_1, rep_2, powers, nuclide_list, idx)
             # store the burnups that correspond with each ratio
             # store ratio_string for verification
             # store the reference case (rep_1) atoms
-            isotope_ratio_dict[sim][idx][nuc] = (
+            isotope_ratio_dict[power][idx][nuc] = (
                 burnups,
                 np.divide(atoms_2, atoms_1),
                 atoms_1,
@@ -335,7 +307,7 @@ def build_system_wide_isotope_ratio_dict(base_path, rep_1, rep_2, powers, nuclid
                     np.divide(atoms_2, atoms_1)
                 )  # computed to expected ratio, denotes ref atoms as expected
                 nuc_refs_list.append(atoms_1)
-                burnup_list.append(sim_burnups)
+                burnup_list.append(burnups)
             # concatenate into single array
             nuc_ratios = np.concatenate(nuc_ratios_list, axis=0)
             nuc_refs = np.concatenate(nuc_refs_list, axis=0)
