@@ -41,7 +41,7 @@ def compute_initial_mass_isotope(results, depletable_fuel_mat_ids, nuc, kg_per_a
 
 def compute_burnups(results_path, power):
     """
-    computes the burnups for a given simulation time steps
+    computes the burnups [GWd/tonne-U] for a given simulation time steps
 
     results_path: path to the directory holding the depletion_results.h5 and the materials.xml
     power: the simulation power used for each step (assumes constant power simulation)
@@ -59,84 +59,103 @@ def compute_burnups(results_path, power):
 
     # compute burnup at each time step
     amu_to_kg = 1.6605390666e-27  # kg per amu
+    GW_per_W = 1e-9
     amu = {235: 235.0439299, 238: 238.05078826}  # amu of U235,  amu of U238
     # dictionary of kg per atom for fuel isotopes
     kg_per_atom = {mass: amu * amu_to_kg for mass, amu in amu.items()}
 
-    initial_mass_U235 = compute_initial_mass_isotope(
+    initial_mass_U = compute_initial_mass_isotope(
         results, depletable_fuel_mat_ids, "U235", kg_per_atom[235]
     )
-    initial_mass_U238 = compute_initial_mass_isotope(
+    initial_mass_U += compute_initial_mass_isotope(
         results, depletable_fuel_mat_ids, "U238", kg_per_atom[238]
     )
-    initial_mass_U = initial_mass_U235 + initial_mass_U238  # in tonne
-    burnups = times * power / initial_mass_U * 1e-9
+    burnups = times * power / initial_mass_U * GW_per_W
     return burnups, len(depletable_fuel_mat_ids)
 
 
 def compare_eigenvalues(
-    base_path, rep_1, rep_2, power, compute_pcm_diff=True, report_average=True
+    base_path, rep_0, rep_1, power, compute_pcm_diff=True, report_average=True
 ):
     """ "
     compares two simulation of eigenvalues either by the reactivity difference in pcm or a ratio between the two
 
     base_path: path to the directory containing both simulations
+    rep_0: the name of the directory for simulation 0
     rep_1: the name of the directory for simulation 1
-    rep_2: the name of the directory for simulation 2
     power: the power for the desired comparisonc
     compute_pcm diff: True if the difference is desired and False if the ratio is instead desired, default True
     report_average: printing utility, which is True by default. False for no printing
     """
-    eig_data_dict = {}
-    reps = [rep_1, rep_2]
-    for rep in reps:
+    reps = [rep_0, rep_1]
+    fraction_to_pcm = 100000
+    k = [0, 0]
+    sig_k_rel = [0, 0]
+    rho = [0, 0]
+    for case_idx, rep in enumerate(reps):
         results = openmc.deplete.Results(
             filename=f"{base_path}/{rep}/{power}/depletion_results.h5"
         )
         _, eigs = results.get_keff(time_units="d")
-        k, sig_k_rel = eigs[:, 0], eigs[:, 1]
-        eig_data_dict[rep] = (
-            k,
-            (k - 1) / k,
-            k * sig_k_rel,
-        )  # tuple of results for k, rho, and uncertainty in k
+        k[case_idx], sig_k_rel[case_idx] = eigs[:, 0], eigs[:, 1]
+        rho[case_idx] = 1 - 1 / k[case_idx]
     if compute_pcm_diff:
-        pcm_diff = eig_data_dict[rep_1][1] - eig_data_dict[rep_2][1]  # delta rho
+        pcm_diff = rho[0] - rho[1]  # delta rho
         uncertainty = np.sqrt(
-            (eig_data_dict[rep_1][2] * eig_data_dict[rep_1][2])
-            / (eig_data_dict[rep_1][0] * eig_data_dict[rep_1][0])
-            + (eig_data_dict[rep_2][2] * eig_data_dict[rep_2][2])
-            / (eig_data_dict[rep_2][0] * eig_data_dict[rep_2][0])
-        )  # sqrt ( sig_k_1^2/k_1^2 + sig_k_2^2/k_2^2 )
+            sig_k_rel[0] * sig_k_rel[0] + sig_k_rel[1] * sig_k_rel[1]
+        )  # sqrt ( sig_k0^2/k0^2 + sig_k1^2/k1^2 ) = sqrt (sig_k0_rel^2 + sig_k1_rel^2)
         if report_average:
-            mean_delta_rho = 100000 * np.average(pcm_diff)
+            mean_delta_rho = fraction_to_pcm * np.average(pcm_diff)
             uncertainty_in_mean_delta_rho = (
-                100000
-                * np.sqrt(np.sum(np.multiply(uncertainty, uncertainty)))
-                / len(pcm_diff)
+                fraction_to_pcm * np.linalg.norm(uncertainty) / len(pcm_diff)
             )
             print(
-                f"For the comparison of {rep_1} and {rep_2} at {power}% power, "
+                f"For the comparison of {rep_0} and {rep_1} at {power}% power, "
                 f"the average reactivity difference is {mean_delta_rho} +/- "
                 f"{2*uncertainty_in_mean_delta_rho} pcm (2 sigma)"
             )
-        return pcm_diff * 100000, uncertainty * 100000  # return in units of pcm
+        return (
+            pcm_diff * fraction_to_pcm,
+            uncertainty * fraction_to_pcm,
+        )  # return in units of pcm
     else:
         # if compute_pcm_diff is false, compute the ratio and the corresponding uncertainty in the ratio
-        ratio = eig_data_dict[rep_1][0] / eig_data_dict[rep_2][0]
-        uncertainty = np.sqrt(
-            (
-                eig_data_dict[rep_1][2] * eig_data_dict[rep_1][2]
-                + (ratio * ratio * eig_data_dict[rep_2][2] * eig_data_dict[rep_2][2])
+        ratio = k[0] / k[1]
+        uncertainty = ratio * np.sqrt(
+            (sig_k_rel[0] * sig_k_rel[0] + sig_k_rel[1] * sig_k_rel[1])
+        )  # r sqrt( (sig_k0_rel^2 + sig_k1_rel^2) )
+        if report_average:
+            mean_ratio = np.average(ratio)
+            uncertainty_in_mean_ratio = np.linalg.norm(uncertainty) / len(ratio)
+            print(
+                f"For the comparison of {rep_0} and {rep_1} at {power}% power, "
+                f"the average eigenvalue ratio is {mean_ratio} +/- "
+                f"{2*uncertainty_in_mean_ratio} (2 sigma)"
             )
-            / (eig_data_dict[rep_2][0] * eig_data_dict[rep_2][0])
-        )  # sqrt( ( sig_k_1^2 +  r^2 * sig_k_2^2 ) / k_2^2 ) )
-
         return ratio, uncertainty
 
 
-# this function builds a dictionary containing ratios for all the isotopes in a nuclide_list between rep_1 and rep_2 either for the whole system or for one particular compact as a function of burnup
-def build_isotope_ratio_dict(base_path, rep_1, rep_2, powers, nuclide_list, idx):
+def populate_depletable_fuel_IDs_list(materials):
+    """
+    find's all the depletable fuel IDs for a given material object
+    Parameters
+    _________
+    materials : openmc.Materials object
+
+    Returns
+    _______
+    list of material IDs for fuel
+    """
+    depletable_fuel_mat_ids = []  # list to store OpenMC material IDs
+    for mat in materials:
+        if mat.depletable and mat.name != "poison particle":
+            depletable_fuel_mat_ids.append(str(mat.id))
+    return depletable_fuel_mat_ids
+
+
+def build_isotope_ratio_dict(
+    base_path, rep_0, rep_1, powers, burnups, nuclide_list, mat_idx
+):
     """
     builds a doubly-nested dictionary to store isotopic information comparing two fuel comapcts between the two fuel representations
 
@@ -149,8 +168,8 @@ def build_isotope_ratio_dict(base_path, rep_1, rep_2, powers, nuclide_list, idx)
                   ref_atoms [numpy array])
 
     base_path: path to the directory containing both simulations
+    rep_0: the name of the directory for simulation 0
     rep_1: the name of the directory for simulation 1
-    rep_2: the name of the directory for simulation 2
     powers: list of simulation powers to collect data for
     nuclide_list: list of nuclides to collect data for
     idx: the idx corresponding to the fuel compact of interest for the data
@@ -162,72 +181,58 @@ def build_isotope_ratio_dict(base_path, rep_1, rep_2, powers, nuclide_list, idx)
         "50": defaultdict(dict),
         "10": defaultdict(dict),
     }
-    # outermost key is simulation string, each maps to a dictinary of dictionaries
+    # outermost key is power, each maps to a dictinary of dictionaries
     # the outer dictionary is keyed by the idx corresponding to the Material ID in the model)
     # once a power and OpenMC Material are specified, the final key is nuclide
     # at this point, it maps to a tuple:
     # ( numpy array of burnup steps,
-    #   numpy array of the ratios between rep_1 and rep_2 that correspond to each burnup,
+    #   numpy array of the ratios between rep_0 and rep_1 that correspond to each burnup,
     #   string to store which ratio this data is for,
-    #   atoms of the reference case only (rep_1))
-    ratio_string = f"ratio_{rep_1}_to_{rep_2}"
-    # compute burnups from full power explicit (225000 W). it shares the same burnups as all cases by design
-    burnups, _ = compute_burnups(
-        "/home/lgross/gcmr_playground/depletion/explicit_8/100", 225000
-    )
+    #   atoms of the reference case only (rep_0))
+    ratio_string = f"ratio_{rep_0}_to_{rep_1}"
+    reps = [rep_0, rep_1]
+    depl_fuel_lists = [0, 0]
+    results = [0, 0]
     for power in powers:
-        results_1 = openmc.deplete.Results(
-            filename=f"{base_path}/{rep_1}/{power}/depletion_results.h5"
-        )
-        results_2 = openmc.deplete.Results(
-            filename=f"{base_path}/{rep_2}/{power}/depletion_results.h5"
-        )
-        # get depletable material IDs
-        materials_1 = openmc.Materials.from_xml(
-            f"{base_path}/{rep_1}/{power}/materials.xml"
-        )
-        depletable_fuel_mat_ids_1 = []  # list to store OpenMC material IDs
-        for mat in materials_1:
-            if mat.depletable and mat.name != "poison particle":
-                depletable_fuel_mat_ids_1.append(str(mat.id))
-        materials_2 = openmc.Materials.from_xml(
-            f"{base_path}/{rep_2}/{power}/materials.xml"
-        )
-        depletable_fuel_mat_ids_2 = []  # list to store OpenMC material IDs
-        for mat in materials_2:
-            if mat.depletable and mat.name != "poison particle":
-                depletable_fuel_mat_ids_2.append(str(mat.id))
-        if len(depletable_fuel_mat_ids_1) != len(depletable_fuel_mat_ids_2):
+        for case_idx, rep in enumerate(reps):
+            results[case_idx] = openmc.deplete.Results(
+                filename=f"{base_path}/{rep}/{power}/depletion_results.h5"
+            )
+            materials = openmc.Materials.from_xml(
+                f"{base_path}/{rep}/{power}/materials.xml"
+            )
+            depl_fuel_lists[case_idx] = populate_depletable_fuel_IDs_list(materials)
+        if len(depl_fuel_lists[0]) != len(depl_fuel_lists[1]):
             raise AssertionError(
                 f"The number of depletable materials is not the same between the two systems. "
-                f"{rep_1} has {len(depletable_fuel_mat_ids_1)} depletable materials and "
-                f"{rep_2} has {len(depletable_fuel_mat_ids_2)}."
+                f"{rep_0} has {len(depl_fuel_lists[0])}: depletable materials and "
+                f"{rep_1} has {len(depl_fuel_lists[1])}."
             )
         for nuc in nuclide_list:
-            _, atoms_1 = results_1.get_atoms(
-                mat=depletable_fuel_mat_ids_1[idx],
-                nuc=nuc,
-                nuc_units="atoms",
-                time_units="d",
-            )
-            _, atoms_2 = results_2.get_atoms(
-                mat=depletable_fuel_mat_ids_2[idx],
-                nuc=nuc,
-                nuc_units="atoms",
-                time_units="d",
-            )
+            atom_lists = [np.array([]), np.array([])]
+            for case_idx, rep in enumerate(reps):
+                _, atoms = results[case_idx].get_atoms(
+                    mat=depl_fuel_lists[case_idx][mat_idx],
+                    nuc=nuc,
+                    nuc_units="atoms",
+                    time_units="d",
+                )
+                np.append(atom_lists[case_idx], atoms)
+            ratio = atom_lists[1] / atom_lists[0]
             # store the burnups that correspond with each ratio
             # store ratio_string for verification
-            # store the reference case (rep_1) atoms
-            isotope_ratio_dict[power][idx][nuc] = (
+            # store the reference case (rep_0) atoms
+            isotope_ratio_dict[power][mat_idx][nuc] = (
                 burnups,
-                np.divide(atoms_2, atoms_1),
-                atoms_1,
+                ratio,
+                atoms[0],
             )  # computed to expected, denotes ref atoms as expected
     return isotope_ratio_dict, ratio_string
 
 
-def build_system_wide_isotope_ratio_dict(base_path, rep_1, rep_2, powers, nuclide_list):
+def build_system_wide_isotope_ratio_dict(
+    base_path, rep_0, rep_1, burnups, powers, nuclide_list
+):
     """
     builds a nested dictionary to store isotopic information all fuel comapcts in the system between the two fuel representations
 
@@ -239,8 +244,8 @@ def build_system_wide_isotope_ratio_dict(base_path, rep_1, rep_2, powers, nuclid
                   ref_atoms [numpy array])
 
     base_path: path to the directory containing both simulations
+    rep_0: the name of the directory for simulation 0
     rep_1: the name of the directory for simulation 1
-    rep_2: the name of the directory for simulation 2
     powers: list of simulation powers to collect data for
     nuclide_list: list of nuclides to collect data for
     """
@@ -249,73 +254,48 @@ def build_system_wide_isotope_ratio_dict(base_path, rep_1, rep_2, powers, nuclid
     # once a power and OpenMC Material are specified, the final key is nuclide
     # at this point, it maps to a tuple:
     # ( numpy array of burnup steps,
-    #   numpy array of the ratios between rep_1 and rep_2 that correspond to each burnup,
+    #   numpy array of the ratios between rep_0 and rep_1 that correspond to each burnup,
     #   string to store which ratio this data is for,
-    #   atoms of the reference case only (rep_1))
-    ratio_string = f"ratio_{rep_1}_to_{rep_2}_sys_wide"
+    #   atoms of the reference case only (rep_0))
+    ratio_string = f"ratio_{rep_0}_to_{rep_1}_sys_wide"
+    reps = [rep_0, rep_1]
+    depl_fuel_lists = [0, 0]
+    results = [0, 0]
     # compute burnups from full power explicit (225000 W). it shares the same burnups as all cases by design
-    burnups, num_depl_fuel_mats = compute_burnups(
-        "/home/lgross/gcmr_playground/depletion/explicit_8/100", 225000
-    )
     for power in powers:
-        results_1 = openmc.deplete.Results(
-            filename=f"{base_path}/{rep_1}/{power}/depletion_results.h5"
-        )
-        results_2 = openmc.deplete.Results(
-            filename=f"{base_path}/{rep_2}/{power}/depletion_results.h5"
-        )
-        # get depletable material IDs
-        materials_1 = openmc.Materials.from_xml(
-            f"{base_path}/{rep_1}/{power}/materials.xml"
-        )
-        depletable_fuel_mat_ids_1 = []  # list to store OpenMC material IDs
-        for mat in materials_1:
-            if mat.depletable and mat.name != "poison particle":
-                depletable_fuel_mat_ids_1.append(str(mat.id))
-        materials_2 = openmc.Materials.from_xml(
-            f"{base_path}/{rep_2}/{power}/materials.xml"
-        )
-        depletable_fuel_mat_ids_2 = []  # list to store OpenMC material IDs
-        for mat in materials_2:
-            if mat.depletable and mat.name != "poison particle":
-                depletable_fuel_mat_ids_2.append(str(mat.id))
-        if len(depletable_fuel_mat_ids_1) != len(depletable_fuel_mat_ids_2):
+        for case_idx, rep in enumerate(reps):
+            results[case_idx] = openmc.deplete.Results(
+                filename=f"{base_path}/{rep}/{power}/depletion_results.h5"
+            )
+            # get depletable material IDs
+            materials = openmc.Materials.from_xml(
+                f"{base_path}/{rep}/{power}/materials.xml"
+            )
+            depl_fuel_lists[case_idx] = populate_depletable_fuel_IDs_list(materials)
+        if len(depl_fuel_lists[0]) != len(depl_fuel_lists[1]):
             raise AssertionError(
                 f"The number of depletable materials is not the same between the two systems. "
-                f"{rep_1} has {len(depletable_fuel_mat_ids_1)}: depletable materials and "
-                f"{rep_2} has {len(depletable_fuel_mat_ids_2)}."
+                f"{rep_0} has {len(depl_fuel_lists[0])}: depletable materials and "
+                f"{rep_1} has {len(depl_fuel_lists[1])}."
             )
-        # user wants ratios for all fuel compacts
+
         for nuc in nuclide_list:
-            nuc_ratios_list = []
-            nuc_refs_list = []
-            burnup_list = []
-            for idx in range(num_depl_fuel_mats):
-                _, atoms_1 = results_1.get_atoms(
-                    mat=depletable_fuel_mat_ids_1[idx],
-                    nuc=nuc,
-                    nuc_units="atoms",
-                    time_units="d",
-                )
-                _, atoms_2 = results_2.get_atoms(
-                    mat=depletable_fuel_mat_ids_2[idx],
-                    nuc=nuc,
-                    nuc_units="atoms",
-                    time_units="d",
-                )
-                nuc_ratios_list.append(
-                    np.divide(atoms_2, atoms_1)
-                )  # computed to expected ratio, denotes ref atoms as expected
-                nuc_refs_list.append(atoms_1)
-                burnup_list.append(burnups)
-            # concatenate into single array
-            nuc_ratios = np.concatenate(nuc_ratios_list, axis=0)
-            nuc_refs = np.concatenate(nuc_refs_list, axis=0)
-            burnups = np.concatenate(burnup_list, axis=0)
-            # store the burnups that correspond with each ratio
-            # store ratio_string for verification
-            # store the reference case (rep_1) atoms
-            system_wide_isotope_ratio_dict[power][nuc] = (burnups, nuc_ratios, nuc_refs)
+            atom_lists = [np.array([]), np.array([])]
+            for case_idx, rep in enumerate(reps):
+                for mat_idx, mat in enumerate(depl_fuel_lists[case_idx]):
+                    _, atoms = results[case_idx].get_atoms(
+                        mat=mat,
+                        nuc=nuc,
+                        nuc_units="atoms",
+                        time_units="d",
+                    )
+                    np.append(atom_lists[case_idx], atoms)
+            ratios = atom_lists[1] / atom_lists[0]
+            system_wide_isotope_ratio_dict[power][nuc] = (
+                burnups,
+                ratios,
+                atom_lists[0],
+            )
 
     return system_wide_isotope_ratio_dict, ratio_string
 
@@ -374,7 +354,8 @@ def main(base_path, full_power, idx):
         idx = 54 # this corresponds to the inner most ring, compact 1 of layer 4 3*18 + 1 - 1 = 54
     unified_histogram_bins = np.linspace(0.9,1.1,21)
     # build isotope ratio dictionaries
-    e2k_isotope_ratio_dict, _  = build_isotope_ratio_dict(base_path=base_path, rep_1="explicit_8", rep_2="pack_kernel_only", powers=powers, nuclide_list=nuclide_list, idx=idx)
+    e2k_isotope_ratio_dict, _  = build_isotope_ratio_dict(base_path=base_path, rep_0="explicit_8", rep_1="pack_kernel_only", burnups=burnups, powers=powers, nuclide_list=nuclide_list, mat_idx=idx)
+    e2k_system_wide_isotope_ratio_dict, _ = build_system_wide_isotope_ratio_dict(base_path=base_path, rep_0="explicit_8", rep_1="pack_kernel_only", burnups=burnups, powers=powers, nuclide_list=nuclide_list)
 
     ###############################################################################
     # EIGENVALUE COMPARISONS
