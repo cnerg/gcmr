@@ -167,7 +167,6 @@ def plot_eigenvalue_comparison(x, y, xticks, yticks, yerr, title, label):
 
 
 def main(base_path, full_power, idx):
-    # fmt:off
     # plotting convenience
     plt.rcParams["font.family"] = "serif"
     plt.rcParams["font.serif"] = "Ubuntu"
@@ -178,32 +177,49 @@ def main(base_path, full_power, idx):
     powers = ["100", "50", "10"]
 
     # compute full power burnups from explicit case, but all 3 cases should give the same
-    burnups, _ = compute_burnups(f"{base_path}/explicit_8/100", full_power)
+    burnups, _ = compute_burnups(f"{base_path}/explicit/100", full_power)
 
     ###############################################################################
     # EIGENVALUE COMPARISONS
     ###############################################################################
-    # compare EXPLICIT to HOMOGENIZED
-    for power in powers:
-        explicit_minus_homog, uncertainty_e_minus_h = compare_eigenvalues(base_path, "explicit_8", "homogenized", power)
-        plot_eigenvalue_comparison(burnups, explicit_minus_homog, xticks=np.linspace(0, 30, 16), yticks=np.linspace(800, 2400, 9), yerr=2*uncertainty_e_minus_h, title=r"Difference in $k_{inf}$ (Explicit $-$ Homogenized ) vs Burnup", label=f"{power}% power")
-    plt.savefig("explicit_minus_homog.png")
-    plt.clf()
+    cases_list = [
+        (
+            "explicit",
+            "homogenized",
+            np.linspace(800, 2400, 9),
+            "Explicit $-$ Homogenized",
+            "explicit_minus_homog",
+        ),
+        (
+            "kernel_only",
+            "homogenized",
+            np.linspace(1000, 2400, 8),
+            "Kernel Only $-$ Homogenized",
+            "kern_minus_homog",
+        ),
+        (
+            "explicit",
+            "kernel_only",
+            np.linspace(600, -800, 8),
+            "Explicit $-$ Kernel Only",
+            "explicit_minus_kern",
+        ),
+    ]
 
-    # compare KERNEL ONLY to HOMOGENIZED
-    for power in powers:
-        kern_minus_homog, uncertainty_k_minus_h = compare_eigenvalues(base_path, "pack_kernel_only", "homogenized", power)
-        plot_eigenvalue_comparison(burnups, kern_minus_homog, xticks=np.linspace(0, 30, 16), yticks=np.linspace(1000, 2400, 8), yerr=2*uncertainty_k_minus_h, title=r"Difference in $k_{inf}$ (Kernel Only $-$ Homogenized ) vs Burnup", label=f"{power}% power")
-    plt.savefig("kern_minus_homog.png")
-    plt.clf()
-
-    # compare EXPLICIT to KERNEL ONLY
-    for power in powers:
-        explicit_minus_kern, uncertainty_e_minus_k = compare_eigenvalues(base_path, "explicit_8", "pack_kernel_only", power)
-        plot_eigenvalue_comparison(burnups, explicit_minus_kern, xticks=np.linspace(0, 30, 16), yticks=np.linspace(600, -800, 8), yerr=2*uncertainty_e_minus_k, title=r"Difference in $k_{inf}$ (Explicit $-$ Kernel Only ) vs Burnup ", label=f"{power}% power")
-    plt.savefig("explicit_minus_kern.png")
-    plt.clf()
-    # fmt:on
+    for case_a, case_b, yticks, title_str, file_base in cases_list:
+        for power in powers:
+            diff, uncertainty = compare_eigenvalues(base_path, case_a, case_b, power)
+            plot_eigenvalue_comparison(
+                burnups,
+                diff,
+                xticks=np.linspace(0, 30, 16),
+                yticks=yticks,
+                yerr=2 * uncertainty,
+                title=r"Difference in $k_{inf}$ (" + title_str + r") vs Burnup",
+                label=f"{power}% power",
+            )
+        plt.savefig(file_base + ".png")
+        plt.clf()
 
 
 def parse_args():
