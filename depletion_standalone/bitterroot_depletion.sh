@@ -5,9 +5,9 @@
 #SBATCH --nodes=24               # number of job nodes (max is 168 nodes on general, 336 nodes on short)
 #SBATCH --ntasks-per-node=1      # mpi ranks per node
 #SBATCH --cpus-per-task=112      # threads per mpi rank
-#SBATCH --wckey=moose            # project code
-#SBATCH --error=inner.err.%J
-#SBATCH --output=inner.txt.%J
+#SBATCH --wckey=neams            # project code
+#SBATCH --error=depl.err.%J
+#SBATCH --output=depl.txt.%J
 
 
 module purge
