@@ -412,7 +412,10 @@ def infinite_asembly(
     for mat in mats_from_geom:
         if mat.depletable:
             if mat.id in fuel_IDs:
-                mat.volume = v_fuel_in_full_compact
+                if(N_TRISOs==0):
+                    mat.volume = math.pi * specs.fuel_compact_radius**2 * dz_core * num_clones
+                else:
+                    mat.volume = v_fuel_in_full_compact
             elif mat.id in poison_IDs:
                 mat.volume = v_poison_in_compact
             else:
