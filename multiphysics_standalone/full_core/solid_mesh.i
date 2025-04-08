@@ -19,8 +19,8 @@
 # 1000 = dummy (will be deleted)
 # surface IDs 
 # 10000 = outer surface of deleted dummy assemblies/default outer surface
-# 6000 = boundary for 1/6th core (outward normal from face of reactor has -z component)
-# 6001 = boundary for 1/6th core (outward normal from face of reactor has +z component)
+# 6000 = boundary through noon drum for 1/6th core (view xz plane y-axis into page)
+# 6001 = boundary through two o'clock drum for 1/6th core (view xz plane y-axis into page)
 
 # override alpha to rotate the drums by that angle
 # note this script builds the drums in configuration with no command line override of alpha
@@ -31,21 +31,21 @@ alpha = 0 # drum angle to be overridden via command line (if rotating)
     type = PolygonConcentricCircleMeshGenerator
     num_sides = 6
     polygon_size = '${fparse pin_lattice_pitch/2}'
-    ring_radii = '${fparse 0.6*fuel_compact_radius} ${fparse 0.8*fuel_compact_radius} ${fuel_compact_radius}'
-    ring_intervals = '2 1 1'
+    ring_radii = '${fparse 0.7*fuel_compact_radius} ${fuel_compact_radius}'
+    ring_intervals = '2 1'
     num_sectors_per_side = '6 6 6 6 6 6'
-    ring_block_ids = '2 2 2'
-    ring_block_names = 'fuel fuel fuel'
+    ring_block_ids = '2 2'
+    ring_block_names = 'fuel fuel'
     background_block_ids = '1'
     background_block_names = 'graphite'
-    background_intervals = '4'
+    background_intervals = '3'
   []
   [coolant_compact] # create region with higher radii density near interface
     type = PolygonConcentricCircleMeshGenerator
     num_sides = '6'
     polygon_size = '${fparse pin_lattice_pitch/2}'
     ring_radii = '${coolant_compact_radius} ${fparse 1.25*coolant_compact_radius}'
-    ring_intervals = '1 7'
+    ring_intervals = '1 4'
     num_sectors_per_side = '6 6 6 6 6 6'
     ring_block_ids = '101 1'
     ring_block_names = 'coolant graphite'
@@ -53,20 +53,20 @@ alpha = 0 # drum angle to be overridden via command line (if rotating)
     background_block_names = 'graphite'
     interface_boundary_id_shift = 100
     create_inward_interface_boundaries = true
-    background_intervals = '6'
+    background_intervals = '3'
   []
   [poison_compact]
     type = PolygonConcentricCircleMeshGenerator
     num_sides = 6
     polygon_size = ${fparse pin_lattice_pitch/2}
-    ring_radii = '${fparse 0.6*poison_compact_radius} ${poison_compact_radius}'
+    ring_radii = '${fparse 0.7*poison_compact_radius} ${poison_compact_radius}'
     ring_intervals = '1 1'
     num_sectors_per_side ='6 6 6 6 6 6'
     ring_block_ids = '3 3'
     ring_block_names = 'poison poison'
     background_block_ids = '1'
     background_block_names = 'graphite'
-    background_intervals = 6
+    background_intervals = '6'
   []
   [moderator_compact]
     type = PolygonConcentricCircleMeshGenerator
@@ -92,7 +92,7 @@ alpha = 0 # drum angle to be overridden via command line (if rotating)
     ring_block_names = 'control_hole_he control_hole_he'
     background_block_ids = '1'
     background_block_names = 'graphite'
-    background_intervals = '4'
+    background_intervals = '2'
   []
   [control_drum_0]
     type = HexagonConcentricCircleAdaptiveBoundaryMeshGenerator
@@ -341,7 +341,7 @@ alpha = 0 # drum angle to be overridden via command line (if rotating)
   []
   [add_absorber_10]
     type = AzimuthalBlockSplitGenerator
-    input = control_drum_10
+    input = 'control_drum_10'
     start_angle = '${fparse ( (285 + alpha) % 360 + 360) % 360}'
     angle_range = 90
     old_blocks = '8'
@@ -364,7 +364,7 @@ alpha = 0 # drum angle to be overridden via command line (if rotating)
   []
   [add_absorber_11]
     type = AzimuthalBlockSplitGenerator
-    input = control_drum_11
+    input = 'control_drum_11'
     start_angle = '${fparse ( (255 + alpha) % 360 + 360) % 360}'
     angle_range = 90
     old_blocks = '8'
@@ -434,7 +434,7 @@ alpha = 0 # drum angle to be overridden via command line (if rotating)
     type = HexagonConcentricCircleAdaptiveBoundaryMeshGenerator
     num_sectors_per_side= '6 6 6 6 6 6'
     hexagon_size = '${fparse lattice_flat_to_flat/2}'
-    background_intervals = 1
+    background_intervals = '1'
     background_block_ids = '1000'
   []
   [full_core]
@@ -476,14 +476,14 @@ alpha = 0 # drum angle to be overridden via command line (if rotating)
   [delete_plane_left]
     type = PlaneDeletionGenerator
     point = '0 0 0'
-    normal = '1.0 1.73205080757 0'
+    normal = '-1 0 0'
     input = 'add_outer_reflector'
     new_boundary = '6000'
   []
   [delete_plane_right]
     type = PlaneDeletionGenerator
     point = '0 0 0'
-    normal = '1.0 -1.73205080757 0'
+    normal = '1 1.73205080757 0'
     input = 'delete_plane_left'
     new_boundary = '6001'
   []
