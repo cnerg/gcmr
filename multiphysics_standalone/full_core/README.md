@@ -1,4 +1,7 @@
-To generate a mesh for full-core multiphysics, first generate the mesh representing the solid parts of the system
+To generate a mesh for full-core multiphysics, two files are needed `solid_mesh.i` and `fluid_mesh.i`. Run `python build_mesh_inputs.py` with the `-s` flag to build the solid mesh input file and/or `-f` to build the fluid mesh input file. This builder script uses a template, which can be altered if the desired mesh properties need to chagne.
+
+
+With both mesh input files, the actual meshes can be created. First, generate the mesh representing the solid parts of the system
 ```
 ~/cardinal/cardinal-opt -i solid_mesh.i --mesh-only
 ```
@@ -13,5 +16,3 @@ In order to rotate the drums by an angle $\alpha$, overwrite the default value b
 ~/cardinal/cardinal-opt -i solid_mesh.i alpha=45 --mesh-only
 ```
 The default of $\alpha=0$ builds the drums in configuration.
-
-A python script that generates the MOOSE mesh input files is available. This is most useful in the case that a user wants to change aspects of the mesh and guarantee that the changes are reflected in both the solid and fluid meshes. Run `python build_mesh_inputs.py` with either the `-s` flag to build the solid mesh input file or `-f` to build the fluid mesh input file.
