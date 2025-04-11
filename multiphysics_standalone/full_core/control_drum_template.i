@@ -8,8 +8,8 @@
     num_sectors_per_side = '6 6 6 6 6 6'
     ring_block_ids = '108 8'
     ring_block_names = 'drum_BeO BeO'
-    background_block_ids = '101'
-    background_block_names = 'coolant'
+    background_block_ids = '107'
+    background_block_names = 'drum_He'
     background_intervals = '2'
     is_control_drum = true
   []

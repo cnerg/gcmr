@@ -11,10 +11,11 @@
 # 4 = YH2 moderator
 # 5 = Cr layer
 # 6 = FeCrAl layer
-# 7 = control rod He (not present in inner)
+# 7 = control rod He (treated as a solid)
 # 8 = BeO
 # 9 = B4C (control rod) (not present in inner)
 # 101 = coolant (will be deleted)
+# 107 = drum He (treated as a solid)
 # 108 = drum Be0 (TRI elements need their own block ID and name)
 # 1000 = dummy (will be deleted)
 # surface IDs 
@@ -89,7 +90,7 @@ alpha = 0 # drum angle to be overridden via command line (if rotating)
     ring_intervals = '1 1'
     num_sectors_per_side ='6 6 6 6 6 6'
     ring_block_ids = '7 7'
-    ring_block_names = 'control_hole_he control_hole_he'
+    ring_block_names = 'rod_He rod_He'
     background_block_ids = '1'
     background_block_names = 'graphite'
     background_intervals = '2'
