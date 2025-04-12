@@ -58,7 +58,7 @@ def main():
     args = build_parser()
 
     blocks = {}
-    blocks["solid"] = "1 2 3 4 5 6 7 8 9 108"
+    blocks["solid"] = "1 2 3 4 5 6 7 8 9 107 108"
     blocks["fluid"] = "101"
 
     if args.f:
