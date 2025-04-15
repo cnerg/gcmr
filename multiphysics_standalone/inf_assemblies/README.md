@@ -1,0 +1,16 @@
+# How to run an assembly simulation
+There are two types of multiphysics simulation for each assembly model, depending on whether or not neutronics is modeled. Navigate to the assembly of choice. The simulation will either be run from the assembly folder of the `MOOSE_THM` subdirectory.
+
+## OpenMC-MOOSE-THM
+This simulation runs coupled OpenMC Monte Carlo neutron transport, MOOSE Heat Transfer Module heat conduction, and THM 1D fluid flow.
+1) Generate the solid and fluid mesh input files `python build_mesh_inputs.py -sf -a ASSEMBLY` where `ASSEMBLY` specifies the assembly type: `inner`, `middle`, or `outer`.
+2) Generate the actual mesh files via `~/cardinal/cardinal-opt -i <mesh_input_file> --mesh-only --n-threads=<NT>` where `<mesh_input_file>` is either `solid_mesh.i` or `fluid_mesh.i`. Both the `solid_mesh_in.e` and `fluid_mesh_in.e` files are required for this simulation. They can be built in parallel using the `--n-threads=<NT>` flag, where `NT` is the specified number of OpenMP threads. Be advised that using MPI to build the meshes can cause it to take longer, so generally the `--n-threads` flag is superior.
+3) Run the simulation `mpiexec -np <NP> ~/cardinal/cardinal-opt -i openmc.i --n-threads=<NT>` with `NP` MPI processes and `NT` threads per process. Note here, `openmc.i` is the main app file.
+
+
+Since some of these steps can take a while, consider using `screen -dmS <session_name> -L -Logfile <log_file>.txt <CMD>` for any of the above `<CMD>`.
+
+## MOOSE-THM only
+This simulation runs coupled MOOSE Heat Transfer Module heat conduction and THM 1D fluid flow. It assumes a uniform neutron source in each fuel element. The main purpose to to make sure the thermal-fluids coupling is working before adding in neutronics.
+1) Generate the solid mesh, which is identical to the `OpenMC-MOOSE-THM` solid mesh. It can be copied or linked symbollically if the mesh was already generated
+2) Run the simulation `mpiexec -np <NP> ~/cardinal/cardinal-opt -i solid.i --n-threads=<NT>` with `NP` MPI processes and `NT` threads per process. Note here, `solid.i` is the main app file.
