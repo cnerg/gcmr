@@ -13,6 +13,9 @@ Gd2O3_poison_fraction = ${fparse Gd2O3_poison_radius^3/PyC_poison_radius^3}
 buffer_poison_fraction = ${fparse (buffer_poison_radius^3 - Gd2O3_poison_radius^3)/PyC_poison_radius^3}
 PyC_poison_fraction = ${fparse (PyC_poison_radius^3 - buffer_poison_radius^3)/PyC_poison_radius^3}
 
+# WARNING YOU MUST OVERWRITE THIS VARIABLE ON THE COMMAND LINE
+n_fuel_compacts = 0
+
 [Mesh]
   type = FileMesh
   file = solid_mesh_in.e

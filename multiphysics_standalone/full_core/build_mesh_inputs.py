@@ -9,7 +9,7 @@ def build_parser():
     return parser.parse_args()
 
 
-def build_mesh_file(remove_blocks):
+def build_mesh_file(remove_blocks, final_lines):
     main_template_filename = "full_core_mesh_template.i"
     drum_template_filename = "control_drum_template.i"
 
@@ -50,6 +50,7 @@ def build_mesh_file(remove_blocks):
 
     main_mesh = main_template_lines.replace("%%CONTROL_DRUMS%%", drum_lines)
     main_mesh = main_mesh.replace("%%REMOVE_BLOCKS%%", remove_blocks)
+    main_mesh = main_mesh.replace("%%FINAL_LINES%%", final_lines)
 
     return main_mesh
 
@@ -75,15 +76,13 @@ def main():
     final_lines["fluid"] = ""
 
     if args.f:
-        mesh_lines = build_mesh_file(blocks["solid"])
-        mesh_lines = mesh_lines.replace("%%FINAL_LINES%%", final_lines["fluid"])
+        mesh_lines = build_mesh_file(blocks["solid"], final_lines["fluid"])
         with open("fluid_mesh.i", "w") as mesh_file:
             mesh_file.write(mesh_lines)
 
     if args.s:
         # the solid mesh has one extra mesh generator block
-        mesh_lines = build_mesh_file(blocks["fluid"])
-        mesh_lines = mesh_lines.replace("%%FINAL_LINES%%", final_lines["solid"])
+        mesh_lines = build_mesh_file(blocks["fluid"], final_lines["solid"])
         with open("solid_mesh.i", "w") as mesh_file:
             mesh_file.write(mesh_lines)
 

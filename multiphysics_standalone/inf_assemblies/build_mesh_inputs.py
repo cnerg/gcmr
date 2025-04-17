@@ -10,7 +10,8 @@ def build_parser():
     return parser.parse_args()
 
 
-def build_mesh_file(remove_blocks, pattern, subdomain_swaps):
+def build_mesh_file(remove_blocks, pattern, subdomain_swaps, final_lines):
+    """ """
     main_template_filename = "mesh_template.i"
 
     with open(main_template_filename) as main_template:
@@ -19,6 +20,7 @@ def build_mesh_file(remove_blocks, pattern, subdomain_swaps):
     main_mesh = main_template_lines.replace("%%REMOVE_BLOCKS%%", remove_blocks)
     main_mesh = main_mesh.replace("%%PATTERN%%", pattern)
     main_mesh = main_mesh.replace("%%UR_SUBDOMAIN_SWAPS%%", subdomain_swaps)
+    main_mesh = main_mesh.replace("%%FINAL_LINES%%", final_lines)
     return main_mesh
 
 
@@ -105,8 +107,8 @@ def main():
             blocks[args.assembly]["solid"],
             patterns[args.assembly],
             ur_subdomain_swaps[args.assembly],
+            final_lines["fluid"],
         )
-        mesh_lines = mesh_lines.replace("%%FINAL_LINES%%", final_lines["fluid"])
         with open("fluid_mesh.i", "w") as mesh_file:
             mesh_file.write(mesh_lines)
 
@@ -116,8 +118,8 @@ def main():
             blocks[args.assembly]["fluid"],
             patterns[args.assembly],
             ur_subdomain_swaps[args.assembly],
+            final_lines["solid"],
         )
-        mesh_lines = mesh_lines.replace("%%FINAL_LINES%%", final_lines["solid"])
         with open("solid_mesh.i", "w") as mesh_file:
             mesh_file.write(mesh_lines)
 

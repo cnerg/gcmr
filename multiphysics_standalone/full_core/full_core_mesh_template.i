@@ -238,7 +238,8 @@ alpha = 0 # drum angle to be overridden via command line (if rotating)
     type = BlockDeletionGenerator
     input = 'add_names'
     block = '%%REMOVE_BLOCKS%%'
-  []%%FINAL_LINES%%
+  []
+  %%FINAL_LINES%%
 
   construct_side_list_from_node_list = true
 []
