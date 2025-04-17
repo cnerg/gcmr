@@ -30,7 +30,7 @@ n_fuel_compacts = 0
   [power_density_IC]
     type = ConstantIC
     variable = power_density
-    value = '${fparse sys_power/(n_fuel_compacts * pi * fuel_compact_radius * fuel_compact_radius * active_height )}'
+    value = '${fparse assembly_power/(n_fuel_compacts * pi * fuel_compact_radius * fuel_compact_radius * active_height )}'
     block = 'fuel'
   []
   [temp_IC]
@@ -204,11 +204,11 @@ n_fuel_compacts = 0
     type = HeatConductionMaterial
     temp = T
     thermal_conductivity = '${k_He_stagnant}'
-    block = 'control_hole_he'
+    block = 'rod_He'
   []
   [control_hole_He_dens]
     type = Density
-    block = 'control_hole_he'
+    block = 'rod_He'
     density = '${control_He_density}'
   []
   [control_rod]
@@ -224,7 +224,6 @@ n_fuel_compacts = 0
   []
 []
 
-
 [MultiApps]
   [thm]
     type = TransientMultiApp
@@ -237,6 +236,7 @@ n_fuel_compacts = 0
     output_in_position = true
   []
 []
+
 
 [UserObjects] # make UO conformal with mesh
   [q_wall_avg]
@@ -362,7 +362,7 @@ n_fuel_compacts = 0
     type = ElementIntegralVariablePostprocessor
     variable = power_density
     block = 'fuel'
-    execute_on = 'transfer initial timestep_end'
+    execute_on = 'initial transfer timestep_end'
   []
 []
 

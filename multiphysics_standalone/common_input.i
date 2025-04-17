@@ -69,4 +69,5 @@ inlet_T = 873.15 # K
 outlet_T = 1133.65 # K note this is the outlet for the infintie assembly VTB model, the full core has an outlet distribution
 outlet_P = 7e6 # Pa
 inlet_velocity = 15 # m/s
-sys_power = 225000 # (W)
+assembly_power = 225000 # (W)
+full_core_power = 20000000 # (W)
