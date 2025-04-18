@@ -234,18 +234,12 @@ alpha = 0 # drum angle to be overridden via command line (if rotating)
     old_block = '9'
     new_block = 'B4C'
   []
-  [delete_coolant]
+  [delete]
     type = BlockDeletionGenerator
     input = 'add_names'
     block = '%%REMOVE_BLOCKS%%'
   []
-  [rename_coolant_sideset]
-    type = RenameBoundaryGenerator
-    input = 'delete_coolant'
-    old_boundary = 102 # 102 is what's left after deleting block 101 ?
-    new_boundary = 'fluid_solid_interface'
-    show_info = true # useful for prining mesh / subdomain ID information
-  []
+  %%FINAL_LINES%%
 
   construct_side_list_from_node_list = true
 []
