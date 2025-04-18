@@ -93,7 +93,7 @@
     background_block_id = '1' # corresponds to graphite in model
     background_intervals = '5'
   []
-  [rotate]
+  [rotate_for_horizontal_flow]
     type = TransformGenerator
     input = 'bundle'
     transform = 'ROTATE'
@@ -101,7 +101,7 @@
   []
   [extrude]
     type = AdvancedExtruderGenerator
-    input = 'rotate'
+    input = 'rotate_for_horizontal_flow'
     direction = '0 1 0'
     heights = '${refl_height} ${active_height} ${refl_height}'
     num_layers = '${n_refl_layers} ${n_active_layers} ${n_refl_layers}'

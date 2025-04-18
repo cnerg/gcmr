@@ -28,15 +28,15 @@
     include_in_pattern = '1'
     outputs = none
   []
-  [shift_in_plane]
+  [rotate_around_z]
     type = TransformedPositions
     base_positions = 'middle_assembly'
     transform = ROTATE_XYZ
     vector_value = '0 0 90' # rotate around z axis 90 degrees
   []
-  [align_for_y_flow]
+  [rotate_for_horizontal_flow]
     type = TransformedPositions
-    base_positions = 'shift_in_plane'
+    base_positions = 'rotate_around_z'
     transform = ROTATE_XYZ
     vector_value = '-90 0 0' # rotate around x axis 90 degrees
     outputs = 'out'
