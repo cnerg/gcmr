@@ -22,5 +22,7 @@ This simulation runs coupled MOOSE Heat Transfer Module heat conduction and THM 
 | middle | 48 |
 | outer  | 48 |
 
+If your simulation temperature distribution appears to be the inlet everywhere, **you forgot to specify `<NFC>`**.
+
 ### Multiphysics Coupling Diagrams
 The diagrams below show which apps compute which quantities and how they are transferred to the other apps

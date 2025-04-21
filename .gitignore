@@ -7,3 +7,4 @@ __pycache__
 *mesh.i
 *csv
 .jitcache
+*.json

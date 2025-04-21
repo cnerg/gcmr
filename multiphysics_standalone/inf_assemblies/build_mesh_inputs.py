@@ -10,7 +10,9 @@ def build_parser():
     return parser.parse_args()
 
 
-def build_mesh_file(remove_blocks, pattern, subdomain_swaps, final_lines):
+def build_mesh_file(
+    remove_blocks, pattern, lr_subdomain_swaps, ur_subdomain_swaps, rename, final_lines
+):
     """ """
     main_template_filename = "mesh_template.i"
 
@@ -19,7 +21,9 @@ def build_mesh_file(remove_blocks, pattern, subdomain_swaps, final_lines):
 
     main_mesh = main_template_lines.replace("%%REMOVE_BLOCKS%%", remove_blocks)
     main_mesh = main_mesh.replace("%%PATTERN%%", pattern)
-    main_mesh = main_mesh.replace("%%UR_SUBDOMAIN_SWAPS%%", subdomain_swaps)
+    main_mesh = main_mesh.replace("%%LR_SUBDOMAIN_SWAPS%%", lr_subdomain_swaps)
+    main_mesh = main_mesh.replace("%%UR_SUBDOMAIN_SWAPS%%", ur_subdomain_swaps)
+    main_mesh = main_mesh.replace("%%RENAME%%", rename)
     main_mesh = main_mesh.replace("%%FINAL_LINES%%", final_lines)
     return main_mesh
 
@@ -34,13 +38,13 @@ def main():
         "middle": defaultdict(dict),
         "outer": defaultdict(dict),
     }
-    blocks["inner"]["solid"] = "1 2 3 4 5 6 7 8"
+    blocks["inner"]["solid"] = "1 2 3 4 5 6 8"
     blocks["inner"]["fluid"] = "101"
 
     blocks["middle"]["solid"] = "1 2 3 4 5 6 7 8 9"
     blocks["middle"]["fluid"] = "101"
 
-    blocks["outer"]["solid"] = "1 2 3 4 5 6 7 8"
+    blocks["outer"]["solid"] = "1 2 3 4 5 6 8"
     blocks["outer"]["fluid"] = "101"
 
     patterns = {}
@@ -84,11 +88,29 @@ def main():
                 1 3 0 1 0 3 1;
                  0 1 0 0 1 0'"""
 
+    lr_subdomain_swaps = {}
+    lr_subdomain_swaps["inner"] = "1 8 2 8 3 8 4 8 5 8 6 8"
+    lr_subdomain_swaps["middle"] = "1 8 2 8 3 8 4 8 5 8 6 8 7 8"
+    lr_subdomain_swaps["outer"] = "1 8 2 8 3 8 4 8 5 8 6 8"
+
     ur_subdomain_swaps = {}
     ur_subdomain_swaps["inner"] = "1 8 2 8 3 8 4 8 5 8 6 8"
     ur_subdomain_swaps["middle"] = "1 8 2 8 3 8 4 8 5 8 6 8 7 9"
     ur_subdomain_swaps["outer"] = "1 8 2 8 3 8 4 8 5 8 6 8"
 
+    rename_blocks = {}
+    rename_blocks[
+        "inner"
+    ] = """old_block = '8'
+    new_block = 'BeO'"""
+    rename_blocks[
+        "middle"
+    ] = """old_block = '8 9'
+    new_block = 'BeO B4C'"""
+    rename_blocks[
+        "outer"
+    ] = """old_block = '8'
+    new_block = 'BeO'"""
     final_lines = {}
     final_lines[
         "solid"
@@ -106,7 +128,9 @@ def main():
         mesh_lines = build_mesh_file(
             blocks[args.assembly]["solid"],
             patterns[args.assembly],
+            lr_subdomain_swaps[args.assembly],
             ur_subdomain_swaps[args.assembly],
+            rename_blocks[args.assembly],
             final_lines["fluid"],
         )
         with open("fluid_mesh.i", "w") as mesh_file:
@@ -117,7 +141,9 @@ def main():
         mesh_lines = build_mesh_file(
             blocks[args.assembly]["fluid"],
             patterns[args.assembly],
+            lr_subdomain_swaps[args.assembly],
             ur_subdomain_swaps[args.assembly],
+            rename_blocks[args.assembly],
             final_lines["solid"],
         )
         with open("solid_mesh.i", "w") as mesh_file:
