@@ -303,7 +303,6 @@ n_fuel_compacts = 0
 
   line_search = none
   automatic_scaling = true
-
   steady_state_detection = true
   steady_state_tolerance = 5e-5
 []

@@ -107,13 +107,10 @@ def main():
 []"""
     transfers["sub"] = ""
 
-    ss_detect = {}
-    ss_detect[
-        "main"
-    ] = """
-  steady_state_detection = true
-  steady_state_tolerance = 5e-5"""
-    ss_detect["sub"] = ""
+    ss_detect = {
+        "main": "  steady_state_detection = true\n  steady_state_tolerance = 5e-5",
+        "sub": "",
+    }
 
     if args.m:
         solid_main_lines = build_mesh_file(

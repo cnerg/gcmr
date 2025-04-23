@@ -88,22 +88,22 @@ def main():
                 1 3 0 1 0 3 1;
                  0 1 0 0 1 0'"""
 
-    lr_subdomain_swaps = { 
-        "inner" : "1 8 2 8 3 8 4 8 5 8 6 8",
-        "middle" :  "1 8 2 8 3 8 4 8 5 8 6 8 7 8",
-        "outer" :  "1 8 2 8 3 8 4 8 5 8 6 8"
+    lr_subdomain_swaps = {
+        "inner": "1 8 2 8 3 8 4 8 5 8 6 8",
+        "middle": "1 8 2 8 3 8 4 8 5 8 6 8 7 8",
+        "outer": "1 8 2 8 3 8 4 8 5 8 6 8",
     }
 
     ur_subdomain_swaps = {
-        "inner" : "1 8 2 8 3 8 4 8 5 8 6 8",
-        "middle" : "1 8 2 8 3 8 4 8 5 8 6 8 7 9",
-        "outer" : "1 8 2 8 3 8 4 8 5 8 6 8"
+        "inner": "1 8 2 8 3 8 4 8 5 8 6 8",
+        "middle": "1 8 2 8 3 8 4 8 5 8 6 8 7 9",
+        "outer": "1 8 2 8 3 8 4 8 5 8 6 8",
     }
 
     rename_blocks = {
-        "inner" : "old_block = '8'\n    new_block = 'BeO'"
-        "middle" : "old_block = '8 9'\n    new_block = 'BeO B4C'"
-        "outer" : "old_block = '8'\n    new_block = 'BeO'"
+        "inner": "old_block = '8'\n    new_block = 'BeO'",
+        "middle": "old_block = '8 9'\n    new_block = 'BeO B4C'",
+        "outer": "old_block = '8'\n    new_block = 'BeO'",
     }
     final_lines = {}
     final_lines[

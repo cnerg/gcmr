@@ -174,7 +174,7 @@ total_height =  ${fparse 2*refl_height + active_height}
     type = LayeredAverage
     direction = y
     variable = T_wall
-    num_layers = ${fparse num_layers_for_THM}
+    num_layers = ${num_layers_for_THM}
     direction_min = '0.0'
     direction_max = '${total_height}'
   []
