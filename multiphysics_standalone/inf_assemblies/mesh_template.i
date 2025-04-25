@@ -105,15 +105,14 @@
     direction = '0 1 0'
     heights = '${refl_height} ${active_height} ${refl_height}'
     num_layers = '${n_refl_layers} ${n_active_layers} ${n_refl_layers}'
-    subdomain_swaps = '1 8 2 8 3 8 4 8 5 8 6 8 7 8;
+    subdomain_swaps = '%%LR_SUBDOMAIN_SWAPS%%;
                         ;
                        %%UR_SUBDOMAIN_SWAPS%%'
   []
   [add_names]
     type = RenameBlockGenerator
     input = 'extrude'
-    old_block = '8 9'
-    new_block = 'BeO B4C'
+    %%RENAME%%
   []
   [delete]
     type = BlockDeletionGenerator

@@ -8,7 +8,7 @@
 []
 
 [Positions]
-  [middle_assembly]
+  [assembly]
     type = HexagonalGridPositions
     center = '0.0 0.0 0.0'
     nr = 6
@@ -25,12 +25,12 @@
                0 0 1 0 0 1 0 0;
                 1 3 0 1 0 3 1;
                  0 1 0 0 1 0'
-    include_in_pattern = '1'
+    include_in_pattern = '%%INCLUDE%%'
     outputs = none
   []
   [rotate_around_z]
     type = TransformedPositions
-    base_positions = 'middle_assembly'
+    base_positions = 'assembly'
     transform = ROTATE_XYZ
     vector_value = '0 0 90' # rotate around z axis 90 degrees
   []

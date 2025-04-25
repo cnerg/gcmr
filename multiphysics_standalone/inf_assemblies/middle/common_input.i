@@ -1,1 +1,1 @@
-../common_input.i
+../../common_input.i
