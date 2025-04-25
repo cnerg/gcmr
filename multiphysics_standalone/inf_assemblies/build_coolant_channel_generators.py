@@ -17,14 +17,15 @@ def build_mesh_file(include_blocks):
     return main_mesh
 
 
-def main():
-    args = build_parser()
+def main(assembly):
     include_blocks = {"inner": "4 1", "middle": "1", "outer": "4 1"}
 
-    mesh_lines = build_mesh_file(include_blocks[args.assembly])
+    mesh_lines = build_mesh_file(include_blocks[assembly])
     with open("coolant_channel_generator.i", "w") as mesh_file:
         mesh_file.write(mesh_lines)
 
 
 if __name__ == "__main__":
-    main()
+    args = build_parser()
+
+    main(args.assembly)

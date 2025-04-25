@@ -24,8 +24,7 @@ def build_mesh_file(control_lines, multiapp_lines, transfer_lines, ss_detect):
     return solid_lines
 
 
-def main():
-    args = build_parser()
+def main(assembly, main_app, sub_app):
 
     control_lines = {}
     control_lines["inner"] = ""
@@ -112,9 +111,9 @@ def main():
         "sub": "",
     }
 
-    if args.m:
+    if main_app:
         solid_main_lines = build_mesh_file(
-            control_lines[args.assembly],
+            control_lines[assembly],
             multiapp["main"],
             transfers["main"],
             ss_detect["main"],
@@ -122,9 +121,9 @@ def main():
         with open("MOOSE_THM/solid_main.i", "w") as solid_main_file:
             solid_main_file.write(solid_main_lines)
 
-    if args.s:
+    if sub_app:
         mesh_lines = build_mesh_file(
-            control_lines[args.assembly],
+            control_lines[assembly],
             multiapp["sub"],
             transfers["sub"],
             ss_detect["sub"],
@@ -134,4 +133,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    args = build_parser()
+
+    main(args.assembly, args.m, args.s)

@@ -28,8 +28,7 @@ def build_mesh_file(
     return main_mesh
 
 
-def main():
-    args = build_parser()
+def main(assembly, build_fluid, build_solid):
 
     # nested dictionary to define the solid and fluid blocks in each mesh
     # the first key represents which assembly model is being built (inner, middle or outer)
@@ -114,30 +113,30 @@ def main():
     input = 'delete'
     old_boundary = 102 # 102 is what's left after deleting block 101
     new_boundary = 'fluid_solid_interface'
-    show_info = true # useful for prining mesh / subdomain ID information 
+    show_info = true # useful for printing mesh / subdomain ID information 
   []"""
     final_lines["fluid"] = ""
 
-    if args.f:
+    if build_fluid:
         mesh_lines = build_mesh_file(
-            blocks[args.assembly]["solid"],
-            patterns[args.assembly],
-            lr_subdomain_swaps[args.assembly],
-            ur_subdomain_swaps[args.assembly],
-            rename_blocks[args.assembly],
+            blocks[assembly]["solid"],
+            patterns[assembly],
+            lr_subdomain_swaps[assembly],
+            ur_subdomain_swaps[assembly],
+            rename_blocks[assembly],
             final_lines["fluid"],
         )
         with open("fluid_mesh.i", "w") as mesh_file:
             mesh_file.write(mesh_lines)
 
-    if args.s:
+    if build_solid:
         # the solid mesh has one extra mesh generator block
         mesh_lines = build_mesh_file(
-            blocks[args.assembly]["fluid"],
-            patterns[args.assembly],
-            lr_subdomain_swaps[args.assembly],
-            ur_subdomain_swaps[args.assembly],
-            rename_blocks[args.assembly],
+            blocks[assembly]["fluid"],
+            patterns[assembly],
+            lr_subdomain_swaps[assembly],
+            ur_subdomain_swaps[assembly],
+            rename_blocks[assembly],
             final_lines["solid"],
         )
         with open("solid_mesh.i", "w") as mesh_file:
@@ -145,4 +144,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    args = build_parser()
+
+    main(args.assembly, args.f, args.s)
