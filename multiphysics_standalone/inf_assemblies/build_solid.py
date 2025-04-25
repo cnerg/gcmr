@@ -26,11 +26,10 @@ def build_mesh_file(control_lines, multiapp_lines, transfer_lines, ss_detect):
 
 def main(assembly, main_app, sub_app):
 
-    control_lines = {}
-    control_lines["inner"] = ""
-    control_lines[
-        "middle"
-    ] = """[control_hole_He]
+    control_lines = { 
+        "inner" : "",
+        "outer" : "", 
+        "middle" : """[control_hole_He]
     type = HeatConductionMaterial
     temp = T
     thermal_conductivity = '${k_He_stagnant}'
@@ -52,12 +51,11 @@ def main(assembly, main_app, sub_app):
     block = 'B4C'
     density = '${B4C_density}'
   []"""
-    control_lines["outer"] = ""
+    }
 
-    multiapp = {}
-    multiapp[
-        "main"
-    ] = """[MultiApps]
+    multiapp = {
+        "sub": "",
+        "main": """[MultiApps]
   [thm]
     type = TransientMultiApp
     app_type = CardinalApp
@@ -70,12 +68,11 @@ def main(assembly, main_app, sub_app):
   []
 []
 """
-    multiapp["sub"] = ""
+    }
 
-    transfers = {}
-    transfers[
-        "main"
-    ] = """[Transfers]
+    transfers = {
+        "sub": "",
+        "main": """[Transfers]
   [T_wall_avg_to_THM]
     type = MultiAppGeneralFieldUserObjectTransfer
     to_multi_app = thm
@@ -104,8 +101,8 @@ def main(assembly, main_app, sub_app):
     search_value_conflicts = false
   []
 []"""
-    transfers["sub"] = ""
-
+    }
+    
     ss_detect = {
         "main": "  steady_state_detection = true\n  steady_state_tolerance = 5e-5",
         "sub": "",
