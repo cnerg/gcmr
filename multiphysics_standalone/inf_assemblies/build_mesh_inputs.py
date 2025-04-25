@@ -33,23 +33,13 @@ def main(assembly, build_fluid, build_solid):
     # nested dictionary to define the solid and fluid blocks in each mesh
     # the first key represents which assembly model is being built (inner, middle or outer)
     blocks = {
-        "inner": defaultdict(dict),
-        "middle": defaultdict(dict),
-        "outer": defaultdict(dict),
-    }
-    blocks["inner"]["solid"] = "1 2 3 4 5 6 8"
-    blocks["inner"]["fluid"] = "101"
+        "inner":  { "fluid": "101", "solid": "1 2 3 4 5 6 8" } ,
+        "middle": { "fluid": "101", "solid" : "1 2 3 4 5 6 7 8 9" } ,
+        "outer":  { "fluid": "101", "solid" : "1 2 3 4 5 6 8" }
+        }
 
-    blocks["middle"]["solid"] = "1 2 3 4 5 6 7 8 9"
-    blocks["middle"]["fluid"] = "101"
-
-    blocks["outer"]["solid"] = "1 2 3 4 5 6 8"
-    blocks["outer"]["fluid"] = "101"
-
-    patterns = {}
-    patterns[
-        "inner"
-    ] = """pattern =   '2 1 0 0 1 2;
+    patterns = {
+        "inner": """pattern =   '2 1 0 0 1 2;
                 1 3 0 1 0 3 1;
                0 0 1 0 0 1 0 0;
               0 1 0 2 1 2 0 1 0;
@@ -59,10 +49,8 @@ def main(assembly, build_fluid, build_solid):
               0 1 0 2 1 2 0 1 0;
                0 0 1 0 0 1 0 0;
                 1 3 0 1 0 3 1;
-                 2 1 0 0 1 2'"""
-    patterns[
-        "middle"
-    ] = """pattern =   '0 1 0 0 1 0;
+                 2 1 0 0 1 2'""",
+        "middle": """pattern =   '0 1 0 0 1 0;
                 1 3 0 1 0 3 1;
                0 0 1 0 0 1 0 0;
               0 1 0 2 1 2 0 1 0;
@@ -72,10 +60,8 @@ def main(assembly, build_fluid, build_solid):
               0 1 0 2 1 2 0 1 0;
                0 0 1 0 0 1 0 0;
                 1 3 0 1 0 3 1;
-                 0 1 0 0 1 0'"""
-    patterns[
-        "outer"
-    ] = """pattern =   '0 1 0 0 1 0;
+                 0 1 0 0 1 0'""",
+        "outer": """pattern =   '0 1 0 0 1 0;
                 1 3 0 1 0 3 1;
                0 0 1 0 0 1 0 0;
               0 1 0 2 1 2 0 1 0;
@@ -86,6 +72,7 @@ def main(assembly, build_fluid, build_solid):
                0 0 1 0 0 1 0 0;
                 1 3 0 1 0 3 1;
                  0 1 0 0 1 0'"""
+    }
 
     lr_subdomain_swaps = {
         "inner": "1 8 2 8 3 8 4 8 5 8 6 8",
@@ -104,10 +91,9 @@ def main(assembly, build_fluid, build_solid):
         "middle": "old_block = '8 9'\n    new_block = 'BeO B4C'",
         "outer": "old_block = '8'\n    new_block = 'BeO'",
     }
-    final_lines = {}
-    final_lines[
-        "solid"
-    ] = """
+    final_lines = {
+        "fluid": "",
+        "solid" : """
   [rename_coolant_sideset]
     type = RenameBoundaryGenerator
     input = 'delete'
@@ -115,7 +101,7 @@ def main(assembly, build_fluid, build_solid):
     new_boundary = 'fluid_solid_interface'
     show_info = true # useful for printing mesh / subdomain ID information 
   []"""
-    final_lines["fluid"] = ""
+    }
 
     if build_fluid:
         mesh_lines = build_mesh_file(
