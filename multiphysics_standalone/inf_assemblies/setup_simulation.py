@@ -7,11 +7,11 @@ import build_coolant_channel_generators
 
 def build_parser():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--fluid_mesh", action="store_true")
-    parser.add_argument("--solid_mesh", action="store_true")
+    parser.add_argument("-f", "--fluid_mesh", action="store_true")
+    parser.add_argument("-s", "--solid_mesh", action="store_true")
     parser.add_argument("--main_app", action="store_true" )
     parser.add_argument("--sub_app", action="store_true" )
-    parser.add_argument("--assembly", dest="assembly", choices=["inner", "middle", "outer"])
+    parser.add_argument("-a", "--assembly", dest="assembly", choices=["inner", "middle", "outer"])
     return parser.parse_args()
 
 
