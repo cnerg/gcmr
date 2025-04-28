@@ -33,6 +33,6 @@ if __name__ == "__main__":
     args = build_parser()
 
     build_mesh_inputs.main(args.assembly, args.fluid_mesh, args.solid_mesh)
-    build_solid.main(args.assembly, args.main, args.sub)
+    build_solid.main(args.assembly, args.main_app, args.sub_app)
     build_coolant_channel_generators.main(args.assembly)
 
