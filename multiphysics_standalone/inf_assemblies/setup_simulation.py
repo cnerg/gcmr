@@ -1,17 +1,31 @@
 import argparse
-from collections import defaultdict
+from pathlib import Path
 
 import build_mesh_inputs
 import build_solid
 import build_coolant_channel_generators
 
+valid_assemblies = ["inner", "middle", "outer"]
+
 def build_parser():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("-f", "--fluid_mesh", action="store_true")
-    parser.add_argument("-s", "--solid_mesh", action="store_true")
-    parser.add_argument("--main", action="store_true" )
-    parser.add_argument("--sub", action="store_true" )
-    parser.add_argument("-a", "--assembly", dest="assembly", choices=["inner", "middle", "outer"])
+    parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
+    parser.add_argument("-f", "--fluid_mesh", 
+                        default=True, action="store_true",
+                        help="Build mesh for fluids")
+    parser.add_argument("-s", "--solid_mesh", 
+                        default=True, action="store_true",
+                        help="Build mesh for solids")
+    parser.add_argument("--main", action="store_true",
+                        help="Build for us in Main App" )
+    parser.add_argument("--sub", action="store_true",
+                        help="Build for use in Sub-app")
+    current_assembly = Path.cwd().stem
+    if current_assembly not in valid_assemblies:
+        current_assembly = None
+    parser.add_argument("-a", "--assembly", dest="assembly", 
+                        choices=valid_assemblies, 
+                        default=current_assembly, 
+                        help="Assembly type to build")
     return parser.parse_args()
 
 
