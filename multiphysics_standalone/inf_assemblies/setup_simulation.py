@@ -15,9 +15,9 @@ def build_parser():
     parser.add_argument("-s", "--solid_mesh", 
                         default=True, action="store_true",
                         help="Build mesh for solids")
-    parser.add_argument("--main", action="store_true",
+    parser.add_argument("--main_app", action="store_true",
                         help="Build for us in Main App" )
-    parser.add_argument("--sub", action="store_true",
+    parser.add_argument("--sub_app", action="store_true",
                         help="Build for use in Sub-app")
     current_assembly = Path.cwd().stem
     if current_assembly not in valid_assemblies:
