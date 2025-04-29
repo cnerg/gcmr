@@ -28,29 +28,18 @@ def build_mesh_file(
     return main_mesh
 
 
-def main():
-    args = build_parser()
+def main(assembly, build_fluid, build_solid):
 
     # nested dictionary to define the solid and fluid blocks in each mesh
     # the first key represents which assembly model is being built (inner, middle or outer)
     blocks = {
-        "inner": defaultdict(dict),
-        "middle": defaultdict(dict),
-        "outer": defaultdict(dict),
-    }
-    blocks["inner"]["solid"] = "1 2 3 4 5 6 8"
-    blocks["inner"]["fluid"] = "101"
+        "inner":  { "fluid": "101", "solid": "1 2 3 4 5 6 8" } ,
+        "middle": { "fluid": "101", "solid" : "1 2 3 4 5 6 7 8 9" } ,
+        "outer":  { "fluid": "101", "solid" : "1 2 3 4 5 6 8" }
+        }
 
-    blocks["middle"]["solid"] = "1 2 3 4 5 6 7 8 9"
-    blocks["middle"]["fluid"] = "101"
-
-    blocks["outer"]["solid"] = "1 2 3 4 5 6 8"
-    blocks["outer"]["fluid"] = "101"
-
-    patterns = {}
-    patterns[
-        "inner"
-    ] = """pattern =   '2 1 0 0 1 2;
+    patterns = {
+        "inner": """pattern =   '2 1 0 0 1 2;
                 1 3 0 1 0 3 1;
                0 0 1 0 0 1 0 0;
               0 1 0 2 1 2 0 1 0;
@@ -60,10 +49,8 @@ def main():
               0 1 0 2 1 2 0 1 0;
                0 0 1 0 0 1 0 0;
                 1 3 0 1 0 3 1;
-                 2 1 0 0 1 2'"""
-    patterns[
-        "middle"
-    ] = """pattern =   '0 1 0 0 1 0;
+                 2 1 0 0 1 2'""",
+        "middle": """pattern =   '0 1 0 0 1 0;
                 1 3 0 1 0 3 1;
                0 0 1 0 0 1 0 0;
               0 1 0 2 1 2 0 1 0;
@@ -73,10 +60,8 @@ def main():
               0 1 0 2 1 2 0 1 0;
                0 0 1 0 0 1 0 0;
                 1 3 0 1 0 3 1;
-                 0 1 0 0 1 0'"""
-    patterns[
-        "outer"
-    ] = """pattern =   '0 1 0 0 1 0;
+                 0 1 0 0 1 0'""",
+        "outer": """pattern =   '0 1 0 0 1 0;
                 1 3 0 1 0 3 1;
                0 0 1 0 0 1 0 0;
               0 1 0 2 1 2 0 1 0;
@@ -87,6 +72,7 @@ def main():
                0 0 1 0 0 1 0 0;
                 1 3 0 1 0 3 1;
                  0 1 0 0 1 0'"""
+    }
 
     lr_subdomain_swaps = {
         "inner": "1 8 2 8 3 8 4 8 5 8 6 8",
@@ -105,39 +91,38 @@ def main():
         "middle": "old_block = '8 9'\n    new_block = 'BeO B4C'",
         "outer": "old_block = '8'\n    new_block = 'BeO'",
     }
-    final_lines = {}
-    final_lines[
-        "solid"
-    ] = """
+    final_lines = {
+        "fluid": "",
+        "solid" : """
   [rename_coolant_sideset]
     type = RenameBoundaryGenerator
     input = 'delete'
     old_boundary = 102 # 102 is what's left after deleting block 101
     new_boundary = 'fluid_solid_interface'
-    show_info = true # useful for prining mesh / subdomain ID information 
+    show_info = true # useful for printing mesh / subdomain ID information 
   []"""
-    final_lines["fluid"] = ""
+    }
 
-    if args.f:
+    if build_fluid:
         mesh_lines = build_mesh_file(
-            blocks[args.assembly]["solid"],
-            patterns[args.assembly],
-            lr_subdomain_swaps[args.assembly],
-            ur_subdomain_swaps[args.assembly],
-            rename_blocks[args.assembly],
+            blocks[assembly]["solid"],
+            patterns[assembly],
+            lr_subdomain_swaps[assembly],
+            ur_subdomain_swaps[assembly],
+            rename_blocks[assembly],
             final_lines["fluid"],
         )
         with open("fluid_mesh.i", "w") as mesh_file:
             mesh_file.write(mesh_lines)
 
-    if args.s:
+    if build_solid:
         # the solid mesh has one extra mesh generator block
         mesh_lines = build_mesh_file(
-            blocks[args.assembly]["fluid"],
-            patterns[args.assembly],
-            lr_subdomain_swaps[args.assembly],
-            ur_subdomain_swaps[args.assembly],
-            rename_blocks[args.assembly],
+            blocks[assembly]["fluid"],
+            patterns[assembly],
+            lr_subdomain_swaps[assembly],
+            ur_subdomain_swaps[assembly],
+            rename_blocks[assembly],
             final_lines["solid"],
         )
         with open("solid_mesh.i", "w") as mesh_file:
@@ -145,4 +130,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    args = build_parser()
+
+    main(args.assembly, args.f, args.s)

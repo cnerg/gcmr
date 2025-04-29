@@ -24,14 +24,12 @@ def build_mesh_file(control_lines, multiapp_lines, transfer_lines, ss_detect):
     return solid_lines
 
 
-def main():
-    args = build_parser()
+def main(assembly, main_app, sub_app):
 
-    control_lines = {}
-    control_lines["inner"] = ""
-    control_lines[
-        "middle"
-    ] = """[control_hole_He]
+    control_lines = { 
+        "inner" : "",
+        "outer" : "", 
+        "middle" : """[control_hole_He]
     type = HeatConductionMaterial
     temp = T
     thermal_conductivity = '${k_He_stagnant}'
@@ -53,12 +51,11 @@ def main():
     block = 'B4C'
     density = '${B4C_density}'
   []"""
-    control_lines["outer"] = ""
+    }
 
-    multiapp = {}
-    multiapp[
-        "main"
-    ] = """[MultiApps]
+    multiapp = {
+        "sub": "",
+        "main": """[MultiApps]
   [thm]
     type = TransientMultiApp
     app_type = CardinalApp
@@ -71,12 +68,11 @@ def main():
   []
 []
 """
-    multiapp["sub"] = ""
+    }
 
-    transfers = {}
-    transfers[
-        "main"
-    ] = """[Transfers]
+    transfers = {
+        "sub": "",
+        "main": """[Transfers]
   [T_wall_avg_to_THM]
     type = MultiAppGeneralFieldUserObjectTransfer
     to_multi_app = thm
@@ -105,16 +101,16 @@ def main():
     search_value_conflicts = false
   []
 []"""
-    transfers["sub"] = ""
-
+    }
+    
     ss_detect = {
         "main": "  steady_state_detection = true\n  steady_state_tolerance = 5e-5",
         "sub": "",
     }
 
-    if args.m:
+    if main_app:
         solid_main_lines = build_mesh_file(
-            control_lines[args.assembly],
+            control_lines[assembly],
             multiapp["main"],
             transfers["main"],
             ss_detect["main"],
@@ -122,9 +118,9 @@ def main():
         with open("MOOSE_THM/solid_main.i", "w") as solid_main_file:
             solid_main_file.write(solid_main_lines)
 
-    if args.s:
+    if sub_app:
         mesh_lines = build_mesh_file(
-            control_lines[args.assembly],
+            control_lines[assembly],
             multiapp["sub"],
             transfers["sub"],
             ss_detect["sub"],
@@ -134,4 +130,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    args = build_parser()
+
+    main(args.assembly, args.m, args.s)
