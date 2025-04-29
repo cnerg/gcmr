@@ -10,15 +10,17 @@ valid_assemblies = ["inner", "middle", "outer"]
 def build_parser():
     parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     parser.add_argument("-f", "--fluid_mesh", 
-                        default=True, action="store_true",
-                        help="Build mesh for fluids")
+                        default=False, action="store_true",
+                        help="Build fluid mesh input file")
     parser.add_argument("-s", "--solid_mesh", 
-                        default=True, action="store_true",
-                        help="Build mesh for solids")
-    parser.add_argument("--main_app", action="store_true",
-                        help="Build for us in Main App" )
-    parser.add_argument("--sub_app", action="store_true",
-                        help="Build for use in Sub-app")
+                        default=False, action="store_true",
+                        help="Build solid mesh input file")
+    parser.add_argument("--main_app", 
+                        default=False, action="store_true",
+                        help="Build Main App version of solid input file in MOOSE THM directory" )
+    parser.add_argument("--sub_app", 
+                        default=False, action="store_true",
+                        help="Build Sub-app version of solid input file")
     current_assembly = Path.cwd().stem
     if current_assembly not in valid_assemblies:
         current_assembly = None
