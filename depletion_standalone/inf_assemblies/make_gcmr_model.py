@@ -124,7 +124,7 @@ def infinite_asembly(
 
     poison_lattice, N_poisons = create_and_pack_spheres_into_lattice(
         [
-            (specs.poison_kernel_radius, material_dict["Poison"]),
+            (specs.Gd2O3_kernel_radius, material_dict["Poison"]),
             (specs.buffer_poison_radius, material_dict["Buffer"]),
             (specs.PyC_poison_radius, material_dict["PyC"]),
         ],
@@ -402,7 +402,7 @@ def infinite_asembly(
         4 / 3 * math.pi * specs.kernel_radius**3 * N_TRISOs * num_clones
     )  # exploiting 6-way symmetry means each clone needs 6x volume
     v_poison_in_compact = (
-        4 / 3 * math.pi * specs.poison_kernel_radius**3 * N_poisons * num_clones
+        4 / 3 * math.pi * specs.Gd2O3_kernel_radius**3 * N_poisons * num_clones
     )  # deplete all 6 poisons per layer together
 
     poison_IDs = sum([list(mat_dict) for mat_dict in burnable_abs_cells], [])
@@ -412,8 +412,10 @@ def infinite_asembly(
     for mat in mats_from_geom:
         if mat.depletable:
             if mat.id in fuel_IDs:
-                if(N_TRISOs==0):
-                    mat.volume = math.pi * specs.fuel_compact_radius**2 * dz_core * num_clones
+                if N_TRISOs == 0:
+                    mat.volume = (
+                        math.pi * specs.fuel_compact_radius**2 * dz_core * num_clones
+                    )
                 else:
                     mat.volume = v_fuel_in_full_compact
             elif mat.id in poison_IDs:
@@ -643,7 +645,7 @@ def convert_specs_to_openmc_units():
     specs.PyC1_radius *= cm_per_m  # cm
     specs.SiC_radius *= cm_per_m  # cm
     specs.PyC2_radius *= cm_per_m  # cm
-    specs.poison_kernel_radius *= cm_per_m  # cm
+    specs.Gd2O3_kernel_radius *= cm_per_m  # cm
     specs.buffer_poison_radius *= cm_per_m  # cm
     specs.PyC_poison_radius *= cm_per_m  # cm
     specs.fuel_compact_radius *= cm_per_m  # cm

@@ -21,7 +21,7 @@ buffer_radius = 312.5e-6  # buffer outer radius (m)
 PyC1_radius = 352.5e-6  # inner PyC outer radius (m)
 SiC_radius = 387.5e-6  # SiC outer radius (m)
 PyC2_radius = 427.5e-6  # outer PyC outer radius (m)
-poison_kernel_radius = 100.0e-6  # B4C poison kernel radius (m)
+Gd2O3_kernel_radius = 100.0e-6  # Gd2O3 poison kernel radius (m)
 buffer_poison_radius = 118.0e-6  # buffer poison kernel radius (m)
 PyC_poison_radius = 141.0e-6  # outer PyC poison kernel radius (m)
 
