@@ -150,7 +150,9 @@ def assembly_multiphysics(
             ]
         )
         lr_univ_dict = {"coolant": coolant_universe, "reflector": reflector_universe}
-        universe_list_dict["lower"].append(build_lr_ring_lists(assembly, lr_univ_dict))
+        universe_list_dict["lower"].append(
+            build_reflector_ring_lists(assembly, "lower", lr_univ_dict)
+        )
 
     lower_reflector_lattice.universes = universe_list_dict["lower"]
     lower_refl_region = (
@@ -290,7 +292,9 @@ def assembly_multiphysics(
             "reflector": reflector_universe,
             "control_rod": upper_control_rod_universe,
         }
-        universe_list_dict["upper"].append(build_UR_ring_lists(assembly, ur_univ_dict))
+        universe_list_dict["upper"].append(
+            build_reflector_ring_lists(assembly, "upper", ur_univ_dict)
+        )
 
     upper_reflector_lattice.universes = universe_list_dict["upper"]
     upper_refl_region = (
@@ -464,13 +468,33 @@ def create_compact_universe(tuple_list=[]):
     return openmc.Universe(cells=cells)
 
 
-def build_lr_ring_lists(assembly, univ_dict):
+def build_reflector_ring_lists(assembly, lower_upper, univ_dict):
     """
-    Assembles a list of ring lists corresponding to the assembly for the lower reflector. The univ_dict has a key corresponding to the universe name expected which maps to the corresponding universe definiton. If an unexpected universe is pased, the function throws a ValueError. Note that each coolant universe needs to be unique to receive multiphysics feedback
+    Assembles a list of ring lists corresponding to the assembly for the upper or lower
+    reflector. If an unexpected universe is passed, the function throws a ValueError.
+
+    Parameters
+    ----------
+    assembly : str
+        the assembly ring list to build
+    lower_upper : str
+        whether to build the lower or upper reflector list
+    univ_dict : dictionary (key: str -> value: openmc.Universe)
+        a dictionary of valid universes included in the ring lists keyed by universe type
+
+    Returns
+    list of lists of openmc.Universe(s)
+        the length of each list in the list depends on the corresponding ring
+    ----------
     """
     if assembly not in ["inner", "middle", "outer"]:
         raise ValueError(f"The specified assembly {assembly} is not a valid choice")
+    if lower_upper not in ["lower", "upper"]:
+        raise ValueError(f"Provided {lower_upper} and it was not lower or upper")
     valid_univ_keys = ["coolant", "reflector"]
+    if lower_upper == "upper":
+        valid_univ_keys.append("control_rod")
+        control_rod_universe = univ_dict["control_rod"]
     if any(key not in valid_univ_keys for key in univ_dict.keys()):
         raise ValueError(
             f"An invalid key was passed in the universe dictionary. The acceptable keys are {valid_univ_keys}. \n The passed keys are: {univ_dict.keys()}"
@@ -480,43 +504,8 @@ def build_lr_ring_lists(assembly, univ_dict):
     coolant_universe = univ_dict["coolant"]
     reflector_universe = univ_dict["reflector"]
 
-    central_ring = [reflector_universe] if assembly == "middle" else [coolant_universe]
     # fmt: off
-    ring_1 = multiphysics_ring_list([(reflector_universe, False)] * 6, ring=1)
-    ring_2 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, True)] * 6, ring=2)
-    ring_3 = multiphysics_ring_list([(coolant_universe, True), (reflector_universe, False), (reflector_universe, False)] * 6, ring=3)
-    ring_4 = multiphysics_ring_list([(reflector_universe, False), (reflector_universe, False), (coolant_universe, True), (reflector_universe, False)] * 6, ring=4)
-    ring_5 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, True), (reflector_universe, False), (reflector_universe, False), (coolant_universe, True)] * 6, ring=5)
-    BeO_ring = multiphysics_ring_list([(reflector_universe, False)] * 36, ring=6)
-    # fmt: on
-
-    return [BeO_ring, ring_5, ring_4, ring_3, ring_2, ring_1, central_ring]
-
-
-def build_UR_ring_lists(assembly, univ_dict):
-    """
-    Assembles a list of ring lists corresponding to the assembly for the upper reflector. The univ_dict has a key corresponding to the universe name expected which maps to the corresponding universe definiton. If an unexpected universe is pased, the function throws a ValueError. Note that each coolant universe needs to be unique to receive multiphysics feedback
-    """
-    if assembly not in ["inner", "middle", "outer"]:
-        raise ValueError(f"The specified assembly {assembly} is not a valid choice")
-    valid_univ_keys = ["control_rod", "coolant", "reflector"]
-    if any(key not in valid_univ_keys for key in univ_dict.keys()):
-        raise ValueError(
-            f"An invalid key was passed in the universe dictionary. The acceptable keys are {valid_univ_keys}. \n The passed keys are: {univ_dict.keys()}"
-        )
-
-    # grab universes from dictionary
-    control_rod_universe = univ_dict["control_rod"]
-    coolant_universe = univ_dict["coolant"]
-    reflector_universe = univ_dict["reflector"]
-    match assembly:
-        case "inner":
-            central_ring = [coolant_universe]
-        case "middle":
-            central_ring = [control_rod_universe]
-        case "outer":
-            central_ring = [coolant_universe]
-    # fmt: off
+    central_ring = [control_rod_universe if lower_upper == "upper" else reflector_universe] if assembly == "middle" else [coolant_universe]
     ring_1 = multiphysics_ring_list([(reflector_universe, False)] * 6, ring=1)
     ring_2 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, True)] * 6, ring=2)
     ring_3 = multiphysics_ring_list([(coolant_universe, True), (reflector_universe, False), (reflector_universe, False)] * 6, ring=3)
@@ -529,6 +518,22 @@ def build_UR_ring_lists(assembly, univ_dict):
 
 
 def build_core_ring_lists(assembly, univ_dict):
+    """
+    Assembles a list of ring lists corresponding to the assembly core.
+    If an unexpected universe is passed, the function throws a ValueError.
+
+    Parameters
+    ----------
+    assembly : str
+        the assembly ring list to build
+    univ_dict : dictionary (key: str -> value: openmc.Universe)
+        a dictionary of valid universes included in the ring lists keyed by universe type
+
+    Returns
+    list of lists of openmc.Universe(s)
+        the length of each list in the list depends on the corresponding ring
+    ----------
+    """
     if assembly not in ["inner", "middle", "outer"]:
         raise ValueError(f"The specified assembly {assembly} is not a valid choice")
     valid_univ_keys = [
@@ -541,7 +546,8 @@ def build_core_ring_lists(assembly, univ_dict):
     ]
     if any(key not in valid_univ_keys for key in univ_dict.keys()):
         raise ValueError(
-            f"An invalid key was passed in the universe dictionary. The acceptable keys are {valid_univ_keys}. \n The passed keys are: {univ_dict.keys()}"
+            f"An invalid key was passed in the universe dictionary. The acceptable"
+            f"keys are {valid_univ_keys}. \n The passed keys are: {univ_dict.keys()}"
         )
     # grab universes from dictionary
     control_rod_He_universe = univ_dict["control_rod_He"]
@@ -551,13 +557,15 @@ def build_core_ring_lists(assembly, univ_dict):
     moderator_universe = univ_dict["moderator"]
     graphite_universe = univ_dict["graphite"]
     # fmt: off
+    # grab the correct central / corner based on assembly
     central_ring = [control_rod_He_universe] if assembly == "middle" else [coolant_universe] 
     ring_5_corner = poison_universe if assembly == "inner" else fuel_universe
-    ring_5 = multiphysics_ring_list([(ring_5_corner, False), (coolant_universe, True), (fuel_universe,False), (fuel_universe,False), (coolant_universe,True)] * 6, ring=5)
+    # ring lists
     ring_1 = multiphysics_ring_list([(fuel_universe, False)] * 6, ring=1)
     ring_2 = multiphysics_ring_list([(poison_universe, False), (coolant_universe, True)] * 6, ring=2)
     ring_3 = multiphysics_ring_list([(coolant_universe, True), (fuel_universe, False), (fuel_universe, False)] * 6, ring=3)
     ring_4 = multiphysics_ring_list([(moderator_universe, False), (fuel_universe, False), (coolant_universe, True), (fuel_universe, False)] * 6, ring=4)
+    ring_5 = multiphysics_ring_list([(ring_5_corner, False), (coolant_universe, True), (fuel_universe,False), (fuel_universe,False), (coolant_universe,True)] * 6, ring=5)
     graphite_ring = multiphysics_ring_list([(graphite_universe, False)] * 36, ring=6)
     # fmt: on
 
