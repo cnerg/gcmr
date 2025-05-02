@@ -480,13 +480,7 @@ def build_lr_ring_lists(assembly, univ_dict):
     coolant_universe = univ_dict["coolant"]
     reflector_universe = univ_dict["reflector"]
 
-    match assembly:
-        case "inner":
-            central_ring = [coolant_universe]
-        case "middle":
-            central_ring = [reflector_universe]
-        case "outer":
-            central_ring = [coolant_universe]
+    central_ring = [reflector_universe] if assembly == "middle" else [coolant_universe]
     # fmt: off
     ring_1 = multiphysics_ring_list([(reflector_universe, False)] * 6, ring=1)
     ring_2 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, True)] * 6, ring=2)
@@ -557,16 +551,9 @@ def build_core_ring_lists(assembly, univ_dict):
     moderator_universe = univ_dict["moderator"]
     graphite_universe = univ_dict["graphite"]
     # fmt: off
-    match assembly:
-        case "inner":
-            central_ring = [coolant_universe]
-            ring_5 = multiphysics_ring_list([(poison_universe, False), (coolant_universe, True), (fuel_universe,False), (fuel_universe,False), (coolant_universe,True)] * 6, ring=5)
-        case "middle":
-            central_ring = [control_rod_He_universe]
-            ring_5 = multiphysics_ring_list([(fuel_universe, False), (coolant_universe, True), (fuel_universe,False), (fuel_universe,False), (coolant_universe,True)] * 6, ring=5)
-        case "outer":
-            central_ring = [coolant_universe]
-            ring_5 = multiphysics_ring_list([(fuel_universe, False), (coolant_universe, True), (fuel_universe,False), (fuel_universe,False), (coolant_universe,True)] * 6, ring=5)
+    central_ring = [control_rod_He_universe] if assembly == "middle" else [coolant_universe] 
+    ring_5_corner = poison_universe if assembly == "inner" else fuel_universe
+    ring_5 = multiphysics_ring_list([(ring_5_corner, False), (coolant_universe, True), (fuel_universe,False), (fuel_universe,False), (coolant_universe,True)] * 6, ring=5)
     ring_1 = multiphysics_ring_list([(fuel_universe, False)] * 6, ring=1)
     ring_2 = multiphysics_ring_list([(poison_universe, False), (coolant_universe, True)] * 6, ring=2)
     ring_3 = multiphysics_ring_list([(coolant_universe, True), (fuel_universe, False), (fuel_universe, False)] * 6, ring=3)
