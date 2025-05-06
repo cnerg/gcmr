@@ -11,7 +11,6 @@ def build_parser():
 
 
 def build_mesh_file(control_lines, multiapp_lines, transfer_lines, ss_detect):
-    """ """
     solid_template_filename = "solid_template.i"
 
     with open(solid_template_filename) as solid_template:
@@ -26,10 +25,10 @@ def build_mesh_file(control_lines, multiapp_lines, transfer_lines, ss_detect):
 
 def main(assembly, main_app, sub_app):
 
-    control_lines = { 
-        "inner" : "",
-        "outer" : "", 
-        "middle" : """[control_hole_He]
+    control_lines = {
+        "inner": "",
+        "outer": "",
+        "middle": """[control_hole_He]
     type = HeatConductionMaterial
     temp = T
     thermal_conductivity = '${k_He_stagnant}'
@@ -50,7 +49,7 @@ def main(assembly, main_app, sub_app):
     type = Density
     block = 'B4C'
     density = '${B4C_density}'
-  []"""
+  []""",
     }
 
     multiapp = {
@@ -67,7 +66,7 @@ def main(assembly, main_app, sub_app):
     output_in_position = true
   []
 []
-"""
+""",
     }
 
     transfers = {
@@ -100,9 +99,9 @@ def main(assembly, main_app, sub_app):
     error_on_miss = true
     search_value_conflicts = false
   []
-[]"""
+[]""",
     }
-    
+
     ss_detect = {
         "main": "  steady_state_detection = true\n  steady_state_tolerance = 5e-5",
         "sub": "",
@@ -119,14 +118,14 @@ def main(assembly, main_app, sub_app):
             solid_main_file.write(solid_main_lines)
 
     if sub_app:
-        mesh_lines = build_mesh_file(
+        solid_sub_lines = build_mesh_file(
             control_lines[assembly],
             multiapp["sub"],
             transfers["sub"],
             ss_detect["sub"],
         )
         with open("solid.i", "w") as solid_file:
-            solid_file.write(mesh_lines)
+            solid_file.write(solid_sub_lines)
 
 
 if __name__ == "__main__":

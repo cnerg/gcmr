@@ -20,7 +20,6 @@ def build_mesh_file(
     mesh_finalization,
     post_processor,
 ):
-    """ """
     main_template_filename = "mesh_template.i"
 
     with open(main_template_filename) as main_template:
