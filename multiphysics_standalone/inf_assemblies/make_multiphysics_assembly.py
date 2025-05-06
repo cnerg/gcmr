@@ -4,6 +4,7 @@ import numpy as np
 import math
 import common_input as specs
 from argparse import ArgumentParser
+from pathlib import Path
 
 
 def assembly_multiphysics(
@@ -866,13 +867,19 @@ def create_gcmr_settings(
 
 
 def main():
+    valid_assemblies = ["inner", "middle", "outer"]
+
     ap = ArgumentParser()
+    current_assembly = Path.cwd().stem
+    if current_assembly not in valid_assemblies:
+        current_assembly = None
     ap.add_argument(
+        "-a",
         "--assembly",
         dest="assembly",
-        type=str,
-        choices=["inner", "middle", "outer"],
-        help="The assembly representation",
+        choices=valid_assemblies,
+        default=current_assembly,
+        help="Assembly type to build",
     )
     ap.add_argument(
         "-nr",
@@ -888,7 +895,7 @@ def main():
         dest="n_act_axial",
         type=int,
         default=10,
-        help="Number of axial cell divisions for fuel containing region: default 8",
+        help="Number of axial cell divisions for fuel containing region: default 10",
     )
     ap.add_argument(
         "-p",
