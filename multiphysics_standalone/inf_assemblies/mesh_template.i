@@ -28,22 +28,7 @@
     background_block_ids = '1'
     background_block_names = 'graphite'
     background_intervals = '3'
-  []
-  [coolant_compact] # create region with higher radii density near interface
-    type = PolygonConcentricCircleMeshGenerator
-    num_sides = '6'
-    polygon_size = '${fparse pin_lattice_pitch/2}'
-    ring_radii = '${coolant_compact_radius} ${fparse 1.25*coolant_compact_radius}'
-    ring_intervals = '1 4'
-    num_sectors_per_side = '6 6 6 6 6 6'
-    ring_block_ids = '101 1'
-    ring_block_names = 'coolant graphite'
-    background_block_ids = '1'
-    background_block_names = 'graphite'
-    interface_boundary_id_shift = 100
-    create_inward_interface_boundaries = true
-    background_intervals = '3'
-  []
+  []%%COOLANT_COMPACT%%
   [poison_compact]
     type = PolygonConcentricCircleMeshGenerator
     num_sides = 6
@@ -117,9 +102,7 @@
   [delete]
     type = BlockDeletionGenerator
     input = 'add_names'
-    block = '%%REMOVE_BLOCKS%%'
-  []
-  %%FINAL_LINES%%
+    block = '%%REMOVE_BLOCKS%%'%%FINAL_LINES%%
 
   construct_side_list_from_node_list = true
 []
@@ -133,12 +116,7 @@
   solve = false
 []
 
-[Postprocessors]
-  [area_walls]
-    type = AreaPostprocessor
-    boundary = 'fluid_solid_interface'
-  []
-[]
+%%POSTPROCESSOR%%
 
 [Executioner]
   type = Steady
