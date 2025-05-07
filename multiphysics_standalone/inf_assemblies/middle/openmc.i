@@ -251,7 +251,6 @@ n_fuel_compacts = 48
       score = 'heating_local'
       name = 'heat_source'
       estimator = 'tracklength'
-      check_equal_mapped_tally_volumes = true
     []
     [flux]
       type = CellTally

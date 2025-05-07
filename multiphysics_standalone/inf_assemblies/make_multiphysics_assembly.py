@@ -315,12 +315,13 @@ def assembly_multiphysics(
     mats_from_geom = list(geometry.get_all_materials().values())
     model.materials = mats_from_geom
 
-    mid_bbox = np.array([0, 0, z_top_refl_high / 2])
+    # rotation so flow axis is along y instead of z
+    mid_bbox = np.array([0, z_top_refl_high / 2, 0])
     half_bbox = np.array(
         [
             specs.lattice_flat_to_flat / 2,
-            specs.lattice_flat_to_flat / math.sqrt(3),
             specs.active_height / 2,
+            specs.lattice_flat_to_flat / math.sqrt(3),
         ]
     )
     model.settings = create_gcmr_settings(
@@ -874,7 +875,6 @@ def main():
     if current_assembly not in valid_assemblies:
         current_assembly = None
     ap.add_argument(
-        "-a",
         "--assembly",
         dest="assembly",
         choices=valid_assemblies,
