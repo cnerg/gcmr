@@ -19,23 +19,32 @@
   [fuel_compact]
     type = PolygonConcentricCircleMeshGenerator
     num_sides = 6
+    num_sectors_per_side = '6 6 6 6 6 6'
     polygon_size = '${fparse pin_lattice_pitch/2}'
     ring_radii = '${fparse 0.7*fuel_compact_radius} ${fuel_compact_radius}'
     ring_intervals = '2 1'
-    num_sectors_per_side = '6 6 6 6 6 6'
     ring_block_ids = '2 2'
     ring_block_names = 'fuel fuel'
     background_block_ids = '1'
     background_block_names = 'graphite'
     background_intervals = '3'
-  []%%COOLANT_COMPACT%%
+  []
+  [coolant_compact]
+    type = PolygonConcentricCircleMeshGenerator
+    num_sides = '6'
+    num_sectors_per_side = '6 6 6 6 6 6'
+    polygon_size = '${fparse pin_lattice_pitch/2}'%%COOLANT_COMPACT_DEFS%%
+    background_block_ids = '1'
+    background_block_names = 'graphite'
+    background_intervals = '3'
+  []
   [poison_compact]
     type = PolygonConcentricCircleMeshGenerator
     num_sides = 6
+    num_sectors_per_side ='6 6 6 6 6 6'
     polygon_size = ${fparse pin_lattice_pitch/2}
     ring_radii = '${fparse 0.7*poison_compact_radius} ${poison_compact_radius}'
     ring_intervals = '1 1'
-    num_sectors_per_side ='6 6 6 6 6 6'
     ring_block_ids = '3 3'
     ring_block_names = 'poison poison'
     background_block_ids = '1'
@@ -45,10 +54,10 @@
   [moderator_compact]
     type = PolygonConcentricCircleMeshGenerator
     num_sides = '6'
+    num_sectors_per_side ='6 6 6 6 6 6'
     polygon_size = ${fparse pin_lattice_pitch/2}
     ring_radii = '${fparse 0.6*moderator_compact_radius} ${fparse 0.8*moderator_compact_radius} ${fparse moderator_compact_radius} ${fparse moderator_compact_radius + Cr_thickness} ${fparse moderator_compact_radius + Cr_thickness + FeCrAl_thickness}'
     ring_intervals = '2 1 1 1 1'
-    num_sectors_per_side ='6 6 6 6 6 6'
     ring_block_ids = '4 4 4 5 6'
     ring_block_names = 'moderator moderator moderator cr fecral'
     background_block_ids = '1'
@@ -58,10 +67,10 @@
   [control_hole]
     type = PolygonConcentricCircleMeshGenerator
     num_sides = '6'
+    num_sectors_per_side ='6 6 6 6 6 6'
     polygon_size = '${fparse pin_lattice_pitch/2}'
     ring_radii = '${fparse 0.75*control_compact_radius} ${control_compact_radius}'
     ring_intervals = '1 1'
-    num_sectors_per_side ='6 6 6 6 6 6'
     ring_block_ids = '7 7'
     ring_block_names = 'rod_He rod_He'
     background_block_ids = '1'
@@ -102,7 +111,7 @@
   [delete]
     type = BlockDeletionGenerator
     input = 'add_names'
-    block = '%%REMOVE_BLOCKS%%'%%FINAL_LINES%%
+    block = '%%DELETE_BLOCKS%%'%%FINAL_LINES%%
 
   construct_side_list_from_node_list = true
 []
