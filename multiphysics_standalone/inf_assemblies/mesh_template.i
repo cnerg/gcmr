@@ -111,7 +111,7 @@
   [delete]
     type = BlockDeletionGenerator
     input = 'add_names'
-    block = '%%DELETE_BLOCKS%%'%%FINAL_LINES%%
+    block = '%%DELETE_BLOCKS%%'%%MESH_FINALIZATION%%
 
   construct_side_list_from_node_list = true
 []

@@ -17,7 +17,7 @@ def build_mesh_file(
     lr_subdomain_swaps,
     ur_subdomain_swaps,
     rename,
-    final_MG_lines,
+    mesh_finalization,
     post_processor,
 ):
     """ """
@@ -32,7 +32,7 @@ def build_mesh_file(
     main_mesh = main_mesh.replace("%%LR_SUBDOMAIN_SWAPS%%", lr_subdomain_swaps)
     main_mesh = main_mesh.replace("%%UR_SUBDOMAIN_SWAPS%%", ur_subdomain_swaps)
     main_mesh = main_mesh.replace("%%RENAME%%", rename)
-    main_mesh = main_mesh.replace("%%FINAL_LINES%%", final_MG_lines)
+    main_mesh = main_mesh.replace("%%MESH_FINALIZATION%%", mesh_finalization)
     main_mesh = main_mesh.replace("%%POSTPROCESSOR%%", post_processor)
     return main_mesh
 
@@ -115,7 +115,7 @@ def main(assembly, build_fluid, build_solid):
         "middle": "old_block = '8 9'\n    new_block = 'BeO B4C'",
         "outer": "old_block = '8'\n    new_block = 'BeO'",
     }
-    final_MG_lines = {
+    mesh_finalization = {
         "fluid": """
     show_info = true # useful for printing mesh / subdomain ID information 
   []
@@ -151,7 +151,7 @@ def main(assembly, build_fluid, build_solid):
             lr_subdomain_swaps[assembly],
             ur_subdomain_swaps[assembly],
             rename_blocks[assembly],
-            final_MG_lines["fluid"],
+            mesh_finalization["fluid"],
             post_processor_lines["fluid"],
         )
         with open("fluid_mesh.i", "w") as mesh_file:
@@ -166,7 +166,7 @@ def main(assembly, build_fluid, build_solid):
             lr_subdomain_swaps[assembly],
             ur_subdomain_swaps[assembly],
             rename_blocks[assembly],
-            final_MG_lines["solid"],
+            mesh_finalization["solid"],
             post_processor_lines["solid"],
         )
         with open("solid_mesh.i", "w") as mesh_file:
