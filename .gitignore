@@ -8,3 +8,4 @@ __pycache__
 *csv
 .jitcache
 *.json
+coolant_channel_generator.i

@@ -4,6 +4,7 @@ import numpy as np
 import math
 import common_input as specs
 from argparse import ArgumentParser
+from pathlib import Path
 
 
 def assembly_multiphysics(
@@ -314,12 +315,13 @@ def assembly_multiphysics(
     mats_from_geom = list(geometry.get_all_materials().values())
     model.materials = mats_from_geom
 
-    mid_bbox = np.array([0, 0, z_top_refl_high / 2])
+    # rotation so flow axis is along y instead of z
+    mid_bbox = np.array([0, z_top_refl_high / 2, 0])
     half_bbox = np.array(
         [
             specs.lattice_flat_to_flat / 2,
-            specs.lattice_flat_to_flat / math.sqrt(3),
             specs.active_height / 2,
+            specs.lattice_flat_to_flat / math.sqrt(3),
         ]
     )
     model.settings = create_gcmr_settings(
@@ -865,16 +867,21 @@ def create_gcmr_settings(
     return settings
 
 
-def main():
-    ap = ArgumentParser()
-    ap.add_argument(
+def build_parser():
+    valid_assemblies = ["inner", "middle", "outer"]
+
+    parser = ArgumentParser()
+    current_assembly = Path.cwd().stem
+    if current_assembly not in valid_assemblies:
+        current_assembly = None
+    parser.add_argument(
         "--assembly",
         dest="assembly",
-        type=str,
-        choices=["inner", "middle", "outer"],
-        help="The assembly representation",
+        choices=valid_assemblies,
+        default=current_assembly,
+        help="Assembly type to build",
     )
-    ap.add_argument(
+    parser.add_argument(
         "-nr",
         "--n_refl_axial",
         dest="n_refl_axial",
@@ -882,15 +889,15 @@ def main():
         default=2,
         help="Number of axial cell divisions for each reflector: default 2 per reflector",
     )
-    ap.add_argument(
+    parser.add_argument(
         "-na",
         "--n_act_axial",
         dest="n_act_axial",
         type=int,
         default=10,
-        help="Number of axial cell divisions for fuel containing region: default 8",
+        help="Number of axial cell divisions for fuel containing region: default 10",
     )
-    ap.add_argument(
+    parser.add_argument(
         "-p",
         "--n_particles",
         dest="n_particles",
@@ -898,7 +905,7 @@ def main():
         default=50000,
         help="Number of particles per batch: default 50000",
     )
-    ap.add_argument(
+    parser.add_argument(
         "-i",
         "--n_inactive",
         dest="n_inactive",
@@ -906,7 +913,7 @@ def main():
         default=50,
         help="Number of inactive batches: default 50",
     )
-    ap.add_argument(
+    parser.add_argument(
         "-a",
         "--n_active",
         dest="n_active",
@@ -914,11 +921,28 @@ def main():
         default=100,
         help="Number of active batches: default 100",
     )
-    args = ap.parse_args()
+    return parser.parse_args()
+
+
+def main(assembly, n_refl_axial, n_act_axial, n_particles, n_inactive, n_active):
     # convert length unit parameters to cm
     convert_specs_to_openmc_units()
     # create model object
     model = assembly_multiphysics(
+        assembly,
+        n_refl_axial,
+        n_act_axial,
+        n_particles,
+        n_inactive,
+        n_active,
+    )
+    model.export_to_xml()
+
+
+if __name__ == "__main__":
+    args = build_parser()
+
+    main(
         args.assembly,
         args.n_refl_axial,
         args.n_act_axial,
@@ -926,8 +950,3 @@ def main():
         args.n_inactive,
         args.n_active,
     )
-    model.export_to_xml()
-
-
-if __name__ == "__main__":
-    main()
