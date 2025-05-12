@@ -10,13 +10,16 @@ def build_parser():
     return parser.parse_args()
 
 
-def build_mesh_file(control_lines, multiapp_lines, transfer_lines, ss_detect):
+def build_mesh_file(
+    n_fuel_compacts, control_lines, multiapp_lines, transfer_lines, ss_detect
+):
     solid_template_filename = "solid_template.i"
 
     with open(solid_template_filename) as solid_template:
         solid_template_lines = "".join(solid_template.readlines())
 
-    solid_lines = solid_template_lines.replace("%%CONTROL%%", control_lines)
+    solid_lines = solid_template_lines.replace("%%N_FUEL_COMPACTS%%", n_fuel_compacts)
+    solid_lines = solid_lines.replace("%%CONTROL%%", control_lines)
     solid_lines = solid_lines.replace("%%MULTIAPP%%", multiapp_lines)
     solid_lines = solid_lines.replace("%%TRANSFERS%%", transfer_lines)
     solid_lines = solid_lines.replace("%%SS_DETECT%%", ss_detect)
@@ -25,6 +28,7 @@ def build_mesh_file(control_lines, multiapp_lines, transfer_lines, ss_detect):
 
 def main(assembly, main_app, sub_app):
 
+    n_fuel_compacts = {"inner": "42", "middle": "48", "outer": "48"}
     control_lines = {
         "inner": "",
         "outer": "",
@@ -109,6 +113,7 @@ def main(assembly, main_app, sub_app):
 
     if main_app:
         solid_main_lines = build_mesh_file(
+            n_fuel_compacts[assembly],
             control_lines[assembly],
             multiapp["main"],
             transfers["main"],
@@ -119,6 +124,7 @@ def main(assembly, main_app, sub_app):
 
     if sub_app:
         solid_sub_lines = build_mesh_file(
+            n_fuel_compacts[assembly],
             control_lines[assembly],
             multiapp["sub"],
             transfers["sub"],
