@@ -10,30 +10,43 @@ def build_parser():
     return parser.parse_args()
 
 
-def build_mesh_file(
-    block_deletions,
+def build_mesh_files(
+    assembly,
+    SOLID_OR_FLUID,
     coolant_compact_defs,
     pattern,
     lr_subdomain_swaps,
     ur_subdomain_swaps,
     rename,
+    block_deletions,
     mesh_finalization,
     post_processor,
 ):
     main_template_filename = "mesh_template.i"
+    pattern_template_filename = "pattern_template.i"
+
+    with open(pattern_template_filename) as pattern_template:
+        pattern_template_lines = "".join(pattern_template.readlines())
+
+    pattern_def = pattern_template_lines.replace(
+        "%%COOLANT_COMPACT_DEFS%%", coolant_compact_defs
+    )
+    pattern_def = pattern_def.replace("%%ASSEMBLY_NAME%%", assembly)
+    pattern_def = pattern_def.replace("%%PATTERN%%", pattern)
+    print
 
     with open(main_template_filename) as main_template:
         main_template_lines = "".join(main_template.readlines())
 
-    main_mesh = main_template_lines.replace("%%DELETE_BLOCKS%%", block_deletions)
-    main_mesh = main_mesh.replace("%%COOLANT_COMPACT_DEFS%%", coolant_compact_defs)
-    main_mesh = main_mesh.replace("%%PATTERN%%", pattern)
+    main_mesh = main_template_lines.replace("%%SOLID_OR_FLUID%%", SOLID_OR_FLUID)
+    main_mesh = main_mesh.replace("%%ASSEMBLY_NAME%%", assembly)
     main_mesh = main_mesh.replace("%%LR_SUBDOMAIN_SWAPS%%", lr_subdomain_swaps)
     main_mesh = main_mesh.replace("%%UR_SUBDOMAIN_SWAPS%%", ur_subdomain_swaps)
     main_mesh = main_mesh.replace("%%RENAME%%", rename)
+    main_mesh = main_mesh.replace("%%DELETE_BLOCKS%%", block_deletions)
     main_mesh = main_mesh.replace("%%MESH_FINALIZATION%%", mesh_finalization)
     main_mesh = main_mesh.replace("%%POSTPROCESSOR%%", post_processor)
-    return main_mesh
+    return pattern_def, main_mesh
 
 
 def main(assembly, build_fluid, build_solid):
@@ -143,31 +156,39 @@ def main(assembly, build_fluid, build_solid):
     }
 
     if build_fluid:
-        mesh_lines = build_mesh_file(
-            block_deletions[assembly]["fluid"],
+        pattern, mesh_lines = build_mesh_files(
+            assembly,
+            "fluid",
             coolant_compact_defs["fluid"],
             patterns[assembly],
             lr_subdomain_swaps[assembly],
             ur_subdomain_swaps[assembly],
             rename_blocks[assembly],
+            block_deletions[assembly]["fluid"],
             mesh_finalization["fluid"],
             post_processor_lines["fluid"],
         )
+        with open(f"{assembly}_fluid_pattern.i", "w") as pattern_file:
+            pattern_file.write(pattern)
         with open("fluid_mesh.i", "w") as mesh_file:
             mesh_file.write(mesh_lines)
 
     if build_solid:
         # the solid mesh has one extra mesh generator block
-        mesh_lines = build_mesh_file(
-            block_deletions[assembly]["solid"],
+        pattern, mesh_lines = build_mesh_files(
+            assembly,
+            "solid",
             coolant_compact_defs["solid"],
             patterns[assembly],
             lr_subdomain_swaps[assembly],
             ur_subdomain_swaps[assembly],
             rename_blocks[assembly],
+            block_deletions[assembly]["solid"],
             mesh_finalization["solid"],
             post_processor_lines["solid"],
         )
+        with open(f"{assembly}_solid_pattern.i", "w") as pattern_file:
+            pattern_file.write(pattern)
         with open("solid_mesh.i", "w") as mesh_file:
             mesh_file.write(mesh_lines)
 
