@@ -9,7 +9,7 @@ def build_parser():
     return parser.parse_args()
 
 
-def build_mesh_file(remove_blocks, final_lines):
+def build_mesh_file(include_lines, remove_blocks, mesh_finalization):
     main_template_filename = "full_core_mesh_template.i"
     drum_template_filename = "control_drum_template.i"
 
@@ -48,44 +48,62 @@ def build_mesh_file(remove_blocks, final_lines):
     with open(main_template_filename) as main_template:
         main_template_lines = "".join(main_template.readlines())
 
-    main_mesh = main_template_lines.replace("%%CONTROL_DRUMS%%", drum_lines)
+    main_mesh = main_template_lines.replace("%%INCLUDE_LINES%%", include_lines)
+    main_mesh = main_mesh.replace("%%CONTROL_DRUMS%%", drum_lines)
     main_mesh = main_mesh.replace("%%REMOVE_BLOCKS%%", remove_blocks)
-    main_mesh = main_mesh.replace("%%FINAL_LINES%%", final_lines)
+    main_mesh = main_mesh.replace("%%FINAL_LINES%%", mesh_finalization)
 
     return main_mesh
 
 
-def main():
-    args = build_parser()
+def main(build_fluid, build_solid):
 
-    blocks = {}
-    blocks["solid"] = "1 2 3 4 5 6 7 8 9 107 108"
-    blocks["fluid"] = "101"
-
-    final_lines = {}
-    final_lines[
-        "solid"
-    ] = """
+    include_lines = {
+        "solid": """
+!include ../inf_assemblies/inner/inner_solid_pattern.i
+!include ../inf_assemblies/middle/middle_solid_pattern.i
+!include ../inf_assemblies/outer/outer_solid_pattern.i""",
+        "fluid": """
+!include ../inf_assemblies/inner/inner_fluid_pattern.i
+!include ../inf_assemblies/middle/middle_fluid_pattern.i
+!include ../inf_assemblies/outer/outer_fluid_pattern.i""",
+    }
+    block_deletions = {
+        "solid": "101",
+        "fluid": "1 2 3 4 5 6 7 8 9 107 108",
+    }
+    mesh_finalization = {
+        "solid": """
+  []
   [rename_coolant_sideset]
     type = RenameBoundaryGenerator
     input = 'delete'
     old_boundary = 102 # 102 is what's left after deleting block 101
     new_boundary = 'fluid_solid_interface'
-    show_info = true # useful for prining mesh / subdomain ID information 
-  []"""
-    final_lines["fluid"] = ""
+    show_info = true # useful for printing mesh / subdomain ID information 
+  []""",
+        "fluid": """
+    show_info = true # useful for printing mesh / subdomain ID information 
+  []
+""",
+    }
 
-    if args.f:
-        mesh_lines = build_mesh_file(blocks["solid"], final_lines["fluid"])
+    if build_fluid:
+        mesh_lines = build_mesh_file(
+            include_lines["fluid"], block_deletions["fluid"], mesh_finalization["fluid"]
+        )
         with open("fluid_mesh.i", "w") as mesh_file:
             mesh_file.write(mesh_lines)
 
-    if args.s:
+    if build_solid:
         # the solid mesh has one extra mesh generator block
-        mesh_lines = build_mesh_file(blocks["fluid"], final_lines["solid"])
+        mesh_lines = build_mesh_file(
+            include_lines["solid"], block_deletions["solid"], mesh_finalization["solid"]
+        )
         with open("solid_mesh.i", "w") as mesh_file:
             mesh_file.write(mesh_lines)
 
 
 if __name__ == "__main__":
-    main()
+    args = build_parser()
+    main(args.f, args.s)

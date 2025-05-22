@@ -12,7 +12,7 @@
 # 9 = B4C (control rod)
 # 101 = coolant
 [Mesh]
-  [fuel_compact]
+  [%%ASSEMBLY_NAME%%_fuel_compact]
     type = PolygonConcentricCircleMeshGenerator
     num_sides = 6
     num_sectors_per_side = '6 6 6 6 6 6'
@@ -26,7 +26,7 @@
     background_intervals = '3'
     quad_center_elements = true
   []
-  [coolant_compact]
+  [%%ASSEMBLY_NAME%%_coolant_compact]
     type = PolygonConcentricCircleMeshGenerator
     num_sides = '6'
     num_sectors_per_side = '6 6 6 6 6 6'
@@ -36,7 +36,7 @@
     background_intervals = '3'
     quad_center_elements = true
   []
-  [poison_compact]
+  [%%ASSEMBLY_NAME%%_poison_compact]
     type = PolygonConcentricCircleMeshGenerator
     num_sides = 6
     num_sectors_per_side ='6 6 6 6 6 6'
@@ -50,7 +50,7 @@
     background_intervals = '6'
     quad_center_elements = true
   []
-  [moderator_compact]
+  [%%ASSEMBLY_NAME%%_moderator_compact]
     type = PolygonConcentricCircleMeshGenerator
     num_sides = '6'
     num_sectors_per_side ='6 6 6 6 6 6'
@@ -64,7 +64,7 @@
     background_intervals = '2'
     quad_center_elements = true
   []
-  [control_hole]
+  [%%ASSEMBLY_NAME%%_control_hole]
     type = PolygonConcentricCircleMeshGenerator
     num_sides = '6'
     num_sectors_per_side ='6 6 6 6 6 6'
@@ -80,7 +80,7 @@
   []
   [%%ASSEMBLY_NAME%%_assembly]
     type = PatternedHexMeshGenerator
-    inputs = 'fuel_compact coolant_compact poison_compact moderator_compact control_hole' # fuel 0, coolant 1, poison 2, mod 3, control 4
+    inputs = '%%ASSEMBLY_NAME%%_fuel_compact %%ASSEMBLY_NAME%%_coolant_compact %%ASSEMBLY_NAME%%_poison_compact %%ASSEMBLY_NAME%%_moderator_compact %%ASSEMBLY_NAME%%_control_hole' # fuel 0, coolant 1, poison 2, mod 3, control 4
     hexagon_size = ${fparse lattice_flat_to_flat/2}
     hexagon_size_style = apothem
     %%PATTERN%%
