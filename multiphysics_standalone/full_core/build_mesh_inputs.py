@@ -58,15 +58,11 @@ def build_mesh_file(include_lines, remove_blocks, mesh_finalization):
 
 def main(build_fluid, build_solid):
 
-    include_lines = {
-        "solid": """
-!include ../inf_assemblies/inner/inner_solid_pattern.i
-!include ../inf_assemblies/middle/middle_solid_pattern.i
-!include ../inf_assemblies/outer/outer_solid_pattern.i""",
-        "fluid": """
-!include ../inf_assemblies/inner/inner_fluid_pattern.i
-!include ../inf_assemblies/middle/middle_fluid_pattern.i
-!include ../inf_assemblies/outer/outer_fluid_pattern.i""",
+    include_lines = {}
+    for build in ["solid", "fluid"]:
+        include_lines[build] = ""
+        for assembly in ["inner", "middle", "outer"]:
+            include_lines[build] += f"!include ../inf_assemblies/{assembly}/{assembly}_{build}_pattern.i\n"
     }
     block_deletions = {
         "solid": "101",
