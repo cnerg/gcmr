@@ -62,8 +62,10 @@ def main(build_fluid, build_solid):
     for build in ["solid", "fluid"]:
         include_lines[build] = ""
         for assembly in ["inner", "middle", "outer"]:
-            include_lines[build] += f"!include ../inf_assemblies/{assembly}/{assembly}_{build}_pattern.i\n"
-    }
+            include_lines[
+                build
+            ] += f"!include ../inf_assemblies/{assembly}/{assembly}_{build}_pattern.i\n"
+
     block_deletions = {
         "solid": "101",
         "fluid": "1 2 3 4 5 6 7 8 9 107 108",
@@ -75,28 +77,21 @@ def main(build_fluid, build_solid):
     type = RenameBoundaryGenerator
     input = 'delete'
     old_boundary = 102 # 102 is what's left after deleting block 101
-    new_boundary = 'fluid_solid_interface'
-    show_info = true # useful for printing mesh / subdomain ID information 
-  []""",
-        "fluid": """
-    show_info = true # useful for printing mesh / subdomain ID information 
-  []
-""",
+    new_boundary = 'fluid_solid_interface'""",
+        "fluid": "",
     }
 
+    build_list = []
     if build_fluid:
-        mesh_lines = build_mesh_file(
-            include_lines["fluid"], block_deletions["fluid"], mesh_finalization["fluid"]
-        )
-        with open("fluid_mesh.i", "w") as mesh_file:
-            mesh_file.write(mesh_lines)
-
+        build_list.append("fluid")
     if build_solid:
-        # the solid mesh has one extra mesh generator block
+        build_list.append("solid")
+
+    for build in build_list:
         mesh_lines = build_mesh_file(
-            include_lines["solid"], block_deletions["solid"], mesh_finalization["solid"]
+            include_lines[build], block_deletions[build], mesh_finalization[build]
         )
-        with open("solid_mesh.i", "w") as mesh_file:
+        with open(f"{build}_mesh.i", "w") as mesh_file:
             mesh_file.write(mesh_lines)
 
 

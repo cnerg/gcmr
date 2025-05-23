@@ -12,7 +12,7 @@ def build_parser():
 
 def build_mesh_files(
     assembly,
-    SOLID_OR_FLUID,
+    solid_or_fluid,
     coolant_compact_defs,
     pattern,
     lr_subdomain_swaps,
@@ -38,7 +38,7 @@ def build_mesh_files(
     with open(main_template_filename) as main_template:
         main_template_lines = "".join(main_template.readlines())
 
-    main_mesh = main_template_lines.replace("%%SOLID_OR_FLUID%%", SOLID_OR_FLUID)
+    main_mesh = main_template_lines.replace("%%SOLID_OR_FLUID%%", solid_or_fluid)
     main_mesh = main_mesh.replace("%%ASSEMBLY_NAME%%", assembly)
     main_mesh = main_mesh.replace("%%LR_SUBDOMAIN_SWAPS%%", lr_subdomain_swaps)
     main_mesh = main_mesh.replace("%%UR_SUBDOMAIN_SWAPS%%", ur_subdomain_swaps)
@@ -155,45 +155,31 @@ def main(assembly, build_fluid, build_solid):
 """,
     }
 
+    build_list = []
     if build_fluid:
-        pattern, mesh_lines = build_mesh_files(
-            assembly,
-            "fluid",
-            coolant_compact_defs["fluid"],
-            patterns[assembly],
-            lr_subdomain_swaps[assembly],
-            ur_subdomain_swaps[assembly],
-            rename_blocks[assembly],
-            block_deletions[assembly]["fluid"],
-            mesh_finalization["fluid"],
-            post_processor_lines["fluid"],
-        )
-        with open(f"{assembly}_fluid_pattern.i", "w") as pattern_file:
-            pattern_file.write(pattern)
-        with open("fluid_mesh.i", "w") as mesh_file:
-            mesh_file.write(mesh_lines)
-
+        build_list.append("fluid")
     if build_solid:
-        # the solid mesh has one extra mesh generator block
+        build_list.append("solid")
+
+    for build in build_list:
         pattern, mesh_lines = build_mesh_files(
             assembly,
-            "solid",
-            coolant_compact_defs["solid"],
+            build,
+            coolant_compact_defs[build],
             patterns[assembly],
             lr_subdomain_swaps[assembly],
             ur_subdomain_swaps[assembly],
             rename_blocks[assembly],
-            block_deletions[assembly]["solid"],
-            mesh_finalization["solid"],
-            post_processor_lines["solid"],
+            block_deletions[assembly][build],
+            mesh_finalization[build],
+            post_processor_lines[build],
         )
-        with open(f"{assembly}_solid_pattern.i", "w") as pattern_file:
+        with open(f"{assembly}_{build}_pattern.i", "w") as pattern_file:
             pattern_file.write(pattern)
-        with open("solid_mesh.i", "w") as mesh_file:
+        with open(f"{build}_mesh.i", "w") as mesh_file:
             mesh_file.write(mesh_lines)
 
 
 if __name__ == "__main__":
     args = build_parser()
-
     main(args.assembly, args.f, args.s)
