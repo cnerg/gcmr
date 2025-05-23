@@ -871,7 +871,7 @@ def create_gcmr_settings(
     system_UR = mid_bbox + half_bbox
     source_dist = openmc.stats.Box(system_LL, system_UR)
     source = openmc.IndependentSource(space=source_dist)
-    settings.output = {"summary": False}
+    settings.output = {"summary": False, "tallies": False}
     settings.source = source
     # k-eigenvalue settings
     settings.particles = n_particles
