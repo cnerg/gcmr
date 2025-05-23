@@ -9,7 +9,7 @@ def build_parser():
     return parser.parse_args()
 
 
-def build_mesh_file(remove_blocks, final_lines):
+def build_mesh_file(include_lines, remove_blocks, mesh_finalization):
     main_template_filename = "full_core_mesh_template.i"
     drum_template_filename = "control_drum_template.i"
 
@@ -48,44 +48,53 @@ def build_mesh_file(remove_blocks, final_lines):
     with open(main_template_filename) as main_template:
         main_template_lines = "".join(main_template.readlines())
 
-    main_mesh = main_template_lines.replace("%%CONTROL_DRUMS%%", drum_lines)
+    main_mesh = main_template_lines.replace("%%INCLUDE_LINES%%", include_lines)
+    main_mesh = main_mesh.replace("%%CONTROL_DRUMS%%", drum_lines)
     main_mesh = main_mesh.replace("%%REMOVE_BLOCKS%%", remove_blocks)
-    main_mesh = main_mesh.replace("%%FINAL_LINES%%", final_lines)
+    main_mesh = main_mesh.replace("%%FINAL_LINES%%", mesh_finalization)
 
     return main_mesh
 
 
-def main():
-    args = build_parser()
+def main(build_fluid, build_solid):
 
-    blocks = {}
-    blocks["solid"] = "1 2 3 4 5 6 7 8 9 107 108"
-    blocks["fluid"] = "101"
+    include_lines = {}
+    for build in ["solid", "fluid"]:
+        include_lines[build] = ""
+        for assembly in ["inner", "middle", "outer"]:
+            include_lines[
+                build
+            ] += f"!include ../inf_assemblies/{assembly}/{assembly}_{build}_pattern.i\n"
 
-    final_lines = {}
-    final_lines[
-        "solid"
-    ] = """
+    block_deletions = {
+        "solid": "101",
+        "fluid": "1 2 3 4 5 6 7 8 9 107 108",
+    }
+    mesh_finalization = {
+        "solid": """
+  []
   [rename_coolant_sideset]
     type = RenameBoundaryGenerator
     input = 'delete'
     old_boundary = 102 # 102 is what's left after deleting block 101
-    new_boundary = 'fluid_solid_interface'
-    show_info = true # useful for prining mesh / subdomain ID information 
-  []"""
-    final_lines["fluid"] = ""
+    new_boundary = 'fluid_solid_interface'""",
+        "fluid": "",
+    }
 
-    if args.f:
-        mesh_lines = build_mesh_file(blocks["solid"], final_lines["fluid"])
-        with open("fluid_mesh.i", "w") as mesh_file:
-            mesh_file.write(mesh_lines)
+    build_list = []
+    if build_fluid:
+        build_list.append("fluid")
+    if build_solid:
+        build_list.append("solid")
 
-    if args.s:
-        # the solid mesh has one extra mesh generator block
-        mesh_lines = build_mesh_file(blocks["fluid"], final_lines["solid"])
-        with open("solid_mesh.i", "w") as mesh_file:
+    for build in build_list:
+        mesh_lines = build_mesh_file(
+            include_lines[build], block_deletions[build], mesh_finalization[build]
+        )
+        with open(f"{build}_mesh.i", "w") as mesh_file:
             mesh_file.write(mesh_lines)
 
 
 if __name__ == "__main__":
-    main()
+    args = build_parser()
+    main(args.f, args.s)
