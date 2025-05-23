@@ -31,7 +31,7 @@ def main(num_procs, power_fraction, continue_run):
 
     # full power values
     power = specs.sys_power  # W (full power)
-    time_steps = [1] * 5 + [5] * 3 + [15] * 3 + [60] * 30  #  timesteps
+    time_steps = [1, 2, 2, 5, 10, 15] + [30] * 7 + [60] * 27  #  timesteps
     # in order to accrue the same burnup as full powere for each step at the given power
     power = power * power_fraction
     time_steps = [t / power_fraction for t in time_steps]
