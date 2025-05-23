@@ -1,6 +1,9 @@
 import argparse
 from collections import defaultdict
+from string import Template
 
+class MooseTemplate(Template):
+    delimiter = '%'
 
 def build_parser():
     parser = argparse.ArgumentParser()
@@ -15,16 +18,16 @@ def build_mesh_file(
 ):
     solid_template_filename = "solid_template.i"
 
-    with open(solid_template_filename) as solid_template:
-        solid_template_lines = "".join(solid_template.readlines())
+    with open(solid_template_filename) as solid_template_file:
+        solid_template = MooseTemplate(solid_template_file.read())
 
-    solid_lines = solid_template_lines.replace("%%N_FUEL_COMPACTS%%", n_fuel_compacts)
-    solid_lines = solid_lines.replace("%%CONTROL%%", control_lines)
-    solid_lines = solid_lines.replace("%%MULTIAPP%%", multiapp_lines)
-    solid_lines = solid_lines.replace("%%TRANSFERS%%", transfer_lines)
-    solid_lines = solid_lines.replace("%%SS_DETECT%%", ss_detect)
-    return solid_lines
-
+    return solid_template.substitute(
+        N_FUEL_COMPACTS = n_fuel_compacts,
+        CONTROL = control_lines,
+        MULTIAPP = multiapp_lines,
+        TRANSFERS = transfer_lines,
+        SS_DETECT = ss_detect
+      )
 
 def main(assembly, main_app, sub_app):
 

@@ -1,6 +1,9 @@
 import argparse
 from collections import defaultdict
+from string import Template
 
+class MooseTemplate(Template):
+    delimiter = '%'
 
 def build_parser():
     parser = argparse.ArgumentParser()
@@ -10,11 +13,10 @@ def build_parser():
 
 def build_mesh_file(include_blocks):
     main_template_filename = "coolant_channel_generator_template.i"
-    with open(main_template_filename) as main_template:
-        main_template_lines = "".join(main_template.readlines())
+    with open(main_template_filename) as main_template_file:
+        main_template = MooseTemplate(main_template_file.read())
 
-    main_mesh = main_template_lines.replace("%%INCLUDE%%", include_blocks)
-    return main_mesh
+    return main_template.substitute(INCLUDE = include_blocks)
 
 
 def main(assembly):

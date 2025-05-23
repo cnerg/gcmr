@@ -27,7 +27,7 @@
                0 0 1 0 0 1 0 0;
                 1 3 0 1 0 3 1;
                  0 1 0 0 1 0'
-    include_in_pattern = '%%INCLUDE%%'
+    include_in_pattern = '%{INCLUDE}'
     outputs = none
   []
   [rotate_around_z]

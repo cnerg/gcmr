@@ -12,7 +12,7 @@
 # 9 = B4C (control rod)
 # 101 = coolant
 [Mesh]
-  [%%ASSEMBLY_NAME%%_fuel_compact]
+  [%{ASSEMBLY_NAME}_fuel_compact]
     type = PolygonConcentricCircleMeshGenerator
     num_sides = 6
     num_sectors_per_side = '6 6 6 6 6 6'
@@ -26,17 +26,17 @@
     background_intervals = '3'
     quad_center_elements = true
   []
-  [%%ASSEMBLY_NAME%%_coolant_compact]
+  [%{ASSEMBLY_NAME}_coolant_compact]
     type = PolygonConcentricCircleMeshGenerator
     num_sides = '6'
     num_sectors_per_side = '6 6 6 6 6 6'
-    polygon_size = '${fparse pin_lattice_pitch/2}'%%COOLANT_COMPACT_DEFS%%
+    polygon_size = '${fparse pin_lattice_pitch/2}'%{COOLANT_COMPACT_DEFS}
     background_block_ids = '1'
     background_block_names = 'graphite'
     background_intervals = '3'
     quad_center_elements = true
   []
-  [%%ASSEMBLY_NAME%%_poison_compact]
+  [%{ASSEMBLY_NAME}_poison_compact]
     type = PolygonConcentricCircleMeshGenerator
     num_sides = 6
     num_sectors_per_side ='6 6 6 6 6 6'
@@ -50,7 +50,7 @@
     background_intervals = '6'
     quad_center_elements = true
   []
-  [%%ASSEMBLY_NAME%%_moderator_compact]
+  [%{ASSEMBLY_NAME}_moderator_compact]
     type = PolygonConcentricCircleMeshGenerator
     num_sides = '6'
     num_sectors_per_side ='6 6 6 6 6 6'
@@ -64,7 +64,7 @@
     background_intervals = '2'
     quad_center_elements = true
   []
-  [%%ASSEMBLY_NAME%%_control_hole]
+  [%{ASSEMBLY_NAME}_control_hole]
     type = PolygonConcentricCircleMeshGenerator
     num_sides = '6'
     num_sectors_per_side ='6 6 6 6 6 6'
@@ -78,12 +78,12 @@
     background_intervals = '2'
     quad_center_elements = true
   []
-  [%%ASSEMBLY_NAME%%_assembly]
+  [%{ASSEMBLY_NAME}_assembly]
     type = PatternedHexMeshGenerator
-    inputs = '%%ASSEMBLY_NAME%%_fuel_compact %%ASSEMBLY_NAME%%_coolant_compact %%ASSEMBLY_NAME%%_poison_compact %%ASSEMBLY_NAME%%_moderator_compact %%ASSEMBLY_NAME%%_control_hole' # fuel 0, coolant 1, poison 2, mod 3, control 4
+    inputs = '%{ASSEMBLY_NAME}_fuel_compact %{ASSEMBLY_NAME}_coolant_compact %{ASSEMBLY_NAME}_poison_compact %{ASSEMBLY_NAME}_moderator_compact %{ASSEMBLY_NAME}_control_hole' # fuel 0, coolant 1, poison 2, mod 3, control 4
     hexagon_size = ${fparse lattice_flat_to_flat/2}
     hexagon_size_style = apothem
-    %%PATTERN%%
+    %{PATTERN}
     rotate_angle = 90 # rotates 90 degrees CCW so rightmost point is at the top
     background_block_id = '1' # corresponds to graphite in model
     background_intervals = '5'

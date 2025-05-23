@@ -16,7 +16,7 @@ buffer_poison_fraction = ${fparse (buffer_poison_radius^3 - Gd2O3_poison_radius^
 PyC_poison_fraction = ${fparse (PyC_poison_radius^3 - buffer_poison_radius^3)/PyC_poison_radius^3}
 
 # WARNING YOU MUST OVERWRITE THIS VARIABLE ON THE COMMAND LINE
-n_fuel_compacts = %%N_FUEL_COMPACTS%%
+n_fuel_compacts = %{N_FUEL_COMPACTS}
 
 [Mesh]
   type = FileMesh
@@ -202,10 +202,10 @@ n_fuel_compacts = %%N_FUEL_COMPACTS%%
     block = 'BeO'
     density = '${BeO_density}'
   []
-  %%CONTROL%%
+  %{CONTROL}
 []
 
-%%MULTIAPP%%
+%{MULTIAPP}
 
 [UserObjects] # make UO conformal with mesh
   [q_wall_avg]
@@ -231,7 +231,7 @@ n_fuel_compacts = %%N_FUEL_COMPACTS%%
   []
 []
 
-%%TRANSFERS%%
+%{TRANSFERS}
 
 
 [Executioner]
@@ -244,7 +244,7 @@ n_fuel_compacts = %%N_FUEL_COMPACTS%%
 
   line_search = none
   automatic_scaling = true
-%%SS_DETECT%%
+%{SS_DETECT}
 []
 
 [Outputs]

@@ -1,5 +1,8 @@
 import argparse
+from string import Template
 
+class MooseTemplate(Template):
+    delimiter = '%'
 
 def build_parser():
     parser = argparse.ArgumentParser()
@@ -28,30 +31,28 @@ def build_mesh_file(include_lines, remove_blocks, mesh_finalization):
         {"sides_to_adapt": [3, 4, 5], "start_angle": 255},
     )
 
-    with open(drum_template_filename) as drum_template:
-        drum_template_lines = "".join(drum_template.readlines())
+    with open(drum_template_filename) as drum_template_file:
+        drum_template = MooseTemplate(drum_template_file.read())
 
     drum_lines = ""
     for drum_num, drum_info in enumerate(drum_data):
         num_sides = len(drum_info["sides_to_adapt"])
-        meshes_to_adapt_to = " ".join(["outer_assembly"] * num_sides)
-        sides_to_adapt = " ".join(str(x) for x in drum_info["sides_to_adapt"])
-        start_angle = str(drum_info["start_angle"])
+        drum_lines += drum_template.substitute(
+            DRUM_NUM = str(drum_num),
+            MESHES_TO_ADAPT_TO = " ".join(["outer_assembly"] * num_sides),
+            SIDES_TO_ADAPT = " ".join(str(x) for x in drum_info["sides_to_adapt"]),
+            START_ANGLE = str(drum_info["start_angle"])
+            )
 
-        this_drum = drum_template_lines.replace("%%DRUM_NUM%%", str(drum_num))
-        this_drum = this_drum.replace("%%MESHES_TO_ADAPT_TO%%", meshes_to_adapt_to)
-        this_drum = this_drum.replace("%%SIDES_TO_ADAPT%%", sides_to_adapt)
-        this_drum = this_drum.replace("%%START_ANGLE%%", start_angle)
+    with open(main_template_filename) as main_template_file:
+        main_template = MooseTemplate(main_template_file.read())
 
-        drum_lines += this_drum
-
-    with open(main_template_filename) as main_template:
-        main_template_lines = "".join(main_template.readlines())
-
-    main_mesh = main_template_lines.replace("%%INCLUDE_LINES%%", include_lines)
-    main_mesh = main_mesh.replace("%%CONTROL_DRUMS%%", drum_lines)
-    main_mesh = main_mesh.replace("%%REMOVE_BLOCKS%%", remove_blocks)
-    main_mesh = main_mesh.replace("%%FINAL_LINES%%", mesh_finalization)
+    return main_template.substitute(
+        INCLUDE_LINES = include_lines,
+        CONTROL_DRUMS = drum_lines,
+        REMOVE_BLOCKS = remove_blocks,
+        FINAL_LINES = mesh_finalization
+        )
 
     return main_mesh
 

@@ -1,6 +1,9 @@
 import argparse
 from collections import defaultdict
+from string import Template
 
+class MooseTemplate(Template):
+    delimiter = '%'
 
 def build_parser():
     parser = argparse.ArgumentParser()
@@ -25,27 +28,28 @@ def build_mesh_files(
     main_template_filename = "mesh_template.i"
     pattern_template_filename = "pattern_template.i"
 
-    with open(pattern_template_filename) as pattern_template:
-        pattern_template_lines = "".join(pattern_template.readlines())
+    with open(pattern_template_filename) as pattern_template_file:
+        pattern_template = MooseTemplate(pattern_template_file.read())
 
-    pattern_def = pattern_template_lines.replace(
-        "%%COOLANT_COMPACT_DEFS%%", coolant_compact_defs
+    pattern_def = pattern_template.substitute(
+        COOLANT_COMPACT_DEFS = coolant_compact_defs,
+        ASSEMBLY_NAME = assembly,
+        PATTERN = pattern
     )
-    pattern_def = pattern_def.replace("%%ASSEMBLY_NAME%%", assembly)
-    pattern_def = pattern_def.replace("%%PATTERN%%", pattern)
-    print
 
-    with open(main_template_filename) as main_template:
-        main_template_lines = "".join(main_template.readlines())
+    with open(main_template_filename) as main_template_file:
+        main_template = MooseTemplate(main_template_file.read())
 
-    main_mesh = main_template_lines.replace("%%SOLID_OR_FLUID%%", solid_or_fluid)
-    main_mesh = main_mesh.replace("%%ASSEMBLY_NAME%%", assembly)
-    main_mesh = main_mesh.replace("%%LR_SUBDOMAIN_SWAPS%%", lr_subdomain_swaps)
-    main_mesh = main_mesh.replace("%%UR_SUBDOMAIN_SWAPS%%", ur_subdomain_swaps)
-    main_mesh = main_mesh.replace("%%RENAME%%", rename)
-    main_mesh = main_mesh.replace("%%DELETE_BLOCKS%%", block_deletions)
-    main_mesh = main_mesh.replace("%%MESH_FINALIZATION%%", mesh_finalization)
-    main_mesh = main_mesh.replace("%%POSTPROCESSOR%%", post_processor)
+    main_mesh = main_template.substitute(
+        SOLID_OR_FLUID = solid_or_fluid,
+        ASSEMBLY_NAME = assembly,
+        LR_SUBDOMAIN_SWAPS = lr_subdomain_swaps,
+        UR_SUBDOMAIN_SWAPS = ur_subdomain_swaps,
+        RENAME = rename,
+        DELETE_BLOCKS = block_deletions,
+        MESH_FINALIZATION = mesh_finalization,
+        POSTPROCESSOR = post_processor
+        )
     return pattern_def, main_mesh
 
 
