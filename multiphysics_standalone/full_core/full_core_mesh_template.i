@@ -24,6 +24,10 @@
 # override alpha to rotate the drums by that angle
 # note this script builds the drums in configuration with no command line override of alpha
 alpha = 0 # drum angle to be overridden via command line (if rotating)
+[GlobalParams]
+  allow_unused_inputs = true
+[]
+
 [Mesh]
 %%CONTROL_DRUMS%%
   [dummy]
@@ -39,6 +43,7 @@ alpha = 0 # drum angle to be overridden via command line (if rotating)
               # 0              1              2              3              4              5              6              7              8              9              10              11              12             13              14             15
     pattern_boundary = 'NONE'
     generate_core_metadata = true
+    rotate_angle = '0'
     pattern = '
                   15  15  15  00  15  15  15;
                 15  11  14  14  14  14  01  15;

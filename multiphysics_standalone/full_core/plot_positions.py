@@ -3,6 +3,8 @@ import csv
 import numpy as np
 import json
 
+epsilon = 0.003  # m use coolant channel radius for tolerance on positions for selection
+
 
 def read_positions(filename, position_name):
 
@@ -151,7 +153,6 @@ def main():
         fmt="%1.10f",
         delimiter=",",
     )
-    print(one_sixth_positions.shape)
 
     for points, title, xlim, ylim, filename in zip(
         [positions, one_sixth_positions],
@@ -172,8 +173,9 @@ def main():
         plt.grid()
         plt.title(f"{title} core coolant channel positions")
         ax.set_aspect(1.0 / ax.get_data_ratio(), adjustable="box")
-        plt.savefig(f"{filename}.png")
+        plt.savefig(f"{filename}.png", dpi=500)
         plt.clf()
+
 
 if __name__ == "__main__":
     main()
