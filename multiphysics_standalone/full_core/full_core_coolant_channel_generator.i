@@ -106,10 +106,6 @@
   []
 []
 
-# The following content is adding postprocessor(s) to check sideset areas.
-# The reactor module is unfortunately quite brittle in its assignment of sideset
-# IDs, so we want to be extra sure that any changes to sideset numbering are detected
-# in our test suite.
 [Problem]
   solve = false
 []
