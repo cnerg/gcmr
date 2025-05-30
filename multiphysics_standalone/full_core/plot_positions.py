@@ -50,9 +50,9 @@ def constrain_by_slope(points, indep_idx, dep_idx, slope, select_above):
 
     valid_points = []
     for point in points:
-        if select_above and point[dep_idx] >= slope * point[indep_idx]:
+        if select_above and point[dep_idx] >= slope * point[indep_idx] - epsilon:
             valid_points.append(point)
-        if not select_above and point[dep_idx] <= slope * point[indep_idx]:
+        if not select_above and point[dep_idx] <= slope * point[indep_idx] + epsilon:
             valid_points.append(point)
     return np.array(valid_points)
 
@@ -75,9 +75,9 @@ def constrain_by_value(points, dim_idx, value, select_above):
 
     valid_points = []
     for point in points:
-        if select_above and point[dim_idx] >= value:
+        if select_above and point[dim_idx] >= value - epsilon:
             valid_points.append(point)
-        if not select_above and point[dim_idx] <= value:
+        if not select_above and point[dim_idx] <= value + epsilon:
             valid_points.append(point)
 
     return np.array(valid_points)
