@@ -26,7 +26,7 @@ def read_positions(filename, position_name):
     return positions
 
 
-def constrain_by_slope(points, indep_idx, dep_idx, slope, select_above):
+def constrain_by_slope(points, constraint):
     """
     Reduces a set of points to those which are located either above or below
     (inclusive) of a line with a given slope that passes through the origin
@@ -36,15 +36,28 @@ def constrain_by_slope(points, indep_idx, dep_idx, slope, select_above):
     Parameters
     __________
     points :  list of tuples of (x,y,z) coordinates
-    indep_idx : the index in the point corresponding to the independent variable: 0 (x), 1 (y), or 2 (z)
-    dep_idx : the index in the point corresponding to the dependent variable:  0 (x), 1 (y), or 2 (z)
-    slope : float representing a line's slope
-    select_above : bool: when true, keep points on or above the line. when false, keep points on or below the line
+    constraint : a tuple with 4 members
+        indep_idx : the index in the point corresponding to the independent variable: 0 (x), 1 (y), or 2 (z)
+        dep_idx : the index in the point corresponding to the dependent variable:  0 (x), 1 (y), or 2 (z)
+        slope : float representing a line's slope
+        select_above : bool: when true, keep points on or above the line. when false, keep points on or below the line
 
     Returns
     ______
     list of point tuples corresponding that satisfy the selection criteria
     """
+
+    if len(constraint) < 4:
+        raise ValueError(f"A constraint must contain an index "
+                         "for the independent variable, and index "
+                         "for the dependent variable, "
+                         "a slope value, and a "
+                         "Boolean indicating whether to select above "
+                         "the threshold")
+
+
+    indep_idx, dep_idx, slope, select_above = constraint
+
     if indep_idx == dep_idx:
         raise ValueError(
             f"You've defined a constraint using the same variable for the indep_idx ({indep_idx}) and the dep_idx ({dep_idx})"
@@ -59,7 +72,7 @@ def constrain_by_slope(points, indep_idx, dep_idx, slope, select_above):
     return np.array(valid_points)
 
 
-def constrain_by_value(points, dim_idx, value, select_above):
+def constrain_by_value(points, constraint):
     """
     Reduces a set of points by selecting all points with one
     of the dimensions above or below a certain value.
@@ -67,13 +80,34 @@ def constrain_by_value(points, dim_idx, value, select_above):
     Parameters
     __________
     points : list of tuples of (x,y,z) coordinates
-    dim_idx : the index corresponding to the dimension to constrain:  0 (x), 1 (y), or 2 (z)
-    value : float representing the value to compare against
-    select_above : bool: when true, keep points on or above value. when false, keep points on or below value
+    constraint : a tuple containing three members:
+        dim_idx : the index corresponding to the dimension to constrain:  0 (x), 1 (y), or 2 (z)
+        value : float representing the value to compare against
+        select_above : bool: when true, keep points on or above value. when false, keep points on or below value
+  
     Returns
     ______
     list of point tuples corresponding that satisfy the selection criteria
     """
+
+    if len(constraint) < 3:
+        raise ValueError(f"A constraint must contain a dimension "
+                         "index and a threshold value, and a "
+                         "Boolean indicating whether to select above "
+                         "the threshold")
+
+    dim_idx, value, select_above = constraint
+
+    if dim_idx not in [0, 1, 2]:
+        raise ValueError(f"You supplied an index {dim_idx} that was not 0, 1, or 2")
+    if not isinstance(value, (int, float)):
+        raise TypeError(
+            f"You supplied a constraint {value} but should supply a numeric value of type int or float"
+        )
+    if not isinstance(select_above, bool):
+        raise TypeError(
+            f"The discriminator passed was not a boolean. Please provide True to select points above {value} or False to select points below {value}"
+        )
 
     valid_points = []
     for point in points:
@@ -83,54 +117,6 @@ def constrain_by_value(points, dim_idx, value, select_above):
             valid_points.append(point)
 
     return np.array(valid_points)
-
-
-def restrict_points_between_lines(
-    points, slope_discriminator_tuple_list, indep_idx, dep_idx, u_constraint=None
-):
-    """
-    Takes a set of points and returns the subset of points between two
-    lines that pass through the origin
-    Parameters
-    _________
-    points : list of tuples of points within a plane (u,v)
-    slope_discriminator_tuple_list : a list of (float,bool) tuples that correspond to individual lines and selection booleans
-    u_constraint : a tuple of (dimension, threshold, above/below boolean) to define an axis-aligned constraint (default: None - don't do anything)
-
-    Returns
-    ______
-    list of tuples corresponding to points that satisfy all selection criteria
-    """
-    valid_points = points
-
-    if any(len(tup) != 2 for tup in slope_discriminator_tuple_list):
-        raise TypeError(
-            "At least one tuple in the tuple list does not contain two items: (slope, bool)"
-        )
-    if any(not isinstance(tup[1], bool) for tup in slope_discriminator_tuple_list):
-        raise TypeError("One of the select_above provided was not a boolean")
-    if u_constraint:
-        dim_idx = u_constraint[0]
-        value = u_constraint[1]
-        select_above = u_constraint[2]
-        if dim_idx not in [0, 1, 2]:
-            raise ValueError(f"You supplied an index {dim_idx} that was not 0, 1, or 2")
-        if not isinstance(value, (int, float)):
-            raise TypeError(
-                f"You supplied a constraint {value} but should supply a numeric value of type int or float"
-            )
-        if not isinstance(select_above, bool):
-            raise TypeError(
-                f"The discriminator passed was not a boolean. Please provide True to select points above {value} or False to select points below {value}"
-            )
-        valid_points = constrain_by_value(valid_points, dim_idx, value, select_above)
-
-    for slope, select_above in slope_discriminator_tuple_list:
-        valid_points = constrain_by_slope(
-            valid_points, indep_idx, dep_idx, slope, select_above
-        )
-
-    return valid_points
 
 
 def main():
@@ -144,9 +130,13 @@ def main():
     )
     indep_idx = 0
     dep_idx = 2
-    one_sixth_positions = restrict_points_between_lines(
-        positions, [(np.sqrt(3) / 3, True)], indep_idx, dep_idx, (0, 0.0, True)
-    )  # discrim by -coolant_channel_radius to prevent any on x=0 from being excluded
+
+    one_sixth_slope_constraint = (indep_idx, dep_idx, np.sqrt(3)/3, True)
+    one_sixth_yaxis_constraint = (0, 0.0, True)
+
+    one_sixth_positions = constrain_by_slope(points, one_sixth_slope_constraint)
+    one_sixth_positions = constrain_by_value(one_sixth_positions, one_sixth_yaxis_constraint)
+
     np.savetxt(
         "one_sixth_coolant_channel_positions.txt",
         one_sixth_positions,
@@ -154,10 +144,9 @@ def main():
         delimiter=",",
     )
 
-    for points, title, xlim, ylim, filename in zip(
+    for points, title, lims, filename in zip(
         [positions, one_sixth_positions],
         ["full", r"$\frac{1}{6}$th"],
-        [[-1.05, 1.05], [-0.05, 1.05]],
         [[-1.05, 1.05], [-0.05, 1.05]],
         ["points", "one_sixth_points"],
     ):
@@ -166,8 +155,8 @@ def main():
         plt.plot(
             points[:, indep_idx], points[:, dep_idx], "bo", markersize=2
         )  # xz plane plotting
-        plt.xlim(xlim)
-        plt.ylim(ylim)
+        plt.xlim(lims)
+        plt.ylim(lims)
         plt.xlabel("x [m]")
         plt.ylabel("z [m]")
         plt.grid()
