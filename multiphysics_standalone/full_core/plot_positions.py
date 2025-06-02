@@ -134,7 +134,7 @@ def main():
     one_sixth_slope_constraint = (indep_idx, dep_idx, np.sqrt(3)/3, True)
     one_sixth_yaxis_constraint = (0, 0.0, True)
 
-    one_sixth_positions = constrain_by_slope(points, one_sixth_slope_constraint)
+    one_sixth_positions = constrain_by_slope(positions, one_sixth_slope_constraint)
     one_sixth_positions = constrain_by_value(one_sixth_positions, one_sixth_yaxis_constraint)
 
     np.savetxt(
