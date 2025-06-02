@@ -3,7 +3,7 @@ from collections import defaultdict
 from string import Template
 
 class MooseTemplate(Template):
-    delimiter = '%'
+    delimiter = '@'
 
 def build_parser():
     parser = argparse.ArgumentParser()

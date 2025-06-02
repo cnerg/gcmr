@@ -3,7 +3,7 @@ from pathlib import Path
 from string import Template
 
 class MooseTemplate(Template):
-    delimiter = '%'
+    delimiter = '@'
 
 valid_assemblies = ["inner", "middle", "outer"]
 

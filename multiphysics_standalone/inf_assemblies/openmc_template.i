@@ -3,7 +3,7 @@
 !include common_input.i
 num_layers_for_THM = ${fparse 2*n_refl_layers + n_active_layers} # 1-to-1 conformal
 total_height =  ${fparse 2*refl_height + active_height}
-n_fuel_compacts = %{N_FUEL_COMPACTS} 
+n_fuel_compacts = @{N_FUEL_COMPACTS} 
 
 [Mesh]
   # mesh mirror for sending and receiving data from other apps
@@ -81,13 +81,13 @@ n_fuel_compacts = %{N_FUEL_COMPACTS}
   [set_solid_temp_to_inlet]
     type = ConstantIC
     variable = 'solid_temp'
-    block = '%{SOLID_BLOCKS}' # graphite (1), fuel (2), poison (3), YH2 moderator (4), Cr (5), FeCrAl (6), %{CONTROL_COMMENT}BeO (8)
+    block = '@{SOLID_BLOCKS}' # graphite (1), fuel (2), poison (3), YH2 moderator (4), Cr (5), FeCrAl (6), @{CONTROL_COMMENT}BeO (8)
     value = ${inlet_T}
   []
   [set_thm_temp_to_inlet]
     type = ConstantIC
     variable = 'thm_temp'
-    block = '%{FLUID_BLOCKS}'
+    block = '@{FLUID_BLOCKS}'
     value = ${inlet_T}
   []
   [heat_source]
@@ -224,16 +224,16 @@ n_fuel_compacts = %{N_FUEL_COMPACTS}
   identical_cell_fills =  '2' #  fuel blocks filled with identical cells (TRISO lattice)
 
   # neutronics
-  particles = '%{N_PARTICLES}'
-  inactive_batches = '%{N_INACTIVE}'
-  batches = '%{N_TOTAL_BATCHES}'
+  particles = '@{N_PARTICLES}'
+  inactive_batches = '@{N_INACTIVE}'
+  batches = '@{N_TOTAL_BATCHES}'
   power = '${assembly_power}'
   scaling = '100' # conversion ratio of OpenMC units to MOOSE units (cm/m)
 
   # coupling variables
   temperature_variables = 'solid_temp; thm_temp'
-  temperature_blocks = '%{SOLID_BLOCKS}; %{FLUID_BLOCKS}'
-  density_blocks = '%{FLUID_BLOCKS}'
+  temperature_blocks = '@{SOLID_BLOCKS}; @{FLUID_BLOCKS}'
+  density_blocks = '@{FLUID_BLOCKS}'
   lowest_cell_level = '1' # feedback on first level (level 0 is lattice, so we want cells within)
   source_rate_normalization = 'heating_local' # normalization for flux tally
 
@@ -249,14 +249,14 @@ n_fuel_compacts = %{N_FUEL_COMPACTS}
   [Tallies]
     [heat_source]
       type = CellTally
-      blocks = '%{SOLID_BLOCKS}' # to examine heating outside fuel, tally in all solid blocks
+      blocks = '@{SOLID_BLOCKS}' # to examine heating outside fuel, tally in all solid blocks
       score = 'heating_local'
       name = 'heat_source'
       estimator = 'tracklength'
     []
     [flux]
       type = CellTally
-      blocks = '%{SOLID_BLOCKS} %{FLUID_BLOCKS}'
+      blocks = '@{SOLID_BLOCKS} @{FLUID_BLOCKS}'
       score = 'flux'
       name = 'neutron_flux'
       estimator = 'tracklength'
