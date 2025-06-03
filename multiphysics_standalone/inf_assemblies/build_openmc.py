@@ -1,5 +1,9 @@
 import argparse
 from pathlib import Path
+from string import Template
+
+class MooseTemplate(Template):
+    delimiter = '@'
 
 valid_assemblies = ["inner", "middle", "outer"]
 
@@ -56,23 +60,18 @@ def build_mesh_file(
 ):
     openmc_template_filename = "openmc_template.i"
 
-    with open(openmc_template_filename) as openmc_template:
-        openmc_template_filename = "".join(openmc_template.readlines())
+    with open(openmc_template_filename) as openmc_template_file:
+        openmc_template = MooseTemplate(openmc_template_file.read())
 
-    openmc_lines = openmc_template_filename.replace(
-        "%%N_FUEL_COMPACTS%%", n_fuel_compacts
+    return openmc_template.substitute(
+        N_FUEL_COMPACTS = n_fuel_compacts,
+        SOLID_BLOCKS = solid_blocks,
+        FLUID_BLOCKS = fluid_blocks,
+        CONTROL_COMMENT = control_comment,
+        N_PARTICLES = str(n_particles),
+        N_INACTIVE = str(n_inactive),
+        N_TOTAL_BATCHES = str(n_inactive + n_active)
     )
-    openmc_lines = openmc_lines.replace("%%SOLID_BLOCKS%%", solid_blocks)
-    openmc_lines = openmc_lines.replace("%%FLUID_BLOCKS%%", fluid_blocks)
-    openmc_lines = openmc_lines.replace("%%CONTROL_COMMENT%%", control_comment)
-    openmc_lines = openmc_lines.replace("%%N_PARTICLES%%", f"{n_particles}")
-    openmc_lines = openmc_lines.replace("%%N_INACTIVE%%", f"{n_inactive}")
-    openmc_lines = openmc_lines.replace(
-        "%%N_TOTAL_BATCHES%%", f"{n_inactive + n_active}"
-    )
-
-    return openmc_lines
-
 
 def main(assembly, n_particles, n_inactive, n_active):
 
