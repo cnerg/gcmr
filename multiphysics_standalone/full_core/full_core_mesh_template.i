@@ -12,9 +12,16 @@
 # 7 = control rod He (treated as a solid)
 # 8 = BeO
 # 9 = B4C (control rod) (not present in inner)
-# 101 = coolant (will be deleted)
+# 101 = coolant
 # 107 = drum He (treated as a solid)
 # 108 = drum Be0 (TRI elements need their own block ID and name)
+# 502 = fuel TRI elements
+# 503 = poison TRI elements
+# 504 = YH2 moderator TRI elements
+# 507 = control rod He  TRI elements
+# 508 = BeO TRI elements
+# 509 = B4C TRI elements
+# 601 = coolant TRI
 # 1000 = dummy (will be deleted)
 # surface IDs 
 # 10000 = outer surface of deleted dummy assemblies/default outer surface
@@ -75,22 +82,30 @@ alpha = 0 # drum angle to be overridden via command line (if rotating)
     peripheral_ring_block_name = 'BeO'
   []
   [delete_plane_left]
-    type = PlaneDeletionGenerator
-    point = '0 0 0'
-    normal = '-1 0 0'
+    type = XYMeshLineCutter
     input = 'add_outer_reflector'
-    new_boundary = '6000'
+    cut_line_params = '-1 0 0' # remove left of x=0
+    new_boundary_id = '6000'
+    tri_elem_subdomain_name_suffix = 'tri'
+    tri_elem_subdomain_shift = 500
   []
   [delete_plane_right]
-    type = PlaneDeletionGenerator
-    point = '0 0 0'
-    normal = '1 1.73205080757 0'
+    type = XYMeshLineCutter
     input = 'delete_plane_left'
-    new_boundary = '6001'
+    cut_line_params = '0.5773502682 1 0' # remove y > - sqrt(3)/3 x so rotation 90 degrees about x puts it in XZ quadrant 1
+    new_boundary_id = '6001'
+    tri_elem_subdomain_name_suffix = 'temp'
+    tri_elem_subdomain_shift = 500 
+  []
+  [consolidate_suffixes]
+    type = RenameBlockGenerator
+    input = 'delete_plane_right'
+    old_block = 'fuel_temp poison_temp moderator_temp rod_He_temp coolant_temp'
+    new_block = 'fuel_tri  poison_tri  moderator_tri  rod_He_tri  coolant_tri'
   []
   [rotate]
     type = TransformGenerator
-    input = 'delete_plane_right'
+    input = 'consolidate_suffixes'
     transform = 'ROTATE'
     vector_value = '0 -90 0' # euler angles of rotation in degrees so that normal = 0 1 0
   []
@@ -100,15 +115,15 @@ alpha = 0 # drum angle to be overridden via command line (if rotating)
     direction = '0 1 0'
     heights = '${refl_height} ${active_height} ${refl_height}'
     num_layers = '${n_refl_layers} ${n_active_layers} ${n_refl_layers}'
-    subdomain_swaps = '1 8 2 8 3 8 4 8 5 8 6 8 7 8;
+    subdomain_swaps = '1 8 2 8 3 8 4 8 5 8 6 8 7 8 502 508 503 508 504 508 507 508;
                         ;
-                       1 8 2 8 3 8 4 8 5 8 6 8 7 9'
+                       1 8 2 8 3 8 4 8 5 8 6 8 7 9 502 508 503 508 504 508 507 509'
   []
   [add_names]
     type = RenameBlockGenerator
     input = 'extrude'
-    old_block = '9'
-    new_block = 'B4C'
+    old_block = '508 9 509'
+    new_block = 'BeO_tri B4C B4C_tri'
   []
   [delete]
     type = BlockDeletionGenerator
