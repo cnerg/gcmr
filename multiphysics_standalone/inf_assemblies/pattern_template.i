@@ -15,7 +15,7 @@
   [@{ASSEMBLY_NAME}_fuel_compact]
     type = PolygonConcentricCircleMeshGenerator
     num_sides = 6
-    num_sectors_per_side = '6 6 6 6 6 6'
+    num_sectors_per_side = '4 4 4 4 4 4'
     polygon_size = '${fparse pin_lattice_pitch/2}'
     ring_radii = '${fparse 0.7*fuel_compact_radius} ${fuel_compact_radius}'
     ring_intervals = '2 1'
@@ -29,7 +29,7 @@
   [@{ASSEMBLY_NAME}_coolant_compact]
     type = PolygonConcentricCircleMeshGenerator
     num_sides = '6'
-    num_sectors_per_side = '6 6 6 6 6 6'
+    num_sectors_per_side = '4 4 4 4 4 4'
     polygon_size = '${fparse pin_lattice_pitch/2}'@{COOLANT_COMPACT_DEFS}
     background_block_ids = '1'
     background_block_names = 'graphite'
@@ -39,7 +39,7 @@
   [@{ASSEMBLY_NAME}_poison_compact]
     type = PolygonConcentricCircleMeshGenerator
     num_sides = 6
-    num_sectors_per_side ='6 6 6 6 6 6'
+    num_sectors_per_side = '4 4 4 4 4 4'
     polygon_size = ${fparse pin_lattice_pitch/2}
     ring_radii = '${fparse 0.7*poison_compact_radius} ${poison_compact_radius}'
     ring_intervals = '1 1'
@@ -53,7 +53,7 @@
   [@{ASSEMBLY_NAME}_moderator_compact]
     type = PolygonConcentricCircleMeshGenerator
     num_sides = '6'
-    num_sectors_per_side ='6 6 6 6 6 6'
+    num_sectors_per_side = '4 4 4 4 4 4'
     polygon_size = ${fparse pin_lattice_pitch/2}
     ring_radii = '${fparse 0.6*moderator_compact_radius} ${fparse 0.8*moderator_compact_radius} ${fparse moderator_compact_radius} ${fparse moderator_compact_radius + Cr_thickness} ${fparse moderator_compact_radius + Cr_thickness + FeCrAl_thickness}'
     ring_intervals = '2 1 1 1 1'
@@ -67,7 +67,7 @@
   [@{ASSEMBLY_NAME}_control_hole]
     type = PolygonConcentricCircleMeshGenerator
     num_sides = '6'
-    num_sectors_per_side ='6 6 6 6 6 6'
+    num_sectors_per_side = '4 4 4 4 4 4'
     polygon_size = '${fparse pin_lattice_pitch/2}'
     ring_radii = '${fparse 0.75*control_compact_radius} ${control_compact_radius}'
     ring_intervals = '1 1'

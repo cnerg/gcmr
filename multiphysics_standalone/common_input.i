@@ -35,8 +35,8 @@ absorber_thickness = 0.01 # thickness of ring of absorber (m)
 outer_reflector_radius = 1.21 # outer radius of reflector
 
 # 1-to-1 feedback between solid conduction mesh and THM elements
-n_refl_layers = 4
-n_active_layers = 40
+n_refl_layers = 3
+n_active_layers = 30
 
 # material properties
 kernel_density = 10744 # kg/m3

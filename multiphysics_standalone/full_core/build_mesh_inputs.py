@@ -1,8 +1,10 @@
 import argparse
 from string import Template
 
+
 class MooseTemplate(Template):
-    delimiter = '@'
+    delimiter = "@"
+
 
 def build_parser():
     parser = argparse.ArgumentParser()
@@ -38,23 +40,21 @@ def build_mesh_file(include_lines, remove_blocks, mesh_finalization):
     for drum_num, drum_info in enumerate(drum_data):
         num_sides = len(drum_info["sides_to_adapt"])
         drum_lines += drum_template.substitute(
-            DRUM_NUM = str(drum_num),
-            MESHES_TO_ADAPT_TO = " ".join(["outer_assembly"] * num_sides),
-            SIDES_TO_ADAPT = " ".join(str(x) for x in drum_info["sides_to_adapt"]),
-            START_ANGLE = str(drum_info["start_angle"])
-            )
+            DRUM_NUM=str(drum_num),
+            MESHES_TO_ADAPT_TO=" ".join(["outer_assembly"] * num_sides),
+            SIDES_TO_ADAPT=" ".join(str(x) for x in drum_info["sides_to_adapt"]),
+            START_ANGLE=str(drum_info["start_angle"]),
+        )
 
     with open(main_template_filename) as main_template_file:
         main_template = MooseTemplate(main_template_file.read())
 
     return main_template.substitute(
-        INCLUDE_LINES = include_lines,
-        CONTROL_DRUMS = drum_lines,
-        REMOVE_BLOCKS = remove_blocks,
-        FINAL_LINES = mesh_finalization
-        )
-
-    return main_mesh
+        INCLUDE_LINES=include_lines,
+        CONTROL_DRUMS=drum_lines,
+        REMOVE_BLOCKS=remove_blocks,
+        FINAL_LINES=mesh_finalization,
+    )
 
 
 def main(build_fluid, build_solid):
@@ -68,8 +68,8 @@ def main(build_fluid, build_solid):
             ] += f"!include ../inf_assemblies/{assembly}/{assembly}_{build}_pattern.i\n"
 
     block_deletions = {
-        "solid": "101",
-        "fluid": "1 2 3 4 5 6 7 8 9 107 108",
+        "solid": "101 601",
+        "fluid": "1 2 3 4 5 6 7 8 9 107 108 502 503 504 507 508 509",
     }
     mesh_finalization = {
         "solid": """
