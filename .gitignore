@@ -10,3 +10,4 @@ __pycache__
 *.json
 coolant_channel_generator.i
 *_*_pattern.i
+depl.*.*

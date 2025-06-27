@@ -185,24 +185,31 @@ def main(base_path, full_power, idx):
     cases_list = [
         (
             "explicit",
-            "homogenized",
-            np.linspace(800, 2400, 9),
+            "full_homog",
+            np.linspace(1200, 2400, 13),
             "Explicit $-$ Homogenized",
             "explicit_minus_homog",
         ),
         (
+            "explicit",
             "kernel_only",
-            "homogenized",
-            np.linspace(1000, 2400, 8),
-            "Kernel Only $-$ Homogenized",
-            "kern_minus_homog",
+            np.linspace(-300, 300, 7),
+            "Explicit $-$ Kernel Only",
+            "explicit_minus_kern",
         ),
         (
             "explicit",
+            "two_layer",
+            np.linspace(-300, 300, 7),
+            "Explicit $-$ Two Layer",
+            "explicit_minus_two_layer",
+        ),
+        (
             "kernel_only",
-            np.linspace(600, -800, 8),
-            "Explicit $-$ Kernel Only",
-            "explicit_minus_kern",
+            "two_layer",
+            np.linspace(-300, 300, 7),
+            "Kernel Only $-$ Two Layer",
+            "kern_minus_two",
         ),
     ]
 
@@ -212,12 +219,14 @@ def main(base_path, full_power, idx):
             plot_eigenvalue_comparison(
                 burnups,
                 diff,
-                xticks=np.linspace(0, 30, 16),
+                xticks=np.linspace(0, 48, 25),
                 yticks=yticks,
                 yerr=2 * uncertainty,
-                title=r"Difference in $k_{inf}$ (" + title_str + r") vs Burnup",
+                title=r"Reactivity Difference (" + title_str + r") vs Burnup",
                 label=f"{power}% power",
             )
+        plt.legend(fontsize=7)
+        plt.tight_layout()
         plt.savefig(file_base + ".png")
         plt.clf()
 
