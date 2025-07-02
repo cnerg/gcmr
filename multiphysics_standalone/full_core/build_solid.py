@@ -2,8 +2,10 @@ import argparse
 from collections import defaultdict
 from string import Template
 
+
 class MooseTemplate(Template):
-    delimiter = '@'
+    delimiter = "@"
+
 
 def build_parser():
     parser = argparse.ArgumentParser()
@@ -11,19 +13,17 @@ def build_parser():
     parser.add_argument("-s", action="store_true")  # write sub-app version
     return parser.parse_args()
 
-def build_mesh_file(
-    multiapp_lines, transfer_lines, ss_detect
-):
+
+def build_mesh_file(multiapp_lines, transfer_lines, ss_detect):
     solid_template_filename = "solid_template.i"
 
     with open(solid_template_filename) as solid_template_file:
         solid_template = MooseTemplate(solid_template_file.read())
 
     return solid_template.substitute(
-        MULTIAPP = multiapp_lines,
-        TRANSFERS = transfer_lines,
-        SS_DETECT = ss_detect
-      )
+        MULTIAPP=multiapp_lines, TRANSFERS=transfer_lines, SS_DETECT=ss_detect
+    )
+
 
 def main(main_app, sub_app):
     multiapp = {

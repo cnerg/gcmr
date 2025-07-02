@@ -9,12 +9,12 @@ total_height =  ${fparse 2*refl_height + active_height}
   initial_T = ${inlet_T}
   initial_vel = ${inlet_velocity} # m/s
   rdg_slope_reconstruction = full
-  closures = none
+  closures = wall_temp_closure
   fp = He
 []
 
 [Closures]
-  [none]
+  [wall_temp_closure]
     type = WallTemperature1PhaseClosures
   []
 []

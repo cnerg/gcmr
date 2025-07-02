@@ -15,7 +15,7 @@ Gd2O3_poison_fraction = ${fparse Gd2O3_poison_radius^3/PyC_poison_radius^3}
 buffer_poison_fraction = ${fparse (buffer_poison_radius^3 - Gd2O3_poison_radius^3)/PyC_poison_radius^3}
 PyC_poison_fraction = ${fparse (PyC_poison_radius^3 - buffer_poison_radius^3)/PyC_poison_radius^3}
 
-n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5) TODO make sure total power integral lines up 
+n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
 
 [Mesh]
   type = FileMesh
@@ -49,8 +49,11 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5) TODO make sure total power i
     htc = 'HTC'
     T_infinity = 'T_inf'
   []
-  # [Periodic]
-  # []
+  [Periodic]
+    variable = T
+    primary = '6000'
+    secondary = '6001'
+  []
 []
 
 [Kernels]
