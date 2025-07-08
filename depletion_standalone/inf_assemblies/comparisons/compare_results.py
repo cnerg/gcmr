@@ -213,35 +213,17 @@ def main(base_path, full_power, idx, save_averages):
     # EIGENVALUE COMPARISONS
     ###############################################################################
     cases_list = [
-        (
-            "explicit",
-            "full_homog",
-            np.linspace(1200, 2400, 13),
-            "Explicit $-$ Homogenized",
-            "explicit_minus_homog",
-        ),
-        (
-            "explicit",
-            "kernel_only",
-            np.linspace(-300, 300, 7),
-            "Explicit $-$ Kernel Only",
-            "explicit_minus_kern",
-        ),
-        (
-            "explicit",
-            "two_layer",
-            np.linspace(-300, 300, 7),
-            "Explicit $-$ Two Layer",
-            "explicit_minus_two_layer",
-        ),
-        (
-            "kernel_only",
-            "two_layer",
-            np.linspace(-300, 300, 7),
-            "Kernel Only $-$ Two Layer",
-            "kern_minus_two",
-        ),
+        ("explicit", "full_homog"),
+        ("explicit", "kernel_only"),
+        ("explicit", "two_layer"),
+        ("kernel_only", "two_layer"),
     ]
+
+    titles = { "explicit" : "Explicit",
+               "kernel_only" : "Kernel Only",
+               "two_layer" : "Two Layer",
+               "full_homog" : "Homogenized",
+               }
 
     average_data = np.zeros(len(cases_list), 
                             dtype=[('case_a', 'U16'), 
@@ -251,7 +233,12 @@ def main(base_path, full_power, idx, save_averages):
                                    ('sigma_delta_rho', 'f4'),
                                    ])
 
-    for ad_idx, (case_a, case_b, yticks, title_str, file_base) in cases_list:
+    for ad_idx, (case_a, case_b) in cases_list:
+        yticks = np.linspace(1200, 2400, 13)
+        if "full_homog" not in (case_a, case_b):
+            yticks = np.linspace(-300, 300, 7)
+        title_str = f"{titles[case_a]} $-$ {titles[case_b]}"
+        file_base = f"{case_a}_minus_{case_b}"
         for power in powers:
             diff, uncertainty = compare_eigenvalues(base_path, case_a, case_b, power)
             plot_eigenvalue_comparison(
