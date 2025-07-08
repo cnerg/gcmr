@@ -2,6 +2,7 @@ import openmc
 import openmc.deplete
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 from argparse import ArgumentParser
 from plot_isotope_distributions import *
 import warnings
@@ -175,6 +176,31 @@ def main(base_path, full_power, idx):
     plt.rcParams["lines.markersize"] = 4
 
     powers = ["100", "50", "10"]
+
+    ###############################################################################
+    # RUNTIME COMPARISONS
+    ###############################################################################
+    runtime_dict = {
+        "explicit": {"100": 442.3, "50": 453.9, "10": 443.6},
+        "full_homog": {"100": 34.6, "50": 35.1, "10": 35.3},
+        "two_layer": {"100": 434.8, "50": 442.2, "10": 431.5},
+        "kernel_only": {"100": 442.0, "50": 431.7, "10": 433.4},
+    }  # times in hours
+    runtime_df = pd.DataFrame.from_dict(runtime_dict, orient="index")
+    ax = runtime_df.plot.bar(rot=0, width=0.95)
+    for p in ax.patches:
+        ax.annotate(
+            f"{p.get_height()}",
+            (p.get_x() + 0.5 * p.get_width(), p.get_height()),
+            ha="center",
+            va="center",
+            xytext=(0, 5),
+            textcoords=" offset points",
+        )
+    plt.ylabel("Simulation Runtime [h]")
+    plt.legend(ncols=3, bbox_to_anchor=(1.0, 1.1))
+    plt.tight_layout()
+    plt.savefig("runtime.png")
 
     # compute full power burnups from explicit case, but all 3 cases should give the same
     burnups, _ = compute_burnups(f"{base_path}/explicit/100", full_power)
