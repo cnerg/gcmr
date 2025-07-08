@@ -166,8 +166,12 @@ def plot_eigenvalue_comparison(x, y, xticks, yticks, yerr, title, label):
     plt.ylabel(r"$\Delta \rho$ [pcm]")
     plt.tight_layout()
 
+def write_average_data_csv(save_averages, average_data):
 
-def main(base_path, full_power, idx):
+    header_titles = average_data.dtype.names
+    np.savetext(save_averages, average_data, header=','.join(header_titles), delimiter=',')
+
+def main(base_path, full_power, idx, save_averages):
     # plotting convenience
     plt.rcParams["font.family"] = "serif"
     plt.rcParams["font.serif"] = "Ubuntu"
@@ -239,7 +243,15 @@ def main(base_path, full_power, idx):
         ),
     ]
 
-    for case_a, case_b, yticks, title_str, file_base in cases_list:
+    average_data = np.zeros(len(cases_list), 
+                            dtype=[('case_a', 'U16'), 
+                                   ('case_b', 'U16'), 
+                                   ('power', 'f4'), 
+                                   ('delta_rho', 'f4'), 
+                                   ('sigma_delta_rho', 'f4'),
+                                   ])
+
+    for ad_idx, (case_a, case_b, yticks, title_str, file_base) in cases_list:
         for power in powers:
             diff, uncertainty = compare_eigenvalues(base_path, case_a, case_b, power)
             plot_eigenvalue_comparison(
@@ -251,10 +263,18 @@ def main(base_path, full_power, idx):
                 title=r"Reactivity Difference (" + title_str + r") vs Burnup",
                 label=f"{power}% power",
             )
+        average_data[ad_idx]['case_a'] = case_a
+        average_data[ad_idx]['case_b'] = case_b
+        average_data[ad_idx]['power'] = power
+        average_data[ad_idx]['delta_rho'] = diff
+        average_data[ad_idx]['sigma_delta_rhe'] = uncertainty
         plt.legend(fontsize=7)
         plt.tight_layout()
         plt.savefig(file_base + ".png")
         plt.clf()
+
+    if save_averages:
+        write_average_data_csv(average_data)
 
 
 def parse_args():
@@ -282,9 +302,17 @@ def parse_args():
         default=None,
         help="the index corresponding to the specific compact for visualization, if desired",
     )
+    ap.add_argument(
+        "-s",
+        "--save_averages",
+        dest="save_averages"
+        type=str,
+        defalut=None
+        help="Filename for CSV list of averages"
+    )
     return ap.parse_args()
 
 
 if __name__ == "__main__":
     args = parse_args()
-    main(args.base_path, args.full_power, args.idx)
+    main(args.base_path, args.full_power, args.idx, args.save_averages)
