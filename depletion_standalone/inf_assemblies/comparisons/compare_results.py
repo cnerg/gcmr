@@ -195,6 +195,32 @@ def plot_total_atoms_isotope_ratio_comparison(
     plt.clf()
 
 
+def plot_total_atoms_isotope_ratio_comparison_all_powers(
+    nuc, burnups, base_path, rep_0, rep_1, powers, fig_name, timestep_units="d"
+):
+    for power in powers:
+        rep_0_total_atoms = retrieve_total_atoms(
+            nuc, base_path, rep_0, power, timestep_units
+        )
+        rep_1_total_atoms = retrieve_total_atoms(
+            nuc, base_path, rep_1, power, timestep_units
+        )
+        ratio = np.divide(rep_0_total_atoms, rep_1_total_atoms)[1:]
+        plt.plot(burnups[1:], ratio, "o", label=power)
+    plt.grid()
+    plt.xticks(np.linspace(0, 48, 25))
+    if nuc == "Gd155" or nuc == "Gd157":
+        plt.yticks(np.linspace(0.8, 1.0, 3))
+    else:
+        plt.yticks(np.linspace(0.9, 1.0, 3))
+    plt.legend(ncols=3)
+    plt.xlabel("Burnup [GWd/tonne-U]")
+    plt.ylabel(f"Ratio of {nuc} atoms")
+    plt.title(f"Comparison of {nuc} Atoms ({rep_0} to {rep_1})")
+    plt.savefig(f"{fig_name}.png")
+    plt.clf()
+
+
 def populate_depletable_fuel_IDs_list(materials):
     """
     find's all the depletable fuel IDs for a given material object
@@ -358,6 +384,17 @@ def main(base_path, full_power, idx):
                 power,
                 f"exp_to_homog_{interesting_isotope}_ratios_{power}",
             )
+
+    for interesting_isotope in interesting_isotopes:
+        plot_total_atoms_isotope_ratio_comparison_all_powers(
+            interesting_isotope,
+            burnups,
+            base_path,
+            "explicit",
+            "full_homog",
+            powers,
+            f"exp_to_homog_{interesting_isotope}_ratios",
+        )
 
 
 def parse_args():
