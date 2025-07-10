@@ -2,8 +2,8 @@ import openmc
 import openmc.deplete
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 from argparse import ArgumentParser
-from plot_isotope_distributions import *
 import warnings
 
 warnings.filterwarnings("ignore")
@@ -41,9 +41,15 @@ def compute_initial_mass_isotope(results, depletable_fuel_mat_ids, nuc, kg_per_a
 def compute_burnups(results_path, power):
     """
     computes the burnups [GWd/tonne-U] for a given simulation time steps
-
+    Parameters
+    __________
     results_path: path to the directory holding the depletion_results.h5 and the materials.xml
     power: the simulation power used for each step (assumes constant power simulation)
+
+    Returns
+    _______
+    burnups: numpy array of burnups
+    len(depletable_fuel_mat_ids): the number of depletable fuel material IDs in the system (int)
     """
     results = openmc.deplete.Results(filename=f"{results_path}/depletion_results.h5")
     materials = openmc.Materials.from_xml(f"{results_path}/materials.xml")
@@ -73,15 +79,24 @@ def compute_burnups(results_path, power):
 def compare_eigenvalues(
     base_path, rep_0, rep_1, power, compute_pcm_diff=True, report_average=True
 ):
-    """ "
+    """
     compares two simulation of eigenvalues either by the reactivity difference in pcm or a ratio between the two
 
+    Parameters
+    __________
     base_path: path to the directory containing both simulations
     rep_0: the name of the directory for simulation 0
     rep_1: the name of the directory for simulation 1
     power: the power for the desired comparison
     compute_pcm diff: True if the difference is desired and False if the ratio is instead desired, default True
     report_average: printing utility, which is True by default. False for no printing
+
+    Returns
+    _______
+    eigenvalue comparison: numpy array, either in delta rho or as a ratio
+    uncertainty in eigenvalue: numpy array, uncertainty in above
+    average value: float that is the average of the comparison
+    average uncertainty: float that is the uncertainy in the average value
     """
     reps = [rep_0, rep_1]
     fraction_to_pcm = 100000
@@ -113,6 +128,8 @@ def compare_eigenvalues(
         return (
             pcm_diff * fraction_to_pcm,
             uncertainty * fraction_to_pcm,
+            mean_delta_rho,
+            uncertainty_in_mean_delta_rho,
         )  # return in units of pcm
     else:
         # if compute_pcm_diff is false, compute the ratio and the corresponding uncertainty in the ratio
@@ -128,7 +145,101 @@ def compare_eigenvalues(
                 f"the average eigenvalue ratio is {mean_ratio} +/- "
                 f"{2*uncertainty_in_mean_ratio} (2 sigma)"
             )
-        return ratio, uncertainty
+        return (
+            ratio,
+            uncertainty,
+            mean_ratio,
+            uncertainty_in_mean_ratio,
+        )
+
+
+def retrieve_total_atoms(nuc, base_path, rep, power, timestep_units="d"):
+    results = openmc.deplete.Results(
+        filename=f"{base_path}/{rep}/{power}/depletion_results.h5"
+    )
+    materials = openmc.Materials.from_xml(f"{base_path}/{rep}/{power}/materials.xml")
+    times = results.get_times(time_units="d")
+    # list to store OpenMC fuel material IDs ordered by material index
+    depletable_fuel_mat_ids = populate_depletable_fuel_IDs_list(materials)
+    total_atoms = np.zeros(len(times))
+    for idx, mat in enumerate(depletable_fuel_mat_ids):
+        _, atoms = results.get_atoms(
+            mat=mat,
+            nuc=nuc,
+            nuc_units="atoms",
+            time_units=timestep_units,
+        )
+        total_atoms += atoms
+    return total_atoms
+
+
+def plot_total_atoms_isotope_comparison(
+    nuc, burnups, base_path, rep_0, rep_1, power, fig_name, timestep_units="d"
+):
+    rep_0_total_atoms = retrieve_total_atoms(
+        nuc, base_path, rep_0, power, timestep_units
+    )
+    rep_1_total_atoms = retrieve_total_atoms(
+        nuc, base_path, rep_1, power, timestep_units
+    )
+    plt.plot(burnups, rep_0_total_atoms, label=rep_0)
+    plt.plot(burnups, rep_1_total_atoms, label=rep_1)
+    plt.grid("both")
+    plt.legend()
+    plt.xticks(np.linspace(0, 48, 25))
+    plt.autoscale(axis="y")
+    plt.xlabel("Burnup [GWd/tonne-U]")
+    plt.ylabel(f"{nuc} atoms")
+    plt.title(f"Comparison of {nuc} Atoms at {power}% Power")
+    plt.savefig(f"{fig_name}.png")
+    plt.clf()
+
+
+def plot_total_atoms_isotope_ratio_comparison(
+    nuc, burnups, base_path, rep_0, rep_1, power, fig_name, timestep_units="d"
+):
+    rep_0_total_atoms = retrieve_total_atoms(
+        nuc, base_path, rep_0, power, timestep_units
+    )
+    rep_1_total_atoms = retrieve_total_atoms(
+        nuc, base_path, rep_1, power, timestep_units
+    )
+    ratio = np.divide(rep_0_total_atoms, rep_1_total_atoms)[1:]
+    plt.plot(burnups[1:], ratio, "go")
+    plt.grid()
+    plt.xticks(np.linspace(0, 48, 25))
+    plt.yticks(np.linspace(0.8, 1.1, 4))
+    plt.xlabel("Burnup [GWd/tonne-U]")
+    plt.ylabel(f"Ratio of {nuc} atoms")
+    plt.title(f"Comparison of {nuc} Atoms ( {rep_0} to {rep_1}) at {power}% Power")
+    plt.savefig(f"{fig_name}.png")
+    plt.clf()
+
+
+def plot_total_atoms_isotope_ratio_comparison_all_powers(
+    nuc, burnups, base_path, rep_0, rep_1, powers, fig_name, timestep_units="d"
+):
+    for power in powers:
+        rep_0_total_atoms = retrieve_total_atoms(
+            nuc, base_path, rep_0, power, timestep_units
+        )
+        rep_1_total_atoms = retrieve_total_atoms(
+            nuc, base_path, rep_1, power, timestep_units
+        )
+        ratio = np.divide(rep_0_total_atoms, rep_1_total_atoms)[1:]
+        plt.plot(burnups[1:], ratio, "o", label=power)
+    plt.grid()
+    plt.xticks(np.linspace(0, 48, 25))
+    if nuc == "Gd155" or nuc == "Gd157":
+        plt.yticks(np.linspace(0.8, 1.0, 3))
+    else:
+        plt.yticks(np.linspace(0.9, 1.0, 3))
+    plt.legend(ncols=3)
+    plt.xlabel("Burnup [GWd/tonne-U]")
+    plt.ylabel(f"Ratio of {nuc} atoms")
+    plt.title(f"Comparison of {nuc} Atoms ({rep_0} to {rep_1})")
+    plt.savefig(f"{fig_name}.png")
+    plt.clf()
 
 
 def populate_depletable_fuel_IDs_list(materials):
@@ -166,7 +277,18 @@ def plot_eigenvalue_comparison(x, y, xticks, yticks, yerr, title, label):
     plt.tight_layout()
 
 
-def main(base_path, full_power, idx):
+def write_average_data_csv(save_averages, average_data):
+    header_titles = average_data.dtype.names
+    np.savetxt(
+        save_averages,
+        average_data,
+        header=",".join(header_titles),
+        delimiter=",",
+        fmt="%s,%s,%d,%.6e,%.6e",
+    )
+
+
+def main(base_path, full_power, idx, save_averages=None):
     # plotting convenience
     plt.rcParams["font.family"] = "serif"
     plt.rcParams["font.serif"] = "Ubuntu"
@@ -176,6 +298,32 @@ def main(base_path, full_power, idx):
 
     powers = ["100", "50", "10"]
 
+    ###############################################################################
+    # RUNTIME COMPARISONS
+    ###############################################################################
+    runtime_dict = {
+        "explicit": {"100": 442.3, "50": 453.9, "10": 443.6},
+        "full_homog": {"100": 34.6, "50": 35.1, "10": 35.3},
+        "two_layer": {"100": 434.8, "50": 442.2, "10": 431.5},
+        "kernel_only": {"100": 442.0, "50": 431.7, "10": 433.4},
+    }  # times in hours
+    runtime_df = pd.DataFrame.from_dict(runtime_dict, orient="index")
+    ax = runtime_df.plot.bar(rot=0, width=0.95)
+    for p in ax.patches:
+        ax.annotate(
+            f"{p.get_height()}",
+            (p.get_x() + 0.5 * p.get_width(), p.get_height()),
+            ha="center",
+            va="center",
+            xytext=(0, 5),
+            textcoords=" offset points",
+        )
+    plt.ylabel("Simulation Runtime [h]")
+    plt.legend(ncols=3, bbox_to_anchor=(1.0, 1.1))
+    plt.tight_layout()
+    plt.savefig("runtime.png")
+    plt.clf()
+
     # compute full power burnups from explicit case, but all 3 cases should give the same
     burnups, _ = compute_burnups(f"{base_path}/explicit/100", full_power)
 
@@ -183,43 +331,111 @@ def main(base_path, full_power, idx):
     # EIGENVALUE COMPARISONS
     ###############################################################################
     cases_list = [
-        (
-            "explicit",
-            "homogenized",
-            np.linspace(800, 2400, 9),
-            "Explicit $-$ Homogenized",
-            "explicit_minus_homog",
-        ),
-        (
-            "kernel_only",
-            "homogenized",
-            np.linspace(1000, 2400, 8),
-            "Kernel Only $-$ Homogenized",
-            "kern_minus_homog",
-        ),
-        (
-            "explicit",
-            "kernel_only",
-            np.linspace(600, -800, 8),
-            "Explicit $-$ Kernel Only",
-            "explicit_minus_kern",
-        ),
+        ("explicit", "full_homog"),
+        ("explicit", "kernel_only"),
+        ("explicit", "two_layer"),
+        ("kernel_only", "two_layer"),
     ]
 
-    for case_a, case_b, yticks, title_str, file_base in cases_list:
+    titles = { "explicit" : "Explicit",
+               "kernel_only" : "Kernel Only",
+               "two_layer" : "Two Layer",
+               "full_homog" : "Homogenized",
+               }
+
+    average_data = np.zeros(
+        len(cases_list) * 3,
+        dtype=[
+            ("case_a", "U16"),
+            ("case_b", "U16"),
+            ("power", "f4"),
+            ("delta_rho", "f4"),
+            ("sigma_delta_rho", "f4"),
+        ],
+    )
+    ad_idx = 0
+    for case_a, case_b in cases_list:
+        yticks = np.linspace(1200, 2400, 13)
+        if "full_homog" not in (case_a, case_b):
+            yticks = np.linspace(-300, 300, 7)
+        title_str = f"{titles[case_a]} $-$ {titles[case_b]}"
+        file_base = f"{case_a}_minus_{case_b}"
         for power in powers:
-            diff, uncertainty = compare_eigenvalues(base_path, case_a, case_b, power)
+            diff, uncertainty, mean_diff, mean_uncertainty = compare_eigenvalues(
+                base_path, case_a, case_b, power
+            )
             plot_eigenvalue_comparison(
                 burnups,
                 diff,
-                xticks=np.linspace(0, 30, 16),
+                xticks=np.linspace(0, 48, 25),
                 yticks=yticks,
                 yerr=2 * uncertainty,
-                title=r"Difference in $k_{inf}$ (" + title_str + r") vs Burnup",
+                title=r"Reactivity Difference (" + title_str + r") vs Burnup",
                 label=f"{power}% power",
             )
+            average_data[ad_idx]["case_a"] = case_a
+            average_data[ad_idx]["case_b"] = case_b
+            average_data[ad_idx]["power"] = power
+            average_data[ad_idx]["delta_rho"] = mean_diff
+            average_data[ad_idx]["sigma_delta_rho"] = mean_uncertainty
+            ad_idx += 1
+        plt.legend(fontsize=7)
+        plt.tight_layout()
         plt.savefig(file_base + ".png")
         plt.clf()
+
+    if save_averages is not None:
+        write_average_data_csv(save_averages, average_data)
+
+    ###############################################################################
+    # ISOTOPE PLOTS
+    ###############################################################################
+    reactor_physics_isotopes = ["U235", "U238", "Pu239", "Pu240", "Pu241"]
+    poisons = ["Gd157", "Gd155", "Xe135"]
+    nuclide_list = list(set(reactor_physics_isotopes + poisons))
+
+    for power in powers:
+        for nuc in nuclide_list:
+            plot_total_atoms_isotope_comparison(
+                nuc,
+                burnups,
+                base_path,
+                "explicit",
+                "full_homog",
+                power,
+                f"exp_to_homog_{nuc}_comparison_{power}",
+            )
+
+    interesting_isotopes = [
+        "Pu239",
+        "Pu240",
+        "Pu241",
+        "Gd157",
+        "Gd155",
+        "Xe135",
+    ]
+    for power in powers:
+        for interesting_isotope in interesting_isotopes:
+            plot_total_atoms_isotope_ratio_comparison(
+                interesting_isotope,
+                burnups,
+                base_path,
+                "explicit",
+                "full_homog",
+                power,
+                f"exp_to_homog_{interesting_isotope}_ratios_{power}",
+            )
+
+    for interesting_isotope in interesting_isotopes:
+        plot_total_atoms_isotope_ratio_comparison_all_powers(
+            interesting_isotope,
+            burnups,
+            base_path,
+            "explicit",
+            "full_homog",
+            powers,
+            f"exp_to_homog_{interesting_isotope}_ratios",
+        )
 
 
 def parse_args():
@@ -247,9 +463,17 @@ def parse_args():
         default=None,
         help="the index corresponding to the specific compact for visualization, if desired",
     )
+    ap.add_argument(
+        "-s",
+        "--save_averages",
+        dest="save_averages",
+        type=str,
+        default=None,
+        help="Filename for CSV list of averages",
+    )
     return ap.parse_args()
 
 
 if __name__ == "__main__":
     args = parse_args()
-    main(args.base_path, args.full_power, args.idx)
+    main(args.base_path, args.full_power, args.idx, args.save_averages)
