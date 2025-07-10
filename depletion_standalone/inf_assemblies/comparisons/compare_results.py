@@ -4,7 +4,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from argparse import ArgumentParser
-from plot_isotope_distributions import *
 import warnings
 
 warnings.filterwarnings("ignore")
@@ -42,9 +41,15 @@ def compute_initial_mass_isotope(results, depletable_fuel_mat_ids, nuc, kg_per_a
 def compute_burnups(results_path, power):
     """
     computes the burnups [GWd/tonne-U] for a given simulation time steps
-
+    Parameters
+    __________
     results_path: path to the directory holding the depletion_results.h5 and the materials.xml
     power: the simulation power used for each step (assumes constant power simulation)
+
+    Returns
+    _______
+    burnups: numpy array of burnups
+    len(depletable_fuel_mat_ids): the number of depletable fuel material IDs in the system (int)
     """
     results = openmc.deplete.Results(filename=f"{results_path}/depletion_results.h5")
     materials = openmc.Materials.from_xml(f"{results_path}/materials.xml")
@@ -74,15 +79,24 @@ def compute_burnups(results_path, power):
 def compare_eigenvalues(
     base_path, rep_0, rep_1, power, compute_pcm_diff=True, report_average=True
 ):
-    """ "
+    """
     compares two simulation of eigenvalues either by the reactivity difference in pcm or a ratio between the two
 
+    Parameters
+    __________
     base_path: path to the directory containing both simulations
     rep_0: the name of the directory for simulation 0
     rep_1: the name of the directory for simulation 1
     power: the power for the desired comparison
     compute_pcm diff: True if the difference is desired and False if the ratio is instead desired, default True
     report_average: printing utility, which is True by default. False for no printing
+
+    Returns
+    _______
+    eigenvalue comparison: numpy array, either in delta rho or as a ratio
+    uncertainty in eigenvalue: numpy array, uncertainty in above
+    average value: float that is the average of the comparison
+    average uncertainty: float that is the uncertainy in the average value
     """
     reps = [rep_0, rep_1]
     fraction_to_pcm = 100000
@@ -114,6 +128,8 @@ def compare_eigenvalues(
         return (
             pcm_diff * fraction_to_pcm,
             uncertainty * fraction_to_pcm,
+            mean_delta_rho,
+            uncertainty_in_mean_delta_rho,
         )  # return in units of pcm
     else:
         # if compute_pcm_diff is false, compute the ratio and the corresponding uncertainty in the ratio
@@ -129,7 +145,12 @@ def compare_eigenvalues(
                 f"the average eigenvalue ratio is {mean_ratio} +/- "
                 f"{2*uncertainty_in_mean_ratio} (2 sigma)"
             )
-        return ratio, uncertainty
+        return (
+            ratio,
+            uncertainty,
+            mean_ratio,
+            uncertainty_in_mean_ratio,
+        )
 
 
 def retrieve_total_atoms(nuc, base_path, rep, power, timestep_units="d"):
@@ -256,7 +277,18 @@ def plot_eigenvalue_comparison(x, y, xticks, yticks, yerr, title, label):
     plt.tight_layout()
 
 
-def main(base_path, full_power, idx):
+def write_average_data_csv(save_averages, average_data):
+    header_titles = average_data.dtype.names
+    np.savetxt(
+        save_averages,
+        average_data,
+        header=",".join(header_titles),
+        delimiter=",",
+        fmt="%s,%s,%d,%.6e,%.6e",
+    )
+
+
+def main(base_path, full_power, idx, save_averages=None):
     # plotting convenience
     plt.rcParams["font.family"] = "serif"
     plt.rcParams["font.serif"] = "Ubuntu"
@@ -299,39 +331,39 @@ def main(base_path, full_power, idx):
     # EIGENVALUE COMPARISONS
     ###############################################################################
     cases_list = [
-        (
-            "explicit",
-            "full_homog",
-            np.linspace(1200, 2400, 13),
-            "Explicit $-$ Homogenized",
-            "explicit_minus_homog",
-        ),
-        (
-            "explicit",
-            "kernel_only",
-            np.linspace(-300, 300, 7),
-            "Explicit $-$ Kernel Only",
-            "explicit_minus_kern",
-        ),
-        (
-            "explicit",
-            "two_layer",
-            np.linspace(-300, 300, 7),
-            "Explicit $-$ Two Layer",
-            "explicit_minus_two_layer",
-        ),
-        (
-            "kernel_only",
-            "two_layer",
-            np.linspace(-300, 300, 7),
-            "Kernel Only $-$ Two Layer",
-            "kern_minus_two",
-        ),
+        ("explicit", "full_homog"),
+        ("explicit", "kernel_only"),
+        ("explicit", "two_layer"),
+        ("kernel_only", "two_layer"),
     ]
 
-    for case_a, case_b, yticks, title_str, file_base in cases_list:
+    titles = { "explicit" : "Explicit",
+               "kernel_only" : "Kernel Only",
+               "two_layer" : "Two Layer",
+               "full_homog" : "Homogenized",
+               }
+
+    average_data = np.zeros(
+        len(cases_list) * 3,
+        dtype=[
+            ("case_a", "U16"),
+            ("case_b", "U16"),
+            ("power", "f4"),
+            ("delta_rho", "f4"),
+            ("sigma_delta_rho", "f4"),
+        ],
+    )
+    ad_idx = 0
+    for case_a, case_b in cases_list:
+        yticks = np.linspace(1200, 2400, 13)
+        if "full_homog" not in (case_a, case_b):
+            yticks = np.linspace(-300, 300, 7)
+        title_str = f"{titles[case_a]} $-$ {titles[case_b]}"
+        file_base = f"{case_a}_minus_{case_b}"
         for power in powers:
-            diff, uncertainty = compare_eigenvalues(base_path, case_a, case_b, power)
+            diff, uncertainty, mean_diff, mean_uncertainty = compare_eigenvalues(
+                base_path, case_a, case_b, power
+            )
             plot_eigenvalue_comparison(
                 burnups,
                 diff,
@@ -341,10 +373,19 @@ def main(base_path, full_power, idx):
                 title=r"Reactivity Difference (" + title_str + r") vs Burnup",
                 label=f"{power}% power",
             )
+            average_data[ad_idx]["case_a"] = case_a
+            average_data[ad_idx]["case_b"] = case_b
+            average_data[ad_idx]["power"] = power
+            average_data[ad_idx]["delta_rho"] = mean_diff
+            average_data[ad_idx]["sigma_delta_rho"] = mean_uncertainty
+            ad_idx += 1
         plt.legend(fontsize=7)
         plt.tight_layout()
         plt.savefig(file_base + ".png")
         plt.clf()
+
+    if save_averages is not None:
+        write_average_data_csv(save_averages, average_data)
 
     ###############################################################################
     # ISOTOPE PLOTS
@@ -422,9 +463,17 @@ def parse_args():
         default=None,
         help="the index corresponding to the specific compact for visualization, if desired",
     )
+    ap.add_argument(
+        "-s",
+        "--save_averages",
+        dest="save_averages",
+        type=str,
+        default=None,
+        help="Filename for CSV list of averages",
+    )
     return ap.parse_args()
 
 
 if __name__ == "__main__":
     args = parse_args()
-    main(args.base_path, args.full_power, args.idx)
+    main(args.base_path, args.full_power, args.idx, args.save_averages)
