@@ -153,6 +153,95 @@ def compare_eigenvalues(
         )
 
 
+def retrieve_total_atoms(nuc, base_path, rep, power, timestep_units="d"):
+    results = openmc.deplete.Results(
+        filename=f"{base_path}/{rep}/{power}/depletion_results.h5"
+    )
+    materials = openmc.Materials.from_xml(f"{base_path}/{rep}/{power}/materials.xml")
+    times = results.get_times(time_units="d")
+    # list to store OpenMC fuel material IDs ordered by material index
+    depletable_fuel_mat_ids = populate_depletable_fuel_IDs_list(materials)
+    total_atoms = np.zeros(len(times))
+    for idx, mat in enumerate(depletable_fuel_mat_ids):
+        _, atoms = results.get_atoms(
+            mat=mat,
+            nuc=nuc,
+            nuc_units="atoms",
+            time_units=timestep_units,
+        )
+        total_atoms += atoms
+    return total_atoms
+
+
+def plot_total_atoms_isotope_comparison(
+    nuc, burnups, base_path, rep_0, rep_1, power, fig_name, timestep_units="d"
+):
+    rep_0_total_atoms = retrieve_total_atoms(
+        nuc, base_path, rep_0, power, timestep_units
+    )
+    rep_1_total_atoms = retrieve_total_atoms(
+        nuc, base_path, rep_1, power, timestep_units
+    )
+    plt.plot(burnups, rep_0_total_atoms, label=rep_0)
+    plt.plot(burnups, rep_1_total_atoms, label=rep_1)
+    plt.grid("both")
+    plt.legend()
+    plt.xticks(np.linspace(0, 48, 25))
+    plt.autoscale(axis="y")
+    plt.xlabel("Burnup [GWd/tonne-U]")
+    plt.ylabel(f"{nuc} atoms")
+    plt.title(f"Comparison of {nuc} Atoms at {power}% Power")
+    plt.savefig(f"{fig_name}.png")
+    plt.clf()
+
+
+def plot_total_atoms_isotope_ratio_comparison(
+    nuc, burnups, base_path, rep_0, rep_1, power, fig_name, timestep_units="d"
+):
+    rep_0_total_atoms = retrieve_total_atoms(
+        nuc, base_path, rep_0, power, timestep_units
+    )
+    rep_1_total_atoms = retrieve_total_atoms(
+        nuc, base_path, rep_1, power, timestep_units
+    )
+    ratio = np.divide(rep_0_total_atoms, rep_1_total_atoms)[1:]
+    plt.plot(burnups[1:], ratio, "go")
+    plt.grid()
+    plt.xticks(np.linspace(0, 48, 25))
+    plt.yticks(np.linspace(0.8, 1.1, 4))
+    plt.xlabel("Burnup [GWd/tonne-U]")
+    plt.ylabel(f"Ratio of {nuc} atoms")
+    plt.title(f"Comparison of {nuc} Atoms ( {rep_0} to {rep_1}) at {power}% Power")
+    plt.savefig(f"{fig_name}.png")
+    plt.clf()
+
+
+def plot_total_atoms_isotope_ratio_comparison_all_powers(
+    nuc, burnups, base_path, rep_0, rep_1, powers, fig_name, timestep_units="d"
+):
+    for power in powers:
+        rep_0_total_atoms = retrieve_total_atoms(
+            nuc, base_path, rep_0, power, timestep_units
+        )
+        rep_1_total_atoms = retrieve_total_atoms(
+            nuc, base_path, rep_1, power, timestep_units
+        )
+        ratio = np.divide(rep_0_total_atoms, rep_1_total_atoms)[1:]
+        plt.plot(burnups[1:], ratio, "o", label=power)
+    plt.grid()
+    plt.xticks(np.linspace(0, 48, 25))
+    if nuc == "Gd155" or nuc == "Gd157":
+        plt.yticks(np.linspace(0.8, 1.0, 3))
+    else:
+        plt.yticks(np.linspace(0.9, 1.0, 3))
+    plt.legend(ncols=3)
+    plt.xlabel("Burnup [GWd/tonne-U]")
+    plt.ylabel(f"Ratio of {nuc} atoms")
+    plt.title(f"Comparison of {nuc} Atoms ({rep_0} to {rep_1})")
+    plt.savefig(f"{fig_name}.png")
+    plt.clf()
+
+
 def populate_depletable_fuel_IDs_list(materials):
     """
     find's all the depletable fuel IDs for a given material object
@@ -297,6 +386,56 @@ def main(base_path, full_power, idx, save_averages=None):
 
     if save_averages is not None:
         write_average_data_csv(save_averages, average_data)
+
+    ###############################################################################
+    # ISOTOPE PLOTS
+    ###############################################################################
+    reactor_physics_isotopes = ["U235", "U238", "Pu239", "Pu240", "Pu241"]
+    poisons = ["Gd157", "Gd155", "Xe135"]
+    nuclide_list = list(set(reactor_physics_isotopes + poisons))
+
+    for power in powers:
+        for nuc in nuclide_list:
+            plot_total_atoms_isotope_comparison(
+                nuc,
+                burnups,
+                base_path,
+                "explicit",
+                "full_homog",
+                power,
+                f"exp_to_homog_{nuc}_comparison_{power}",
+            )
+
+    interesting_isotopes = [
+        "Pu239",
+        "Pu240",
+        "Pu241",
+        "Gd157",
+        "Gd155",
+        "Xe135",
+    ]
+    for power in powers:
+        for interesting_isotope in interesting_isotopes:
+            plot_total_atoms_isotope_ratio_comparison(
+                interesting_isotope,
+                burnups,
+                base_path,
+                "explicit",
+                "full_homog",
+                power,
+                f"exp_to_homog_{interesting_isotope}_ratios_{power}",
+            )
+
+    for interesting_isotope in interesting_isotopes:
+        plot_total_atoms_isotope_ratio_comparison_all_powers(
+            interesting_isotope,
+            burnups,
+            base_path,
+            "explicit",
+            "full_homog",
+            powers,
+            f"exp_to_homog_{interesting_isotope}_ratios",
+        )
 
 
 def parse_args():
