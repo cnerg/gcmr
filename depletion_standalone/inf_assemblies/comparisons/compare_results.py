@@ -77,7 +77,7 @@ def compute_burnups(results_path, power):
 
 
 def compare_eigenvalues(
-    base_path, rep_0, rep_1, power, compute_pcm_diff=True, report_average=True
+    base_path, rep_0, rep_1, power, compute_pcm_diff=True, report_average=False
 ):
     """
     compares two simulation of eigenvalues either by the reactivity difference in pcm or a ratio between the two
@@ -89,7 +89,7 @@ def compare_eigenvalues(
     rep_1: the name of the directory for simulation 1
     power: the power for the desired comparison
     compute_pcm diff: True if the difference is desired and False if the ratio is instead desired, default True
-    report_average: printing utility, which is True by default. False for no printing
+    report_average: printing utility, which is False by default
 
     Returns
     _______
@@ -115,11 +115,11 @@ def compare_eigenvalues(
         uncertainty = np.sqrt(
             sig_k_rel[0] * sig_k_rel[0] + sig_k_rel[1] * sig_k_rel[1]
         )  # sqrt ( sig_k0^2/k0^2 + sig_k1^2/k1^2 ) = sqrt (sig_k0_rel^2 + sig_k1_rel^2)
+        mean_delta_rho = fraction_to_pcm * np.average(pcm_diff)
+        uncertainty_in_mean_delta_rho = (
+            fraction_to_pcm * np.linalg.norm(uncertainty) / len(pcm_diff)
+        )
         if report_average:
-            mean_delta_rho = fraction_to_pcm * np.average(pcm_diff)
-            uncertainty_in_mean_delta_rho = (
-                fraction_to_pcm * np.linalg.norm(uncertainty) / len(pcm_diff)
-            )
             print(
                 f"For the comparison of {rep_0} and {rep_1} at {power}% power, "
                 f"the average reactivity difference is {mean_delta_rho} +/- "
@@ -137,9 +137,9 @@ def compare_eigenvalues(
         uncertainty = ratio * np.sqrt(
             (sig_k_rel[0] * sig_k_rel[0] + sig_k_rel[1] * sig_k_rel[1])
         )  # r sqrt( (sig_k0_rel^2 + sig_k1_rel^2) )
+        mean_ratio = np.average(ratio)
+        uncertainty_in_mean_ratio = np.linalg.norm(uncertainty) / len(ratio)
         if report_average:
-            mean_ratio = np.average(ratio)
-            uncertainty_in_mean_ratio = np.linalg.norm(uncertainty) / len(ratio)
             print(
                 f"For the comparison of {rep_0} and {rep_1} at {power}% power, "
                 f"the average eigenvalue ratio is {mean_ratio} +/- "
@@ -154,6 +154,20 @@ def compare_eigenvalues(
 
 
 def retrieve_total_atoms(nuc, base_path, rep, power, timestep_units="d"):
+    """
+    sums the total number of atoms of a nuclide in a given simulation
+    Parameters
+    _________
+    nuc: nuclide, str
+    base_path: path to the directory containing fuel_representation directories
+    rep: fuel representation of interest, str
+    power: simulation power, str
+    timestep_units: the units of the timesteps to be passed to openmc, str, default "d"
+
+    Returns
+    _______
+    total_atoms: the total atoms in the reactor for a nuclide/fuel rep/power combination
+    """
     results = openmc.deplete.Results(
         filename=f"{base_path}/{rep}/{power}/depletion_results.h5"
     )
@@ -174,8 +188,22 @@ def retrieve_total_atoms(nuc, base_path, rep, power, timestep_units="d"):
 
 
 def plot_total_atoms_isotope_comparison(
-    nuc, burnups, base_path, rep_0, rep_1, power, fig_name, timestep_units="d"
+    nuc, burnups, base_path, rep_0, rep_1, power, fig_base, timestep_units="d"
 ):
+    """
+    plots the total atoms in the reactor for two fuel representations as a function of burnup
+
+    Parameters
+    _________
+    nuc: nuclide, str
+    burnups: the burnups corresponding to each step in the depletion simulation
+    base_path: path to the directory containing fuel_representation directories
+    rep0: first fuel representation of interest, str
+    rep0: second fuel representation of interest, str
+    power: simulation power, str
+    fig_base: figure file name base to save, appends png, str
+    timestep_units: the units of the timesteps to be passed to openmc, str, default "d"
+    """
     rep_0_total_atoms = retrieve_total_atoms(
         nuc, base_path, rep_0, power, timestep_units
     )
@@ -191,13 +219,27 @@ def plot_total_atoms_isotope_comparison(
     plt.xlabel("Burnup [GWd/tonne-U]")
     plt.ylabel(f"{nuc} atoms")
     plt.title(f"Comparison of {nuc} Atoms at {power}% Power")
-    plt.savefig(f"{fig_name}.png")
+    plt.savefig(f"{fig_base}.png")
     plt.clf()
 
 
 def plot_total_atoms_isotope_ratio_comparison(
-    nuc, burnups, base_path, rep_0, rep_1, power, fig_name, timestep_units="d"
+    nuc, burnups, base_path, rep_0, rep_1, power, fig_base, timestep_units="d"
 ):
+    """
+    plots the ratio of total atoms in the reactor for two fuel representations as a function of burnup for a given power
+
+    Parameters
+    _________
+    nuc: nuclide, str
+    burnups: the burnups corresponding to each step in the depletion simulation
+    base_path: path to the directory containing fuel_representation directories
+    rep0: first fuel representation of interest, str
+    rep0: second fuel representation of interest, str
+    power: simulation power, str
+    fig_base: figure file name base to save, appends png, str
+    timestep_units: the units of the timesteps to be passed to openmc, str, default "d"
+    """
     rep_0_total_atoms = retrieve_total_atoms(
         nuc, base_path, rep_0, power, timestep_units
     )
@@ -212,13 +254,27 @@ def plot_total_atoms_isotope_ratio_comparison(
     plt.xlabel("Burnup [GWd/tonne-U]")
     plt.ylabel(f"Ratio of {nuc} atoms")
     plt.title(f"Comparison of {nuc} Atoms ( {rep_0} to {rep_1}) at {power}% Power")
-    plt.savefig(f"{fig_name}.png")
+    plt.savefig(f"{fig_base}.png")
     plt.clf()
 
 
 def plot_total_atoms_isotope_ratio_comparison_all_powers(
-    nuc, burnups, base_path, rep_0, rep_1, powers, fig_name, timestep_units="d"
+    nuc, burnups, base_path, rep_0, rep_1, powers, fig_base, timestep_units="d"
 ):
+    """
+    plots the ratio of total atoms in the reactor for two fuel representations as a function of burnup for the powers passed on one plot
+
+    Parameters
+    _________
+    nuc: nuclide, str
+    burnups: the burnups corresponding to each step in the depletion simulation
+    base_path: path to the directory containing fuel_representation directories
+    rep0: first fuel representation of interest, str
+    rep0: second fuel representation of interest, str
+    powers: list of simulation powers, iterable of str
+    fig_base: figure file name base to save, appends png, str
+    timestep_units: the units of the timesteps to be passed to openmc, str, default "d"
+    """
     for power in powers:
         rep_0_total_atoms = retrieve_total_atoms(
             nuc, base_path, rep_0, power, timestep_units
@@ -238,7 +294,7 @@ def plot_total_atoms_isotope_ratio_comparison_all_powers(
     plt.xlabel("Burnup [GWd/tonne-U]")
     plt.ylabel(f"Ratio of {nuc} atoms")
     plt.title(f"Comparison of {nuc} Atoms ({rep_0} to {rep_1})")
-    plt.savefig(f"{fig_name}.png")
+    plt.savefig(f"{fig_base}.png")
     plt.clf()
 
 
@@ -277,10 +333,18 @@ def plot_eigenvalue_comparison(x, y, xticks, yticks, yerr, title, label):
     plt.tight_layout()
 
 
-def write_average_data_csv(save_averages, average_data):
+def write_average_data_csv(save_file, average_data):
+    """
+    utility function to save data in a structured array using numpy's csv writing capability
+    Parameters
+    _________
+    save_file: the filename to save
+    average_data: a structured array to be saved. expects the data to be as follows
+        case_a (str), case_b (str), power (str), average delta_rho (float), uncertainty in average delta_rho
+    """
     header_titles = average_data.dtype.names
     np.savetxt(
-        save_averages,
+        save_file,
         average_data,
         header=",".join(header_titles),
         delimiter=",",
@@ -337,11 +401,12 @@ def main(base_path, full_power, idx, save_averages=None):
         ("kernel_only", "two_layer"),
     ]
 
-    titles = { "explicit" : "Explicit",
-               "kernel_only" : "Kernel Only",
-               "two_layer" : "Two Layer",
-               "full_homog" : "Homogenized",
-               }
+    titles = {
+        "explicit": "Explicit",
+        "kernel_only": "Kernel Only",
+        "two_layer": "Two Layer",
+        "full_homog": "Homogenized",
+    }
 
     average_data = np.zeros(
         len(cases_list) * 3,
@@ -364,6 +429,7 @@ def main(base_path, full_power, idx, save_averages=None):
             diff, uncertainty, mean_diff, mean_uncertainty = compare_eigenvalues(
                 base_path, case_a, case_b, power
             )
+            # note we plot the 2-sigma uncertainties but save the 1-sigma values
             plot_eigenvalue_comparison(
                 burnups,
                 diff,
@@ -371,7 +437,7 @@ def main(base_path, full_power, idx, save_averages=None):
                 yticks=yticks,
                 yerr=2 * uncertainty,
                 title=r"Reactivity Difference (" + title_str + r") vs Burnup",
-                label=f"{power}% power",
+                label=f"{power}% power (" + r"2$\sigma$" + ")",
             )
             average_data[ad_idx]["case_a"] = case_a
             average_data[ad_idx]["case_b"] = case_b
