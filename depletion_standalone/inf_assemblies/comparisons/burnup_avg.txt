@@ -1,12 +1,13 @@
-For the comparison of explicit and full_homog at 100% power, the average reactivity difference is 1744.8854841405205 +/- 18.197879333245286 pcm (2 sigma)
-For the comparison of explicit and full_homog at 50% power, the average reactivity difference is 1737.830127153113 +/- 17.51179256895524 pcm (2 sigma)
-For the comparison of explicit and full_homog at 10% power, the average reactivity difference is 1751.3975799980717 +/- 17.887868407870307 pcm (2 sigma)
-For the comparison of explicit and kernel_only at 100% power, the average reactivity difference is 2.823283321829448 +/- 18.014693291536958 pcm (2 sigma)
-For the comparison of explicit and kernel_only at 50% power, the average reactivity difference is 0.7597142461885216 +/- 17.597702745507256 pcm (2 sigma)
-For the comparison of explicit and kernel_only at 10% power, the average reactivity difference is 4.904282791069578 +/- 17.934791729647188 pcm (2 sigma)
-For the comparison of explicit and two_layer at 100% power, the average reactivity difference is 16.365664815963555 +/- 17.95677529516567 pcm (2 sigma)
-For the comparison of explicit and two_layer at 50% power, the average reactivity difference is 5.893800720643354 +/- 17.606496847338065 pcm (2 sigma)
-For the comparison of explicit and two_layer at 10% power, the average reactivity difference is 5.582840819287006 +/- 17.847754451025892 pcm (2 sigma)
-For the comparison of kernel_only and two_layer at 100% power, the average reactivity difference is 13.542381494134107 +/- 17.968441112891497 pcm (2 sigma)
-For the comparison of kernel_only and two_layer at 50% power, the average reactivity difference is 5.134086474454831 +/- 17.69692463846665 pcm (2 sigma)
-For the comparison of kernel_only and two_layer at 10% power, the average reactivity difference is 0.6785580282174283 +/- 18.02241202064701 pcm (2 sigma)
+# case_a,case_b,power,delta_rho,sigma_delta_rho
+explicit,full_homog,100,1.744885e+03,9.098940e+00
+explicit,full_homog,50,1.737830e+03,8.755897e+00
+explicit,full_homog,10,1.751398e+03,8.943934e+00
+explicit,kernel_only,100,2.823283e+00,9.007347e+00
+explicit,kernel_only,50,7.597142e-01,8.798851e+00
+explicit,kernel_only,10,4.904283e+00,8.967396e+00
+explicit,two_layer,100,1.636567e+01,8.978388e+00
+explicit,two_layer,50,5.893801e+00,8.803248e+00
+explicit,two_layer,10,5.582841e+00,8.923877e+00
+kernel_only,two_layer,100,1.354238e+01,8.984221e+00
+kernel_only,two_layer,50,5.134087e+00,8.848462e+00
+kernel_only,two_layer,10,6.785581e-01,9.011206e+00
