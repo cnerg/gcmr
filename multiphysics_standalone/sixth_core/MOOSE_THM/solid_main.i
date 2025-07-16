@@ -232,7 +232,6 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
     max_procs_per_app = 1
     bounding_box_padding = '0.01 0.0 0.01'
     positions_file = one_sixth_coolant_channel_positions.txt
-    # positions = '0.0 0.0 0.0'
     output_in_position = true
   []
 []
@@ -246,7 +245,6 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
     direction = y
     num_layers = ${fparse num_layers_for_THM}
     points_file = one_sixth_coolant_channel_positions.txt
-    # points = '0.0 0.0 0.0'
     direction_min = '0.0'
     direction_max = '${total_height}'
     execute_on = 'initial timestep_begin timestep_end'
