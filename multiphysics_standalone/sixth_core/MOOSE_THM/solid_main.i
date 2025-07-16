@@ -247,7 +247,7 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
     points_file = one_sixth_coolant_channel_positions.txt
     direction_min = '0.0'
     direction_max = '${total_height}'
-    execute_on = 'initial timestep_end'
+    execute_on = 'initial timestep_begin timestep_end'
   []
 []
 
@@ -282,15 +282,32 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
   []
 []
 
+[Preconditioning]
+  [smp]
+    type = SMP
+    full = true
+  []
+[] 
 
 [Executioner]
   type = Transient
-  nl_abs_tol = 5e-8
-  nl_rel_tol = 5e-8
+  nl_abs_tol = 5e-6
+  nl_rel_tol = 5e-6
   petsc_options_value = 'hypre boomeramg'
   petsc_options_iname = '-pc_type -pc_hypre_type'
-  dt = 0.1
+  dtmin = 0.003125
 
+  [TimeStepper]
+    type = IterationAdaptiveDT
+    dt = 0.05
+    optimal_iterations = 15
+    iteration_window = 2
+    linear_iteration_ratio = 100
+    growth_factor = 2
+    cutback_factor = 0.5
+  []
+
+  solve_type=NEWTON
   line_search = none
   automatic_scaling = true
   steady_state_detection = true
@@ -364,12 +381,5 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
     variable = power_density
     block = 'fuel fuel_tri'
     execute_on = 'initial transfer timestep_end'
-  []
-[]
-
-[VectorPostprocessors]
-  [T_wall]
-    type = SpatialUserObjectVectorPostprocessor
-    userobject = T_wall_avg
   []
 []

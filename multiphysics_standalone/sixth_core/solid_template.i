@@ -244,12 +244,23 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
 
 [Executioner]
   type = Transient
-  nl_abs_tol = 5e-8
-  nl_rel_tol = 5e-8
+  nl_abs_tol = 5e-6
+  nl_rel_tol = 5e-6
   petsc_options_value = 'hypre boomeramg'
   petsc_options_iname = '-pc_type -pc_hypre_type'
-  dt = 0.1
+  dtmin = 0.003125
 
+  [TimeStepper]
+    type = IterationAdaptiveDT
+    dt = 0.05
+    optimal_iterations = 15
+    iteration_window = 2
+    linear_iteration_ratio = 100
+    growth_factor = 2
+    cutback_factor = 0.5
+  []
+
+  solve_type=NEWTON
   line_search = none
   automatic_scaling = true
 @{SS_DETECT}
@@ -322,12 +333,5 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
     variable = power_density
     block = 'fuel fuel_tri'
     execute_on = 'initial transfer timestep_end'
-  []
-[]
-
-[VectorPostprocessors]
-  [T_wall]
-    type = SpatialUserObjectVectorPostprocessor
-    userobject = T_wall_avg
   []
 []
