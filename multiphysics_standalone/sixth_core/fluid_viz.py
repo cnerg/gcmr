@@ -2,8 +2,12 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import csv
+import common_input as specs
 
-regions = [0,0.2,1.2,2.2,2.4]
+
+regions = [0, specs.refl_height, specs.refl_height + active_height/2,
+           specs.refl_height + specs.active_height, 
+           specs.refl_height + specs.active_height + specs.refl_height]
 elem_width = 2.4/36
 def main():
     # plot THM VPPs
@@ -13,7 +17,9 @@ def main():
 
 
 def plot_thm_VPP(vpp, y_units, file_base, max_it = 14, num_pipes = 440, nodal = False):
-    thm_nodes = np.linspace(0,2.4,37)
+    thm_nodes = np.linspace(0,
+                            specs.refl_height * 2 + specs.active_height,
+                            specs.n_refl_layers * 2 + specs.n_active_layers + 1)
     thm_centers = [0.5*(thm_nodes[i+1]+thm_nodes[i]) for i in range(len(thm_nodes)-1)]
     y_min = 1E12
     y_max = 0
@@ -23,10 +29,8 @@ def plot_thm_VPP(vpp, y_units, file_base, max_it = 14, num_pipes = 440, nodal = 
             data_keys = list(df.keys())
             for key in data_keys:
                 plt.plot(thm_nodes,df[key],"-o", markersize=2, label=f"channel {pipe}")
-                if(np.min(df[key])<y_min):
-                    y_min = np.min(df[key])
-                if(np.max(df[key])>y_max):
-                    y_max = np.max(df[key])
+                y_min = min(np.min(df[key]),y_min)
+                y_max = max(np.max(df[key]),y_max)
         # plt.legend(ncol=3)
         plt.xlabel("z [m]")
         plt.xticks(regions)
