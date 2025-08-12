@@ -9,6 +9,7 @@ from pathlib import Path
 
 def make_assembly_cells(
     assembly,
+    hex_prism_bc,
     n_act_axial,
     n_refl_axial,
     z_bottom_refl_low,
@@ -16,6 +17,7 @@ def make_assembly_cells(
     z_graphite_high,
     z_top_refl_high,
 ):
+    # region boundaries: | lower reflector | core | upper reflector |
     # system bounding planes (need to duplicate interface planes to prevent
     # the same surface being assigned different IDS and create define valid geometry)
     zplane_min = openmc.ZPlane(z0=z_bottom_refl_low, boundary_type="vacuum")
@@ -114,7 +116,7 @@ def make_assembly_cells(
         hex_boundary_region_dict[axial_region] = openmc.model.HexagonalPrism(
             edge_length=specs.lattice_flat_to_flat / math.sqrt(3),
             orientation="y",
-            boundary_type="reflective",
+            boundary_type=hex_prism_bc,
         )
 
         # universe lists to append for each lattice layer
@@ -310,25 +312,24 @@ def make_assembly_cells(
 
 
 def assembly_multiphysics_model(
-    assembly, n_refl_axial, n_act_axial, n_particles, inactive_batches, active_batches
+    assembly,
+    n_refl_axial,
+    n_act_axial,
+    n_particles,
+    inactive_batches,
+    active_batches,
 ):
     model = openmc.Model()
 
-    #### GEOMETRY ####
-    # region boundaries: | lower reflector | core | upper reflector |
-    z_bottom_refl_low = 0
-    z_graphite_low = specs.refl_height
-    z_graphite_high = z_graphite_low + specs.active_height
-    z_top_refl_high = z_graphite_high + specs.refl_height
-
     lower_refl_cell, core_cell, upper_refl_cell = make_assembly_cells(
         assembly,
+        "reflective",
         n_act_axial,
         n_refl_axial,
-        z_bottom_refl_low,
-        z_graphite_low,
-        z_graphite_high,
-        z_top_refl_high,
+        0.0,
+        specs.refl_height,
+        specs.refl_height + specs.active_height,
+        2 * specs.refl_height + specs.active_height,
     )
     geometry = openmc.Geometry([lower_refl_cell, core_cell, upper_refl_cell])
     model.geometry = geometry
@@ -338,7 +339,7 @@ def assembly_multiphysics_model(
     model.materials = mats_from_geom
 
     # rotation so flow axis is along y instead of z
-    mid_bbox = np.array([0, z_top_refl_high / 2, 0])
+    mid_bbox = np.array([0, specs.refl_height + specs.active_height / 2, 0])
     half_bbox = np.array(
         [
             specs.lattice_flat_to_flat / 2,
