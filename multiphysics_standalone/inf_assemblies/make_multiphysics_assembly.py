@@ -7,19 +7,19 @@ from argparse import ArgumentParser
 from pathlib import Path
 
 
-def assembly_multiphysics(
-    assembly, n_refl_axial, n_act_axial, n_particles, inactive_batches, active_batches
+def make_assembly_cells(
+    assembly,
+    hex_prism_bc,
+    n_act_axial,
+    n_refl_axial,
+    z_bottom_refl_low,
+    z_graphite_low,
+    z_graphite_high,
+    z_top_refl_high,
 ):
-    model = openmc.Model()
-
-    #### GEOMETRY ####
     # region boundaries: | lower reflector | core | upper reflector |
-    z_bottom_refl_low = 0
-    z_graphite_low = specs.refl_height
-    z_graphite_high = z_graphite_low + specs.active_height
-    z_top_refl_high = z_graphite_high + specs.refl_height
-
-    # system bounding planes (need to duplicate interface planes to prevent the same surface being assigned different IDS and create define valid geometry)
+    # system bounding planes (need to duplicate interface planes to prevent
+    # the same surface being assigned different IDS and create define valid geometry)
     zplane_min = openmc.ZPlane(z0=z_bottom_refl_low, boundary_type="vacuum")
     zplane_lower_refl_max = openmc.ZPlane(z0=z_graphite_low)
     zplane_core_min = openmc.ZPlane(z0=z_graphite_low)
@@ -116,7 +116,7 @@ def assembly_multiphysics(
         hex_boundary_region_dict[axial_region] = openmc.model.HexagonalPrism(
             edge_length=specs.lattice_flat_to_flat / math.sqrt(3),
             orientation="y",
-            boundary_type="reflective",
+            boundary_type=hex_prism_bc,
         )
 
         # universe lists to append for each lattice layer
@@ -308,6 +308,29 @@ def assembly_multiphysics(
     )
     upper_refl_cell.rotation = (-90.0, 0.0, 0.0)
 
+    return lower_refl_cell, core_cell, upper_refl_cell
+
+
+def assembly_multiphysics_model(
+    assembly,
+    n_refl_axial,
+    n_act_axial,
+    n_particles,
+    inactive_batches,
+    active_batches,
+):
+    model = openmc.Model()
+
+    lower_refl_cell, core_cell, upper_refl_cell = make_assembly_cells(
+        assembly,
+        "reflective",
+        n_act_axial,
+        n_refl_axial,
+        0.0,
+        specs.refl_height,
+        specs.refl_height + specs.active_height,
+        2 * specs.refl_height + specs.active_height,
+    )
     geometry = openmc.Geometry([lower_refl_cell, core_cell, upper_refl_cell])
     model.geometry = geometry
 
@@ -316,7 +339,7 @@ def assembly_multiphysics(
     model.materials = mats_from_geom
 
     # rotation so flow axis is along y instead of z
-    mid_bbox = np.array([0, z_top_refl_high / 2, 0])
+    mid_bbox = np.array([0, specs.refl_height + specs.active_height / 2, 0])
     half_bbox = np.array(
         [
             specs.lattice_flat_to_flat / 2,
@@ -626,7 +649,6 @@ def coolant_density(t):
     return 48.14 * p_in_bar / (t + 0.4446 * p_in_bar / math.pow(t, 0.2)) / 1000
 
 
-# TODO confirm we got everything in here
 def convert_specs_to_openmc_units():
     """convert variables from SI MOOSE world to g and cm for OpenMC"""
     cm_per_m = 100
@@ -928,7 +950,7 @@ def main(assembly, n_refl_axial, n_act_axial, n_particles, n_inactive, n_active)
     # convert length unit parameters to cm
     convert_specs_to_openmc_units()
     # create model object
-    model = assembly_multiphysics(
+    model = assembly_multiphysics_model(
         assembly,
         n_refl_axial,
         n_act_axial,
