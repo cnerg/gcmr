@@ -6,6 +6,8 @@ import common_input as specs
 from argparse import ArgumentParser
 from pathlib import Path
 
+import convert_specs_to_openmc_units as units
+
 
 def make_assembly_cells(
     assembly,
@@ -16,7 +18,9 @@ def make_assembly_cells(
     z_graphite_low,
     z_graphite_high,
     z_top_refl_high,
+    y_align=True,
 ):
+    """ """
     # region boundaries: | lower reflector | core | upper reflector |
     # system bounding planes (need to duplicate interface planes to prevent
     # the same surface being assigned different IDS and create define valid geometry)
@@ -123,7 +127,7 @@ def make_assembly_cells(
         universe_list_dict[axial_region] = []
 
     # lower reflector hexagonal lattice
-    lower_reflector_lattice = openmc.HexLattice()
+    lower_reflector_lattice = openmc.HexLattice(name=f"{assembly}_lower_refl")
     lower_reflector_lattice.pitch = (
         specs.pin_lattice_pitch,
         dz_refl,
@@ -156,17 +160,8 @@ def make_assembly_cells(
         )
 
     lower_reflector_lattice.universes = universe_list_dict["lower"]
-    lower_refl_region = (
-        -hex_boundary_region_dict["lower"] & +zplane_min & -zplane_lower_refl_max
-    )
-    rotated_region = lower_refl_region.rotate((-90.0, 0.0, 0.0), inplace=True)
-    lower_refl_cell = openmc.Cell(
-        region=rotated_region,
-        fill=lower_reflector_lattice,
-    )
-    lower_refl_cell.rotation = (-90.0, 0.0, 0.0)
 
-    core_lattice = openmc.HexLattice()
+    core_lattice = openmc.HexLattice(name=f"{assembly}_assembly")
     core_lattice.pitch = (
         specs.pin_lattice_pitch,
         dz_core,
@@ -243,18 +238,9 @@ def make_assembly_cells(
         # fmt:on
 
     core_lattice.universes = universe_list_dict["core"]
-    core_region = (
-        -hex_boundary_region_dict["core"] & +zplane_core_min & -zplane_core_max
-    )
-    rotated_region = core_region.rotate((-90.0, 0.0, 0.0), inplace=True)
-    core_cell = openmc.Cell(
-        region=rotated_region,
-        fill=core_lattice,
-    )
-    core_cell.rotation = (-90.0, 0.0, 0.0)
 
     # upper reflector lattice
-    upper_reflector_lattice = openmc.HexLattice()
+    upper_reflector_lattice = openmc.HexLattice(name=f"{assembly}_upper_refl")
     upper_reflector_lattice.pitch = (
         specs.pin_lattice_pitch,
         dz_refl,
@@ -298,15 +284,55 @@ def make_assembly_cells(
         )
 
     upper_reflector_lattice.universes = universe_list_dict["upper"]
-    upper_refl_region = (
-        -hex_boundary_region_dict["upper"] & +zplane_upper_refl_min & -zplane_max
-    )
-    rotated_region = upper_refl_region.rotate((-90.0, 0.0, 0.0), inplace=True)
-    upper_refl_cell = openmc.Cell(
-        region=rotated_region,
-        fill=upper_reflector_lattice,
-    )
-    upper_refl_cell.rotation = (-90.0, 0.0, 0.0)
+
+    if y_align:
+        # rotate regions and cells to align geometry to the y-axis
+        lower_refl_region = (
+            -hex_boundary_region_dict["lower"] & +zplane_min & -zplane_lower_refl_max
+        )
+        rotated_region = lower_refl_region.rotate((-90.0, 0.0, 0.0), inplace=True)
+        lower_refl_cell = openmc.Cell(
+            region=rotated_region,
+            fill=lower_reflector_lattice,
+        )
+        lower_refl_cell.rotation = (-90.0, 0.0, 0.0)
+        core_region = (
+            -hex_boundary_region_dict["core"] & +zplane_core_min & -zplane_core_max
+        )
+        rotated_region = core_region.rotate((-90.0, 0.0, 0.0), inplace=True)
+        core_cell = openmc.Cell(
+            region=rotated_region,
+            fill=core_lattice,
+        )
+        core_cell.rotation = (-90.0, 0.0, 0.0)
+        upper_refl_region = (
+            -hex_boundary_region_dict["upper"] & +zplane_upper_refl_min & -zplane_max
+        )
+        rotated_region = upper_refl_region.rotate((-90.0, 0.0, 0.0), inplace=True)
+        upper_refl_cell = openmc.Cell(
+            region=rotated_region,
+            fill=upper_reflector_lattice,
+        )
+        upper_refl_cell.rotation = (-90.0, 0.0, 0.0)
+    else:
+        lower_refl_cell = openmc.Cell(
+            region=-hex_boundary_region_dict["lower"]
+            & +zplane_min
+            & -zplane_lower_refl_max,
+            fill=lower_reflector_lattice,
+        )
+        core_cell = openmc.Cell(
+            region=-hex_boundary_region_dict["core"]
+            & +zplane_core_min
+            & -zplane_core_max,
+            fill=core_lattice,
+        )
+        upper_refl_cell = openmc.Cell(
+            region=-hex_boundary_region_dict["upper"]
+            & +zplane_upper_refl_min
+            & -zplane_max,
+            fill=upper_reflector_lattice,
+        )
 
     return lower_refl_cell, core_cell, upper_refl_cell
 
@@ -649,44 +675,6 @@ def coolant_density(t):
     return 48.14 * p_in_bar / (t + 0.4446 * p_in_bar / math.pow(t, 0.2)) / 1000
 
 
-def convert_specs_to_openmc_units():
-    """convert variables from SI MOOSE world to g and cm for OpenMC"""
-    cm_per_m = 100
-    g_per_kg = 1000
-
-    # the final units are commented after each line
-    specs.kernel_radius *= cm_per_m  # cm
-    specs.buffer_radius *= cm_per_m  # cm
-    specs.PyC1_radius *= cm_per_m  # cm
-    specs.SiC_radius *= cm_per_m  # cm
-    specs.PyC2_radius *= cm_per_m  # cm
-    specs.Gd2O3_poison_radius *= cm_per_m  # cm
-    specs.buffer_poison_radius *= cm_per_m  # cm
-    specs.PyC_poison_radius *= cm_per_m  # cm
-    specs.fuel_compact_radius *= cm_per_m  # cm
-    specs.moderator_compact_radius *= cm_per_m  # cm
-    specs.Cr_thickness *= cm_per_m  # cm
-    specs.FeCrAl_thickness *= cm_per_m  # cm
-    specs.poison_compact_radius *= cm_per_m  # cm
-    specs.coolant_compact_radius *= cm_per_m  # cm
-    specs.control_compact_radius *= cm_per_m  # cm
-    specs.pin_lattice_pitch *= cm_per_m  # cm
-    specs.lattice_flat_to_flat *= cm_per_m
-    specs.active_height *= cm_per_m  # cm
-    specs.refl_height *= cm_per_m  # cm
-    specs.BeO_density *= g_per_kg / cm_per_m**3  # g/cm^3
-    specs.kernel_density *= g_per_kg / cm_per_m**3  # g/cm^3
-    specs.buffer_density *= g_per_kg / cm_per_m**3  # g/cm^3
-    specs.PyC_density *= g_per_kg / cm_per_m**3  # g/cm^3
-    specs.SiC_density *= g_per_kg / cm_per_m**3  # g/cm^3
-    specs.graphite_density *= g_per_kg / cm_per_m**3  # g/cm^3
-    specs.YH2_density *= g_per_kg / cm_per_m**3  # g/cm^3
-    specs.Cr_density *= g_per_kg / cm_per_m**3  # g/cm^3
-    specs.FeCrAl_density *= g_per_kg / cm_per_m**3  # g/cm^3
-    specs.Gd2O3_density *= g_per_kg / cm_per_m**3  # g/cm^3
-    specs.B4C_density *= g_per_kg / cm_per_m**3  # g/cm^3
-
-
 def create_gcmr_materials():
     material_dict = {}
 
@@ -948,7 +936,7 @@ def build_parser():
 
 def main(assembly, n_refl_axial, n_act_axial, n_particles, n_inactive, n_active):
     # convert length unit parameters to cm
-    convert_specs_to_openmc_units()
+    units.convert_specs_to_openmc_units()
     # create model object
     model = assembly_multiphysics_model(
         assembly,
