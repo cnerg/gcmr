@@ -15,11 +15,16 @@ def control_drum_universe(
     """
     Builds a control drum universe with axis parallel to the z direction. The drum absorber sector starts at the specified angle and goes for specs.absorber_sector degrees.
     absorber_start_angle : the azimuthal angle measured from the x-axis to the plane which starts the absorber
+
+    Parameters
+    ----------
     z_min : OpenMC ZPlane for bottom of reactor with BC
     z_max : OpenMC ZPlane for top of reactor with BC
     drum_rotation : the angle to apply a rotational transformation to the drum, i.e. rotate the drum
 
-    Returns openmc.Universe, the universe containing a control drum with infinite helium surrounding it
+    Returns
+    -------
+    openmc.Universe, the universe containing a control drum with infinite helium surrounding it
     """
     absorber_end_angle = absorber_start_angle + specs.absorber_sector
     # numpy trig functions take radians
@@ -76,6 +81,35 @@ def control_drum_universe(
     )  # return universe containing rotated drum cell
 
 
+def assign_univs_in_sixth_core_ring_list(
+    sixth_ring_list_universe_dictionary, start_idx_ring_list_tuples
+):
+    """
+    Assigns universes to positions which will appear in the sixth core model specified from a dictionary
+
+    Parameters
+    ----------
+    sixth_ring_list_universe_dictionary : ring (Int) -> list(openmc.Universe), a dictionary which specifies
+                                          which universes will be filled in the the sixth core model for a given ring
+    start_idx_ring_list_tuples : list of (idx, list(openmc.Universe)) tuples where the idx corresponds to the first idx
+                                 in the ring list that appears in the sixth core model and the ring_list contains dummy
+                                 universes initialized to the correct length for each ring in an openmc.HexLattice
+
+    Returns
+    -------
+    ring_list : list(openmc.Universe) with the universes which appear in the sixth core
+    """
+    ring_list = []
+    # fmt: off
+    for ring_id, (start_idx, ring) in enumerate(start_idx_ring_list_tuples):
+        for assignment in range(len(sixth_ring_list_universe_dictionary[ring_id])):
+            ring[start_idx + assignment] = sixth_ring_list_universe_dictionary[ring_id][assignment]
+        ring_list.append(ring)
+    ring_list.reverse() # openmc requires the outermost ring to be specified first
+    # fmt : on
+    return ring_list
+
+
 def sixth_core_mutliphysics_model(
     drum_rotation,
     n_act_axial,
@@ -84,6 +118,21 @@ def sixth_core_mutliphysics_model(
     inactive_batches,
     active_batches,
 ):
+    """
+    Builds an openmc.Model object representing the sixth core GCMR
+
+    Parameters
+    ----------
+    drum_rotation : the angle [degrees] to synchronously rotate every control drum
+    n_act_axial : number of axial layers used to build the assemblies
+    n_refl_axial : number of reflector layers used to build the assemblies
+    n_particles : number of particles per k-eigenvalue batch
+    inactive_batches : number of inactive k-eigenvalue batches
+    active_batches : number of active k-eigenvalue batches
+
+    Returns
+    -------
+    """
     model = openmc.Model()
 
     # collect assembly universes with z-orientation
@@ -131,31 +180,42 @@ def sixth_core_mutliphysics_model(
     core_hex_lattice.pitch = (specs.lattice_flat_to_flat,) # make axial pitch entire height of core
     core_hex_lattice.outer = reflector_univ
 
+    # Initialize lists to correct size using the reflector universe as a placeholder
+    ring_0 = [reflector_univ]
+    ring_1 = [reflector_univ] * 6
+    ring_2 = [reflector_univ] * 12
+    ring_3 = [reflector_univ] * 18
+    ring_4 = [reflector_univ] * 24
+    ring_5 = [reflector_univ] * 30
+    ring_6 = [reflector_univ] * 36
+    ring_7 = [reflector_univ] * 42
     # fmt: off
-    ring_0 = [assembly_univ_dict["inner"]]
-    ring_1 = [assembly_univ_dict["inner"]]*6
-    ring_2 = [assembly_univ_dict["inner"], assembly_univ_dict["inner"]]*6
-    ring_3 = [assembly_univ_dict["middle"],assembly_univ_dict["middle"],assembly_univ_dict["middle"]]*6
-    ring_4 = [assembly_univ_dict["outer"],assembly_univ_dict["middle"],assembly_univ_dict["middle"],assembly_univ_dict["middle"]]*6
-    ring_5 = [noon_drum, assembly_univ_dict["outer"], assembly_univ_dict["outer"], assembly_univ_dict["outer"], assembly_univ_dict["outer"],
-              one_drum, assembly_univ_dict["outer"], assembly_univ_dict["outer"], assembly_univ_dict["outer"], assembly_univ_dict["outer"],
-              two_drum, assembly_univ_dict["outer"], assembly_univ_dict["outer"], assembly_univ_dict["outer"], assembly_univ_dict["outer"] ]*2
-    ring_6 = [reflector_univ, reflector_univ, reflector_univ, two_drum, reflector_univ, reflector_univ,
-              reflector_univ, reflector_univ, reflector_univ, noon_drum, reflector_univ, reflector_univ,
-              reflector_univ, reflector_univ, reflector_univ, one_drum, reflector_univ, reflector_univ]*2
-    ring_7 = [reflector_univ]*42
-    # fmt: on
 
-    core_hex_lattice.universes = [
-        ring_7,
-        ring_6,
-        ring_5,
-        ring_4,
-        ring_3,
-        ring_2,
-        ring_1,
-        ring_0,
+    # dictionary representing which univereses will populte the sixth core slice
+    # key is ring number and value is the list universes that need to be set
+    sixth_ring_list_universe_dictionary = {0 : [ assembly_univ_dict["inner"] ],
+                                           1 : [ assembly_univ_dict["inner"] ],
+                                           2 : [ assembly_univ_dict["inner"] ] * 3,
+                                           3 : [ assembly_univ_dict["middle"] ] * 3,
+                                           4 : ( [ assembly_univ_dict["middle"] ] * 2 + [ assembly_univ_dict["outer"] ] + [ assembly_univ_dict["middle"] ] * 2 ),
+                                           5 : ( [ assembly_univ_dict["outer"] ] * 2 + [ one_drum ] + [ assembly_univ_dict["outer"] ] * 2 ),
+                                           6 : ( [ two_drum ] + [ reflector_univ ] * 5 + [ noon_drum ] ),
+                                           7 : [ reflector_univ ] * 7}
+    # fmt: on
+    # (start_idx, ring_list) tuples
+    start_idx_ring_list_tuples = [
+        (0, ring_0),
+        (1, ring_1),
+        (1, ring_2),
+        (2, ring_3),
+        (2, ring_4),
+        (3, ring_5),
+        (3, ring_6),
+        (4, ring_7),
     ]
+    core_hex_lattice.universes = assign_univs_in_sixth_core_ring_list(
+        sixth_ring_list_universe_dictionary, start_idx_ring_list_tuples
+    )
 
     z_core_region = -outer_cyl & +z_min & -z_max
     rotated_core_region = z_core_region.rotate((-90.0, 0.0, 0.0))
@@ -226,16 +286,6 @@ def create_sixth_core_gcmr_settings(
     """
     settings = openmc.Settings()
     # source definition
-    # TODO source dist for 1/6th core
-    # Create an initial uniform spatial source distribution over the whole geometry, the first generation will fix it to be only fissionable sites
-    # radii = openmc.stats.Uniform(0.0, specs.r_outer)
-    # angles = openmc.stats.Uniform(0, 2 * np.pi)
-    # heights = openmc.stats.Uniform(
-    #     specs.refl_height, specs.refl_height + specs.active_height
-    # )
-    # cylindrical_source = openmc.stats.CylindricalIndependent(
-    #     r=radii, phi=angles, z=heights
-    # )
     system_LL = mid_bbox - half_bbox
     system_UR = mid_bbox + half_bbox
     source_dist = openmc.stats.Box(system_LL, system_UR)
