@@ -138,7 +138,7 @@ def sixth_core_mutliphysics_model(
     graphite_low = specs.refl_height
     graphite_high = graphite_low + specs.active_height
     top_refl_high = graphite_high + specs.refl_height
-    outer_cyl = openmc.ZCylinder(r=specs.outer_reflector_radius)
+    outer_cyl = openmc.ZCylinder(r=specs.outer_reflector_radius, boundary_type="vacuum")
     z_min = openmc.ZPlane(z0=0, boundary_type="vacuum")
     z_max = openmc.ZPlane(z0=top_refl_high, boundary_type="vacuum")
     material_dict = create_gcmr_materials()
