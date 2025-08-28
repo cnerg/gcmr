@@ -81,32 +81,28 @@ def control_drum_universe(
     )  # return universe containing rotated drum cell
 
 
-def assign_univs_in_sixth_core_ring_list(
-    sixth_ring_list_universe_dictionary, start_idx_ring_list_tuples
-):
+def assign_univs_in_sixth_core_ring_list(start_idx_ring_univ_list_tuples):
     """
     Assigns universes to positions which will appear in the sixth core model specified from a dictionary
 
     Parameters
     ----------
-    sixth_ring_list_universe_dictionary : ring (Int) -> list(openmc.Universe), a dictionary which specifies
-                                          which universes will be filled in the the sixth core model for a given ring
-    start_idx_ring_list_tuples : list of (idx, list(openmc.Universe)) tuples where the idx corresponds to the first idx
-                                 in the ring list that appears in the sixth core model and the ring_list contains dummy
-                                 universes initialized to the correct length for each ring in an openmc.HexLattice
+    start_idx_ring_univ_list_tuples : list of (idx, list(openmc.Universe), list(openmc.Universe)) tuples
+                                    start_idx_ring_univ_list_tuples[0] corresponds to the first ring_list idx that appears  in the sixth core model
+                                    start_idx_ring_univ_list_tuples[1] is a list of dummy universes of the correct length that will be modified
+                                    start_idx_ring_univ_list_tuples[2] is the pattern of actual universes that appear in the sixth model
 
     Returns
     -------
-    ring_list : list(openmc.Universe) with the universes which appear in the sixth core
+    ring_list : list(list(openmc.Universe))
+                the list of lists of universes which appear in the sixth core
     """
     ring_list = []
-    # fmt: off
-    for ring_id, (start_idx, ring) in enumerate(start_idx_ring_list_tuples):
-        for assignment in range(len(sixth_ring_list_universe_dictionary[ring_id])):
-            ring[start_idx + assignment] = sixth_ring_list_universe_dictionary[ring_id][assignment]
+    for start_idx, ring, sixth_core_univ_list in start_idx_ring_univ_list_tuples:
+        for loop_idx, univ in enumerate(sixth_core_univ_list):
+            ring[start_idx + loop_idx] = univ
         ring_list.append(ring)
-    ring_list.reverse() # openmc requires the outermost ring to be specified first
-    # fmt : on
+    ring_list.reverse()  # openmc requires the outermost ring to be specified first
     return ring_list
 
 
@@ -132,6 +128,7 @@ def sixth_core_mutliphysics_model(
 
     Returns
     -------
+    openmc.Model object
     """
     model = openmc.Model()
 
@@ -181,40 +178,24 @@ def sixth_core_mutliphysics_model(
     core_hex_lattice.outer = reflector_univ
 
     # Initialize lists to correct size using the reflector universe as a placeholder
-    ring_0 = [reflector_univ]
-    ring_1 = [reflector_univ] * 6
-    ring_2 = [reflector_univ] * 12
-    ring_3 = [reflector_univ] * 18
-    ring_4 = [reflector_univ] * 24
-    ring_5 = [reflector_univ] * 30
-    ring_6 = [reflector_univ] * 36
-    ring_7 = [reflector_univ] * 42
+    dummy_rings = [[reflector_univ] * ring_num * 6 for ring_num in range(1, 8)]
+    dummy_rings.insert(0, [reflector_univ])
     # fmt: off
 
-    # dictionary representing which univereses will populte the sixth core slice
-    # key is ring number and value is the list universes that need to be set
-    sixth_ring_list_universe_dictionary = {0 : [ assembly_univ_dict["inner"] ],
-                                           1 : [ assembly_univ_dict["inner"] ],
-                                           2 : [ assembly_univ_dict["inner"] ] * 3,
-                                           3 : [ assembly_univ_dict["middle"] ] * 3,
-                                           4 : ( [ assembly_univ_dict["middle"] ] * 2 + [ assembly_univ_dict["outer"] ] + [ assembly_univ_dict["middle"] ] * 2 ),
-                                           5 : ( [ assembly_univ_dict["outer"] ] * 2 + [ one_drum ] + [ assembly_univ_dict["outer"] ] * 2 ),
-                                           6 : ( [ two_drum ] + [ reflector_univ ] * 5 + [ noon_drum ] ),
-                                           7 : [ reflector_univ ] * 7}
-    # fmt: on
-    # (start_idx, ring_list) tuples
-    start_idx_ring_list_tuples = [
-        (0, ring_0),
-        (1, ring_1),
-        (1, ring_2),
-        (2, ring_3),
-        (2, ring_4),
-        (3, ring_5),
-        (3, ring_6),
-        (4, ring_7),
+    # (start_idx, dummy_ring_list, sixth_core_univ_list) tuples
+    start_idx_ring_univ_list_tuples = [
+        (0, dummy_rings[0], [assembly_univ_dict["inner"]]),
+        (1, dummy_rings[1], [assembly_univ_dict["inner"]]),
+        (1, dummy_rings[2], [assembly_univ_dict["inner"]] * 3),
+        (2, dummy_rings[3], [assembly_univ_dict["middle"]] * 3),
+        (2, dummy_rings[4], ([assembly_univ_dict["middle"]] * 2 + [assembly_univ_dict["outer"]] + [assembly_univ_dict["middle"]] * 2)),
+        (3, dummy_rings[5], ([assembly_univ_dict["outer"]] * 2 + [one_drum] + [assembly_univ_dict["outer"]] * 2)),
+        (3, dummy_rings[6], ([two_drum] + [reflector_univ] * 5 + [noon_drum])),
+        (4, dummy_rings[7], [reflector_univ] * 7),
     ]
+    # fmt: on
     core_hex_lattice.universes = assign_univs_in_sixth_core_ring_list(
-        sixth_ring_list_universe_dictionary, start_idx_ring_list_tuples
+        start_idx_ring_univ_list_tuples
     )
 
     z_core_region = -outer_cyl & +z_min & -z_max
