@@ -229,14 +229,14 @@ def sixth_core_mutliphysics_model(
 
     mid_bbox = np.array(
         [
-            specs.outer_reflector_radius * np.cos(30) / 2,
+            specs.outer_reflector_radius * np.cos(30 * np.pi / 180) / 2,
             specs.refl_height + specs.active_height / 2,
             specs.outer_reflector_radius / 2,
         ]
     )
     half_bbox = np.array(
         [
-            specs.outer_reflector_radius * np.cos(30) / 2,
+            specs.outer_reflector_radius * np.cos(30 * np.pi / 180) / 2,
             specs.refl_height + specs.active_height / 2,
             specs.outer_reflector_radius / 2,
         ]
