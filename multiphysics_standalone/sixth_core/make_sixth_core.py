@@ -75,7 +75,11 @@ def control_drum_universe(
         cells=[drum_internal_cell, drum_absorber_ring, drum_reflector_ring, drum_He]
     )
     drum_cell = openmc.Cell(fill=drum_univ)
-    drum_cell.rotation = (0.0, drum_rotation, 0.0)
+    drum_cell.rotation = (
+        0.0,
+        0.0,
+        drum_rotation,
+    )  # rotate about z axis as drums will be filled into lattice which is rotated after construction
     return openmc.Universe(
         cells=[drum_cell]
     )  # return universe containing rotated drum cell
