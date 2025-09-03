@@ -75,7 +75,11 @@ def control_drum_universe(
         cells=[drum_internal_cell, drum_absorber_ring, drum_reflector_ring, drum_He]
     )
     drum_cell = openmc.Cell(fill=drum_univ)
-    drum_cell.rotation = (0.0, drum_rotation, 0.0)
+    drum_cell.rotation = (
+        0.0,
+        0.0,
+        drum_rotation,
+    )  # rotate about z axis as drums will be filled into lattice which is rotated after construction
     return openmc.Universe(
         cells=[drum_cell]
     )  # return universe containing rotated drum cell
@@ -138,7 +142,7 @@ def sixth_core_mutliphysics_model(
     graphite_low = specs.refl_height
     graphite_high = graphite_low + specs.active_height
     top_refl_high = graphite_high + specs.refl_height
-    outer_cyl = openmc.ZCylinder(r=specs.outer_reflector_radius)
+    outer_cyl = openmc.ZCylinder(r=specs.outer_reflector_radius, boundary_type="vacuum")
     z_min = openmc.ZPlane(z0=0, boundary_type="vacuum")
     z_max = openmc.ZPlane(z0=top_refl_high, boundary_type="vacuum")
     material_dict = create_gcmr_materials()
@@ -229,14 +233,14 @@ def sixth_core_mutliphysics_model(
 
     mid_bbox = np.array(
         [
-            specs.outer_reflector_radius * np.cos(30) / 2,
+            specs.outer_reflector_radius * np.cos(30 * np.pi / 180) / 2,
             specs.refl_height + specs.active_height / 2,
             specs.outer_reflector_radius / 2,
         ]
     )
     half_bbox = np.array(
         [
-            specs.outer_reflector_radius * np.cos(30) / 2,
+            specs.outer_reflector_radius * np.cos(30 * np.pi / 180) / 2,
             specs.refl_height + specs.active_height / 2,
             specs.outer_reflector_radius / 2,
         ]
