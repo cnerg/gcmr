@@ -249,14 +249,14 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
   [Tallies]
     [heat_source]
       type = CellTally
-      blocks = '@{SOLID_BLOCKS}' # to examine heating outside fuel, tally in all solid blocks
+      block = '@{SOLID_BLOCKS}' # to examine heating outside fuel, tally in all solid blocks
       score = 'heating_local'
       name = 'heat_source'
       estimator = 'tracklength'
     []
     [flux]
       type = CellTally
-      blocks = '@{SOLID_BLOCKS} @{FLUID_BLOCKS}'
+      block = '@{SOLID_BLOCKS} @{FLUID_BLOCKS}'
       score = 'flux'
       name = 'neutron_flux'
       estimator = 'tracklength'
@@ -297,9 +297,18 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
   []
   [k]
     type = KEigenvalue
+    value_type = 'combined'
+    output = 'mean'
   []
   [k_std_dev]
-    type = KStandardDeviation
+    type = KEigenvalue
+    value_type = 'combined'
+    output = 'std_dev'
+  []
+  [k_rel_err]
+    type = KEigenvalue
+    value_type = 'combined'
+    output = 'rel_err'
   []
   [min_power]
     type = ElementExtremeValue

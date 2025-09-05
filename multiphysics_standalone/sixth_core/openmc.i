@@ -220,8 +220,6 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
 
 [Problem]
   type = OpenMCCellAverageProblem
-  check_identical_cell_fills = true # turn on to make sure the below is valid
-  identical_cell_fills =  '2 502' #  fuel blocks filled with identical cells (TRISO lattice)
 
   # neutronics
   particles = '50000'
@@ -249,14 +247,14 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
   [Tallies]
     [heat_source]
       type = CellTally
-      blocks = '1 2 502 3 503 4 504 5 6 7 507 8 508 9 509 107 108' # to examine heating outside fuel, tally in all solid blocks
+      block = '1 2 502 3 503 4 504 5 6 7 507 8 508 9 509 107 108' # to examine heating outside fuel, tally in all solid blocks
       score = 'heating_local'
       name = 'heat_source'
       estimator = 'tracklength'
     []
     [flux]
       type = CellTally
-      blocks = '1 2 502 3 503 4 504 5 6 7 507 8 508 9 509 107 108 101'
+      block = '1 2 502 3 503 4 504 5 6 7 507 8 508 9 509 107 108 101'
       score = 'flux'
       name = 'neutron_flux'
       estimator = 'tracklength'
@@ -297,9 +295,18 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
   []
   [k]
     type = KEigenvalue
+    value_type = 'combined'
+    output = 'mean'
   []
   [k_std_dev]
-    type = KStandardDeviation
+    type = KEigenvalue
+    value_type = 'combined'
+    output = 'std_dev'
+  []
+  [k_rel_err]
+    type = KEigenvalue
+    value_type = 'combined'
+    output = 'rel_err'
   []
   [min_power]
     type = ElementExtremeValue
