@@ -246,8 +246,10 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
   type = Transient
   nl_abs_tol = 5e-6
   nl_rel_tol = 5e-6
-  petsc_options_value = 'hypre boomeramg'
-  petsc_options_iname = '-pc_type -pc_hypre_type'
+  # use a block Jacobi PC for thread invariant behavior
+  l_max_its = 50 # prevent unnecessary linear iterations that come with a weaker PC
+  petsc_options_value = ''
+  petsc_options_iname = ''
   dtmin = 0.003125
 
   [TimeStepper]
