@@ -350,6 +350,7 @@ def main(
     inactive_batches,
     active_batches,
 ):
+    units.convert_specs_to_openmc_units()
     model = sixth_core_mutliphysics_model(
         drum_rotation,
         n_act_axial,
@@ -367,7 +368,6 @@ if __name__ == "__main__":
         raise ValueError(
             "You supplied a drum rotation outside the range [0,180], which is not allowed"
         )
-    units.convert_specs_to_openmc_units()
     main(
         args.drum_rotation,
         args.n_act_axial,
