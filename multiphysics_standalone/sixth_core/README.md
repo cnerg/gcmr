@@ -13,7 +13,7 @@ This simulation runs coupled OpenMC Monte Carlo neutron transport, MOOSE Heat Tr
 
 ### Multiphysics Coupling Diagrams
 The diagrams below show which apps compute which quantities and how they are transferred to the other apps
-<center><img src="../robin_solid_dirichlet_fluid.png" width="536" height="400"></center>
+<img src="../robin_solid_dirichlet_fluid.png" width="536" height="400">
 
 ## MOOSE-THM only
 This simulation runs coupled MOOSE Heat Transfer Module heat conduction and THM 1D fluid flow. It assumes a uniform neutron source in each fuel element and is a good sanity check that the coupling without neutronics produces something that makes sense. In general, it is important to make sure the thermal-fluids coupling is working before adding in neutronics. This simulation will run much more quickly than the above and is a good verification step. 

@@ -234,7 +234,7 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
   temperature_variables = 'solid_temp; thm_temp'
   temperature_blocks = '@{SOLID_BLOCKS}; @{FLUID_BLOCKS}'
   density_blocks = '@{FLUID_BLOCKS}'
-  lowest_cell_level = '1' # feedback on first level (level 0 is lattice, so we want cells within)
+  lowest_cell_level = '2' # cells in individual assemblies (level 0 cell inside core cyl and xplanes, level 1 core level hex lattice, level 2 individual assembly cells)
   source_rate_normalization = 'heating_local' # normalization for flux tally
 
   relaxation = robbins_monro

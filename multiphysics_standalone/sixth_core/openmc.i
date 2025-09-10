@@ -87,7 +87,7 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
   [set_thm_temp_to_inlet]
     type = ConstantIC
     variable = 'thm_temp'
-    block = '101'
+    block = '101 601'
     value = ${inlet_T}
   []
   [heat_source]
@@ -219,7 +219,9 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
 []
 
 [Problem]
-  type = OpenMCCellAverageProblem
+  type = OpenMCCellAverageProblemqq 
+  check_identical_cell_fills = true # turn on to make sure the below is valid
+  identical_cell_fills =  '2 502' #  fuel blocks filled with identical cells (TRISO lattice)
 
   # neutronics
   particles = '50000'
@@ -230,13 +232,13 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
 
   # coupling variables
   temperature_variables = 'solid_temp; thm_temp'
-  temperature_blocks = '1 2 502 3 503 4 504 5 6 7 507 8 508 9 509 107 108; 101'
-  density_blocks = '101'
-  lowest_cell_level = '1' # feedback on first level (level 0 is lattice, so we want cells within)
+  temperature_blocks = '1 2 502 3 503 4 504 5 6 7 507 8 508 9 509 107 108; 101 601'
+  density_blocks = '101 601'
+  lowest_cell_level = '2' # cells in individual assemblies (level 0 cell inside core cyl and xplanes, level 1 core level hex lattice, level 2 individual assembly cells)
   source_rate_normalization = 'heating_local' # normalization for flux tally
 
   relaxation = robbins_monro
-
+  verbose = true
   [Filters]
     [simple_groups]
       type = EnergyFilter
@@ -254,7 +256,7 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
     []
     [flux]
       type = CellTally
-      block = '1 2 502 3 503 4 504 5 6 7 507 8 508 9 509 107 108 101'
+      block = '1 2 502 3 503 4 504 5 6 7 507 8 508 9 509 107 108 101 601'
       score = 'flux'
       name = 'neutron_flux'
       estimator = 'tracklength'

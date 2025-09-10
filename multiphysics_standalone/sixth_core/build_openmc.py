@@ -61,7 +61,7 @@ def build_mesh_file(
 def main(n_particles, n_inactive, n_active):
 
     blocks = {
-        "fluid": "101",
+        "fluid": "101 601",
         "solid": "1 2 502 3 503 4 504 5 6 7 507 8 508 9 509 107 108",
     }
     openmc_lines = build_mesh_file(
