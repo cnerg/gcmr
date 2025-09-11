@@ -219,9 +219,7 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
 []
 
 [Problem]
-  type = OpenMCCellAverageProblemqq 
-  check_identical_cell_fills = true # turn on to make sure the below is valid
-  identical_cell_fills =  '2 502' #  fuel blocks filled with identical cells (TRISO lattice)
+  type = OpenMCCellAverageProblem
 
   # neutronics
   particles = '50000'
