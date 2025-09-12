@@ -104,7 +104,9 @@ def assign_univs_in_sixth_core_ring_list(start_idx_ring_univ_list_tuples):
     ring_list = []
     for start_idx, ring, sixth_core_univ_list in start_idx_ring_univ_list_tuples:
         for loop_idx, univ in enumerate(sixth_core_univ_list):
-            ring[start_idx + loop_idx] = univ
+            ring[start_idx + loop_idx] = univ.clone(
+                clone_materials=True, clone_regions=False
+            )
         ring_list.append(ring)
     ring_list.reverse()  # openmc requires the outermost ring to be specified first
     return ring_list
@@ -350,6 +352,7 @@ def main(
     inactive_batches,
     active_batches,
 ):
+    units.convert_specs_to_openmc_units()
     model = sixth_core_mutliphysics_model(
         drum_rotation,
         n_act_axial,
@@ -367,7 +370,6 @@ if __name__ == "__main__":
         raise ValueError(
             "You supplied a drum rotation outside the range [0,180], which is not allowed"
         )
-    units.convert_specs_to_openmc_units()
     main(
         args.drum_rotation,
         args.n_act_axial,

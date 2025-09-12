@@ -111,7 +111,7 @@
                          -1 2 2 2 2 -1'
     outputs = none
   []
-  [shift_in_plane]
+  [shift_in_plane] # NOTE IF MOOSE FIXES THE INHERENET 30, USE 90 INSTEAD OF 120 (see cnerg/gcmr#53 for details)
     type = TransformedPositions
     base_positions = 'full_core_pattern'
     transform = ROTATE_XYZ
