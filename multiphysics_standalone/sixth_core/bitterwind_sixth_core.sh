@@ -16,4 +16,4 @@ module load use.moose cardinal-openmpi
 JOB_DIR=${PWD}
 export APPTAINERENV_OPENMC_CROSS_SECTIONS=~/cross_sections/endfb-viii.0-hdf5/cross_sections.xml
 
-mpiexec -np ${SLURM_NNODES} cardinal-opt -i ${JOB_DIR}/openmc.i --n-threads=${SLURM_NTASKS_PER_NODE}
+mpiexec -np ${SLURM_NNODES} cardinal-opt -i ${JOB_DIR}/openmc.i --n-threads=${SLURM_CPUS_PER_TASK}

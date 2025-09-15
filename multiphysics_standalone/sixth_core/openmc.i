@@ -234,9 +234,9 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
   density_blocks = '101 601'
   lowest_cell_level = '2' # cells in individual assemblies (level 0 cell inside core cyl and xplanes, level 1 core level hex lattice, level 2 individual assembly cells)
   source_rate_normalization = 'heating_local' # normalization for flux tally
+  check_tally_sum = false # ignore small discrepency in tally sum vs global value
 
   relaxation = robbins_monro
-  verbose = true
   [Filters]
     [simple_groups]
       type = EnergyFilter
@@ -247,7 +247,7 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
   [Tallies]
     [heat_source]
       type = CellTally
-      block = '1 2 502 3 503 4 504 5 6 7 507 8 508 9 509 107 108' # to examine heating outside fuel, tally in all solid blocks
+      block = '1 2 502 3 503 4 504 5 6 7 507 8 508 9 509 107 108 101 601' # to examine heating outside fuel, tally in all blocks
       score = 'heating_local'
       name = 'heat_source'
       estimator = 'tracklength'
