@@ -7,6 +7,7 @@ from argparse import ArgumentParser
 
 from make_multiphysics_assembly import make_assembly_cells, create_gcmr_materials
 import convert_specs_to_openmc_units as units
+import assemblies
 
 
 def control_drum_universe(
@@ -150,7 +151,7 @@ def sixth_core_mutliphysics_model(
     material_dict = create_gcmr_materials()
 
     assemblies = [
-        "central",
+        "inner_xp_gp",
         "inner",
         "inner_xp",
         "inner_gp",
@@ -202,7 +203,7 @@ def sixth_core_mutliphysics_model(
 
     # (start_idx, dummy_ring_list, sixth_core_univ_list) tuples
     start_idx_ring_univ_list_tuples = [
-        (0, dummy_rings[0], [assembly_univ_dict["central"]]),
+        (0, dummy_rings[0], [assembly_univ_dict["inner_xp_gp"]]),
         (1, dummy_rings[1], [assembly_univ_dict["inner"]]),
         (1, dummy_rings[2], [assembly_univ_dict["inner_gp"], assembly_univ_dict["inner"], assembly_univ_dict["inner_xp"]]),
         (2, dummy_rings[3], [assembly_univ_dict["middle"]] * 3),

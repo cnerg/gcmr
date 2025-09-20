@@ -7,6 +7,7 @@ from argparse import ArgumentParser
 from pathlib import Path
 
 import convert_specs_to_openmc_units as units
+import assemblies
 
 
 def make_assembly_cells(
@@ -555,16 +556,7 @@ def build_reflector_ring_lists(assembly, lower_upper, univ_dict):
     list of lists of openmc.Universe(s)
         the length of each list in the list depends on the corresponding ring
     """
-    if assembly not in [
-        "central",
-        "inner",
-        "inner_xp",
-        "inner_gp",
-        "middle",
-        "middle_xp",
-        "middle_gp",
-        "outer",
-    ]:
+    if assembly not in assemblies.valid_assemblies:
         raise ValueError(f"The specified assembly {assembly} is not a valid choice")
     if lower_upper not in ["lower", "upper"]:
         raise ValueError(f"Provided {lower_upper} and it was not lower or upper")
@@ -611,16 +603,7 @@ def build_core_ring_lists(assembly, univ_dict):
     list of lists of openmc.Universe(s)
         the length of each list in the list depends on the corresponding ring
     """
-    if assembly not in [
-        "central",
-        "inner",
-        "inner_xp",
-        "inner_gp",
-        "middle",
-        "middle_xp",
-        "middle_gp",
-        "outer",
-    ]:
+    if assembly not in assemblies.valid_assemblies:
         raise ValueError(f"The specified assembly {assembly} is not a valid choice")
     valid_univ_keys = [
         "control_rod_He",
@@ -644,8 +627,8 @@ def build_core_ring_lists(assembly, univ_dict):
     graphite_universe = univ_dict["graphite"]
     # fmt: off
     # grab the correct central / corner based on assembly
-    central_ring = [control_rod_He_universe] if assembly in ["middle","middle_xp","middle_gp"] else [coolant_universe] 
-    ring_5_corner = poison_universe if assembly in ["inner","inner_xp","inner_gp"] else fuel_universe
+    central_ring = [control_rod_He_universe] if "middle" in assembly else [coolant_universe] 
+    ring_5_corner = poison_universe if "inner" in assembly else fuel_universe
     # ring lists
     ring_1 = multiphysics_ring_list([(fuel_universe, False)] * 6, ring=1)
     ring_2 = multiphysics_ring_list([(poison_universe, False), (coolant_universe, True)] * 6, ring=2)
@@ -664,6 +647,7 @@ def build_core_ring_lists(assembly, univ_dict):
         [10, 11, 13, 14, 16, 17],
         [13, 15, 17, 19, 21, 23],
         [17, 18, 20, 22, 23, 25, 27, 28],
+        [],
     ]
     xp_replacer_indices.reverse()
     # gp
@@ -674,27 +658,17 @@ def build_core_ring_lists(assembly, univ_dict):
         [1, 2, 4, 5, 16, 17],
         [1, 3, 5, 7, 21, 23],
         [0, 2, 3, 5, 7, 8, 27, 28],
+        [],
     ]
     gp_replacer_indices.reverse()
 
-    print(f"xp {xp_replacer_indices}")
-    print(f"gp {gp_replacer_indices}")
-
     # replace universes across from x-plane
-    if assembly[-2:] == "xp":
+    if "xp" in assembly:
         univ_list = replace_fuel_in_univ_list(
             univ_list, xp_replacer_indices, graphite_universe
         )
     # replace universes across general plane
-    if assembly[-2:] == "gp":
-        univ_list = replace_fuel_in_univ_list(
-            univ_list, gp_replacer_indices, graphite_universe
-        )
-    # replace unvierses across both planes by calling both replacement functions
-    if assembly == "central":
-        univ_list = replace_fuel_in_univ_list(
-            univ_list, xp_replacer_indices, graphite_universe
-        )
+    if "gp" in assembly:
         univ_list = replace_fuel_in_univ_list(
             univ_list, gp_replacer_indices, graphite_universe
         )
@@ -974,21 +948,9 @@ def create_gcmr_settings(
 
 
 def build_parser():
-    valid_assemblies = [
-        "central",
-        "inner",
-        "inner_xp",
-        "inner_gp",
-        "middle",
-        "middle_xp",
-        "middle_gp",
-        "outer",
-        "outer_xp",
-        "outer_gp",
-    ]
-
     parser = ArgumentParser()
     current_assembly = Path.cwd().stem
+    valid_assemblies = assemblies.valid_assemblies
     if current_assembly not in valid_assemblies:
         current_assembly = None
     parser.add_argument(
