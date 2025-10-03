@@ -639,27 +639,23 @@ def build_core_ring_lists(assembly, univ_dict):
     # fmt: on
     univ_list = [graphite_ring, ring_5, ring_4, ring_3, ring_2, ring_1, central_ring]
 
-    # xp
-    xp_replacer_indices = [
-        [],
-        [4, 5],
-        [],
-        [10, 11, 13, 14, 16, 17],
-        [13, 15, 17, 19, 21, 23],
-        [17, 18, 20, 22, 23, 25, 27, 28],
-        [],
-    ]
+    num_rings = 7
+    xp_replacer_indices = [[]] * num_rings
+    gp_replacer_indices = [[]] * num_rings
+
+    for ring_idx in range(num_rings - 1):
+        num_positions = ring_idx * 6
+        # the second half of the positions
+        xp_replacer_indices[ring_idx] = list(
+            range(num_positions // 2 + 1, num_positions)
+        )
+        # for gp, shift back to 0 and then further by the ring_idx
+        ring_shift = num_positions // 2 + ring_idx
+        gp_replacer_indices[ring_idx] = [
+            (idx - ring_shift) % num_positions for idx in xp_replacer_indices[ring_idx]
+        ]
+
     xp_replacer_indices.reverse()
-    # gp
-    gp_replacer_indices = [
-        [],
-        [0, 1],
-        [],
-        [1, 2, 4, 5, 16, 17],
-        [1, 3, 5, 7, 21, 23],
-        [0, 2, 3, 5, 7, 8, 27, 28],
-        [],
-    ]
     gp_replacer_indices.reverse()
 
     # replace universes across from x-plane
@@ -687,8 +683,8 @@ def replace_fuel_in_univ_list(univ_list, replacer_indices, replacement_univ):
             f"You've attempted to pass {replacement_univ} which is not of type openmc.Universe. Please pass a universe instead."
         )
     for ring_idx, ring in enumerate(univ_list):
-        for remove_idx in replacer_indices[ring_idx]:
-            ring[remove_idx] = replacement_univ
+        for replace_idx in replacer_indices[ring_idx]:
+            ring[replace_idx] = replacement_univ
 
     return univ_list
 

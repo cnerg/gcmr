@@ -150,18 +150,8 @@ def sixth_core_mutliphysics_model(
     z_max = openmc.ZPlane(z0=top_refl_high, boundary_type="vacuum")
     material_dict = create_gcmr_materials()
 
-    assemblies = [
-        "inner_xp_gp",
-        "inner",
-        "inner_xp",
-        "inner_gp",
-        "middle",
-        "middle_xp",
-        "middle_gp",
-        "outer",
-    ]
     assembly_univ_dict = {}
-    for assembly in assemblies:
+    for assembly in assemblies.valid_assemblies:
         lower_refl_cell, core_cell, upper_refl_cell = make_assembly_cells(
             assembly,
             "transmission",
