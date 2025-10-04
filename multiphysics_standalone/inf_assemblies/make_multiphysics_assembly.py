@@ -7,6 +7,7 @@ from argparse import ArgumentParser
 from pathlib import Path
 
 import convert_specs_to_openmc_units as units
+import assemblies
 
 
 def make_assembly_cells(
@@ -20,7 +21,23 @@ def make_assembly_cells(
     z_top_refl_high,
     y_align=True,
 ):
-    """ """
+    """
+    Parameters
+    ----------
+    assembly : str, the name of the assembly to build
+    hex_prism_bc : str, the boundary condition for the hexagonal prism bounding the assembly
+    n_act_axial : int, number of axial layers in the core
+    n_refl_axial: int, number of axial layers in the reflector
+    z_bottom_refl_low : float, base coordinate of the reactor
+    z_graphite_low: float, height of the lower reflector
+    z_graphite_high: float, height of the core
+    z_top_refl_high: float, height of hte upper reflector
+    y_align=True: bool, whether to rotate the cells for y-flow
+
+    Returns
+    -------
+    openmc.Cell, openmc.Cell, openmc.Cell : an openmc.Cell containing the lower, core, and upper lattices
+    """
     # region boundaries: | lower reflector | core | upper reflector |
     # system bounding planes (need to duplicate interface planes to prevent
     # the same surface being assigned different IDS and create define valid geometry)
@@ -345,6 +362,7 @@ def assembly_multiphysics_model(
     inactive_batches,
     active_batches,
 ):
+    """ """
     model = openmc.Model()
 
     lower_refl_cell, core_cell, upper_refl_cell = make_assembly_cells(
@@ -393,7 +411,7 @@ def create_and_pack_spheres_into_lattice(
     background_mat : the material found outside the spheres in the region
 
     Returns
-    _______
+    -------
     lattice : an openmc.RectLattice containing the spherical particle universes at the randomly generated positions
     N_spheres : the number spheres in the lattice
 
@@ -465,7 +483,7 @@ def multiphysics_ring_list(univ_clone_tuple_list, ring):
     ring: integer specifying which ring a list is being created for
 
     Returns
-    _______
+    -------
     list of openmc.Universe objects
     """
     if not isinstance(ring, int) or ring < 1:
@@ -503,7 +521,7 @@ def create_compact_universe(tuple_list=[]):
     tuple_list : list of (region, fill, temp) tuples
 
     Returns
-    _______
+    -------
     openmc.Universe object
     """
     if len(tuple_list) == 0 or any(len(tup) != 3 for tup in tuple_list):
@@ -534,11 +552,11 @@ def build_reflector_ring_lists(assembly, lower_upper, univ_dict):
         a dictionary of valid universes included in the ring lists keyed by universe type
 
     Returns
+    ----------
     list of lists of openmc.Universe(s)
         the length of each list in the list depends on the corresponding ring
-    ----------
     """
-    if assembly not in ["inner", "middle", "outer"]:
+    if assembly not in assemblies.valid_assemblies:
         raise ValueError(f"The specified assembly {assembly} is not a valid choice")
     if lower_upper not in ["lower", "upper"]:
         raise ValueError(f"Provided {lower_upper} and it was not lower or upper")
@@ -581,11 +599,11 @@ def build_core_ring_lists(assembly, univ_dict):
         a dictionary of valid universes included in the ring lists keyed by universe type
 
     Returns
+    ----------
     list of lists of openmc.Universe(s)
         the length of each list in the list depends on the corresponding ring
-    ----------
     """
-    if assembly not in ["inner", "middle", "outer"]:
+    if assembly not in assemblies.valid_assemblies:
         raise ValueError(f"The specified assembly {assembly} is not a valid choice")
     valid_univ_keys = [
         "control_rod_He",
@@ -609,18 +627,66 @@ def build_core_ring_lists(assembly, univ_dict):
     graphite_universe = univ_dict["graphite"]
     # fmt: off
     # grab the correct central / corner based on assembly
-    central_ring = [control_rod_He_universe] if assembly == "middle" else [coolant_universe] 
-    ring_5_corner = poison_universe if assembly == "inner" else fuel_universe
+    central_ring = [control_rod_He_universe] if "middle" in assembly else [coolant_universe] 
+    ring_5_corner = poison_universe if "inner" in assembly else fuel_universe
     # ring lists
     ring_1 = multiphysics_ring_list([(fuel_universe, False)] * 6, ring=1)
     ring_2 = multiphysics_ring_list([(poison_universe, False), (coolant_universe, True)] * 6, ring=2)
     ring_3 = multiphysics_ring_list([(coolant_universe, True), (fuel_universe, False), (fuel_universe, False)] * 6, ring=3)
     ring_4 = multiphysics_ring_list([(moderator_universe, False), (fuel_universe, False), (coolant_universe, True), (fuel_universe, False)] * 6, ring=4)
-    ring_5 = multiphysics_ring_list([(ring_5_corner, False), (coolant_universe, True), (fuel_universe,False), (fuel_universe,False), (coolant_universe,True)] * 6, ring=5)
+    ring_5 = multiphysics_ring_list([(ring_5_corner, False), (coolant_universe, True), (fuel_universe, False), (fuel_universe, False), (coolant_universe,True)] * 6, ring=5)
     graphite_ring = multiphysics_ring_list([(graphite_universe, False)] * 36, ring=6)
     # fmt: on
+    univ_list = [graphite_ring, ring_5, ring_4, ring_3, ring_2, ring_1, central_ring]
 
-    return [graphite_ring, ring_5, ring_4, ring_3, ring_2, ring_1, central_ring]
+    num_rings = 7
+    xp_replacer_indices = [[]] * num_rings
+    gp_replacer_indices = [[]] * num_rings
+
+    for ring_idx in range(num_rings - 1):
+        num_positions = ring_idx * 6
+        # the second half of the positions
+        xp_replacer_indices[ring_idx] = list(
+            range(num_positions // 2 + 1, num_positions)
+        )
+        # for gp, shift back to 0 and then further by the ring_idx
+        ring_shift = num_positions // 2 + ring_idx
+        gp_replacer_indices[ring_idx] = [
+            (idx - ring_shift) % num_positions for idx in xp_replacer_indices[ring_idx]
+        ]
+
+    xp_replacer_indices.reverse()
+    gp_replacer_indices.reverse()
+
+    # replace universes across from x-plane
+    if "xp" in assembly:
+        univ_list = replace_fuel_in_univ_list(
+            univ_list, xp_replacer_indices, graphite_universe
+        )
+    # replace universes across general plane
+    if "gp" in assembly:
+        univ_list = replace_fuel_in_univ_list(
+            univ_list, gp_replacer_indices, graphite_universe
+        )
+
+    return univ_list
+
+
+def replace_fuel_in_univ_list(univ_list, replacer_indices, replacement_univ):
+    """
+    Replaces univereses with replacement_univ in the univ_list given a list of
+    universe lists (for a hexagonal lattice), indices to replace in each list
+    and a replacement universe.
+    """
+    if type(replacement_univ) is not type(openmc.Universe()):
+        raise TypeError(
+            f"You've attempted to pass {replacement_univ} which is not of type openmc.Universe. Please pass a universe instead."
+        )
+    for ring_idx, ring in enumerate(univ_list):
+        for replace_idx in replacer_indices[ring_idx]:
+            ring[replace_idx] = replacement_univ
+
+    return univ_list
 
 
 def coolant_temp(t_in, t_out, l, z):
@@ -878,10 +944,9 @@ def create_gcmr_settings(
 
 
 def build_parser():
-    valid_assemblies = ["inner", "middle", "outer"]
-
     parser = ArgumentParser()
     current_assembly = Path.cwd().stem
+    valid_assemblies = assemblies.valid_assemblies
     if current_assembly not in valid_assemblies:
         current_assembly = None
     parser.add_argument(

@@ -7,6 +7,7 @@ from argparse import ArgumentParser
 
 from make_multiphysics_assembly import make_assembly_cells, create_gcmr_materials
 import convert_specs_to_openmc_units as units
+import assemblies
 
 
 def control_drum_universe(
@@ -150,7 +151,7 @@ def sixth_core_mutliphysics_model(
     material_dict = create_gcmr_materials()
 
     assembly_univ_dict = {}
-    for assembly in ["inner", "middle", "outer"]:
+    for assembly in assemblies.valid_assemblies:
         lower_refl_cell, core_cell, upper_refl_cell = make_assembly_cells(
             assembly,
             "transmission",
@@ -160,7 +161,7 @@ def sixth_core_mutliphysics_model(
             graphite_low,
             graphite_high,
             top_refl_high,
-            y_align = False
+            y_align=False,
         )
         # outside_assembly_graphite = +hex_prism
         assembly_univ_dict[assembly] = openmc.Universe(
@@ -178,9 +179,11 @@ def sixth_core_mutliphysics_model(
     )
     # make 2D hex lattice for core to allow for assembly discretization to be independent from other assemblies, drums, etc
     core_hex_lattice = openmc.HexLattice(name="core_lattice")
-    core_hex_lattice.center = (0.0,0.0)
+    core_hex_lattice.center = (0.0, 0.0)
     core_hex_lattice.orientation = "x"  # TODO switch orientation when bug is fixed
-    core_hex_lattice.pitch = (specs.lattice_flat_to_flat,) # make axial pitch entire height of core
+    core_hex_lattice.pitch = (
+        specs.lattice_flat_to_flat,
+    )  # make axial pitch entire height of core
     core_hex_lattice.outer = reflector_univ
 
     # Initialize lists to correct size using the reflector universe as a placeholder
@@ -190,11 +193,11 @@ def sixth_core_mutliphysics_model(
 
     # (start_idx, dummy_ring_list, sixth_core_univ_list) tuples
     start_idx_ring_univ_list_tuples = [
-        (0, dummy_rings[0], [assembly_univ_dict["inner"]]),
+        (0, dummy_rings[0], [assembly_univ_dict["inner_xp_gp"]]),
         (1, dummy_rings[1], [assembly_univ_dict["inner"]]),
-        (1, dummy_rings[2], [assembly_univ_dict["inner"]] * 3),
+        (1, dummy_rings[2], [assembly_univ_dict["inner_gp"], assembly_univ_dict["inner"], assembly_univ_dict["inner_xp"]]),
         (2, dummy_rings[3], [assembly_univ_dict["middle"]] * 3),
-        (2, dummy_rings[4], ([assembly_univ_dict["middle"]] * 2 + [assembly_univ_dict["outer"]] + [assembly_univ_dict["middle"]] * 2)),
+        (2, dummy_rings[4], ([assembly_univ_dict["middle_gp"], assembly_univ_dict["middle"]] + [assembly_univ_dict["outer"]] + [assembly_univ_dict["middle"],assembly_univ_dict["middle_xp"] ] )),
         (3, dummy_rings[5], ([assembly_univ_dict["outer"]] * 2 + [one_drum] + [assembly_univ_dict["outer"]] * 2)),
         (3, dummy_rings[6], ([two_drum] + [reflector_univ] * 5 + [noon_drum])),
         (4, dummy_rings[7], [reflector_univ] * 7),
