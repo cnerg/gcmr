@@ -16,6 +16,7 @@ buffer_poison_fraction = ${fparse (buffer_poison_radius^3 - Gd2O3_poison_radius^
 PyC_poison_fraction = ${fparse (PyC_poison_radius^3 - buffer_poison_radius^3)/PyC_poison_radius^3}
 
 n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
+sixth_core_power =  ${fparse full_core_power/6}
 
 [Mesh]
   type = FileMesh
@@ -31,7 +32,7 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
   [power_density_IC]
     type = ConstantIC
     variable = power_density
-    value = '${fparse full_core_power/(n_fuel_compacts * pi * fuel_compact_radius * fuel_compact_radius * active_height * 6 )}' # one sixth full core power density
+    value = '${fparse sixth_core_power/(n_fuel_compacts * pi * fuel_compact_radius * fuel_compact_radius * active_height * 6 )}' # one sixth full core power density
     block = 'fuel fuel_tri'
   []
   [temp_IC]

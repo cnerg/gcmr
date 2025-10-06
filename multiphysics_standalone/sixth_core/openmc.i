@@ -4,6 +4,7 @@
 num_layers_for_THM = ${fparse 2*n_refl_layers + n_active_layers} # 1-to-1 conformal
 total_height =  ${fparse 2*refl_height + active_height}
 n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
+sixth_core_power =  ${fparse full_core_power/6}
 
 [Mesh]
   # mesh mirror for sending and receiving data from other apps
@@ -94,7 +95,7 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
     type = ConstantIC
     variable = 'heat_source'
     block = 'fuel fuel_tri'
-    value = ${fparse assembly_power/(n_fuel_compacts * pi * fuel_compact_radius * fuel_compact_radius * active_height)}
+    value = ${fparse sixth_core_power/(n_fuel_compacts * pi * fuel_compact_radius * fuel_compact_radius * active_height)} # sixth core
   []
 []
 
@@ -225,7 +226,7 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
   particles = '50000'
   inactive_batches = '50'
   batches = '150'
-  power = '${assembly_power}'
+  power = '${sixth_core_power}'
   scaling = '100' # conversion ratio of OpenMC units to MOOSE units (cm/m)
 
   # coupling variables
