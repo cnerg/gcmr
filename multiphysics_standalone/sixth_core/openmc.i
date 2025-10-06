@@ -95,7 +95,7 @@ sixth_core_power =  ${fparse full_core_power/6}
     type = ConstantIC
     variable = 'heat_source'
     block = 'fuel fuel_tri'
-    value = ${fparse (assembly_power/6)/(n_fuel_compacts * pi * fuel_compact_radius * fuel_compact_radius * active_height)} # sixth core
+    value = ${fparse sixth_core_power/(n_fuel_compacts * pi * fuel_compact_radius * fuel_compact_radius * active_height)} # sixth core
   []
 []
 
