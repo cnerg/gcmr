@@ -105,9 +105,7 @@ def assign_univs_in_sixth_core_ring_list(start_idx_ring_univ_list_tuples):
     ring_list = []
     for start_idx, ring, sixth_core_univ_list in start_idx_ring_univ_list_tuples:
         for loop_idx, univ in enumerate(sixth_core_univ_list):
-            ring[start_idx + loop_idx] = univ.clone(
-                clone_materials=True, clone_regions=False
-            )
+            ring[start_idx + loop_idx] = univ
         ring_list.append(ring)
     ring_list.reverse()  # openmc requires the outermost ring to be specified first
     return ring_list
@@ -228,7 +226,7 @@ def sixth_core_mutliphysics_model(
         -90.0,
         0.0,
         0.0,
-    )  # rotate the actual hex lattice to be y-aligned, then rotate 180 degrees about the y axis to put the noon drum at noon
+    )  # rotate the actual hex lattice to be y-aligned
     geometry = openmc.Geometry([reactor_cell])
     model.geometry = geometry
 
