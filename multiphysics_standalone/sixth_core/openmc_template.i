@@ -232,7 +232,6 @@ sixth_core_power =  ${fparse full_core_power/6}
   # coupling variables
   temperature_variables = 'solid_temp; thm_temp'
   temperature_blocks = '@{SOLID_BLOCKS}; @{FLUID_BLOCKS}'
-  density_variables = 'coolant_dens'
   density_blocks = '@{FLUID_BLOCKS}'
   lowest_cell_level = '2' # cells in individual assemblies (level 0 cell inside core cyl and xplanes, level 1 core level hex lattice, level 2 individual assembly cells)
   source_rate_normalization = 'heating_local' # normalization for flux tally
@@ -310,19 +309,19 @@ sixth_core_power =  ${fparse full_core_power/6}
     value_type = 'combined'
     output = 'rel_err'
   []
-  [min_power]
+  [min_fuel_power]
     type = ElementExtremeValue
     variable = heat_source
     value_type = min
     block = 'fuel fuel_tri'
   []
-  [max_power]
+  [max_fuel_power]
     type = ElementExtremeValue
     variable = heat_source
     value_type = max
     block = 'fuel fuel_tri'
   []
-  [y_location_of_max_power]
+  [y_location_of_max_fuel_power]
     type = ElementExtremeValue
     proxy_variable = heat_source
     variable = y
