@@ -232,12 +232,14 @@ sixth_core_power =  ${fparse full_core_power/6}
   # coupling variables
   temperature_variables = 'solid_temp; thm_temp'
   temperature_blocks = '1 2 502 3 503 4 504 5 6 7 507 8 508 9 509 107 108; 101 601'
+  density_variables = 'coolant_dens'
   density_blocks = '101 601'
   lowest_cell_level = '2' # cells in individual assemblies (level 0 cell inside core cyl and xplanes, level 1 core level hex lattice, level 2 individual assembly cells)
   source_rate_normalization = 'heating_local' # normalization for flux tally
   check_tally_sum = false # ignore small discrepency in tally sum vs global value
 
   relaxation = robbins_monro
+  identical_cell_fills = '2 502' # fuel blocks filled with identical cells (TRISO lattice)
   [Filters]
     [simple_groups]
       type = EnergyFilter
