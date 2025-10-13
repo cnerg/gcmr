@@ -218,7 +218,7 @@ def make_assembly_cells(
         coolant_universe = create_compact_universe(
             [
                 (-coolant_cyl, material_dict["Coolant"], T_coolant_mid, coolant_density(T_coolant_mid)),
-                (+coolant_cyl, material_dict["Graphite"], T_coolant_mid, coolant_density(T_coolant_mid)),
+                (+coolant_cyl, material_dict["Graphite"], T_coolant_mid, None),
             ]
         )
         graphite_universe = create_compact_universe(
@@ -265,7 +265,7 @@ def make_assembly_cells(
         coolant_universe = create_compact_universe(
             [
                 (-coolant_cyl, material_dict["Coolant"], specs.outlet_T, coolant_density(specs.outlet_T)),
-                (+coolant_cyl, material_dict["Reflector"], specs.outlet_T, coolant_density(specs.outlet_T)),
+                (+coolant_cyl, material_dict["Reflector"], specs.outlet_T, None),
             ]
         )
         upper_control_rod_universe = create_compact_universe(
@@ -458,17 +458,18 @@ def create_and_pack_spheres_into_lattice(
     return lattice, N_spheres
 
 
-def multiphysics_ring_list(univ_clone_tuple_list, ring):
+def multiphysics_ring_list(univ_list, ring):
     """
-    This function accepts a list of tuples where the first entry is an openmc.Universe object and the second is a boolean whether or not to clone this universe before adding it to the list for a given ring.
+    This function accepts a list of openmc.Universe(s) that should populate the openmc.HexLattice.universes variable
+
     Parameters
     ----------
-    univ_clone_tuple_list : list of (openmc.Universe, clone) tuples
+    univ_list : list of openmc.Universe(s)
     ring: integer specifying which ring a list is being created for
 
     Returns
     -------
-    list of openmc.Universe objects
+    ring_list : list of openmc.Universe objects
     """
     if not isinstance(ring, int) or ring < 1:
         raise ValueError("The ring number must be an integer one or greater.")
@@ -477,16 +478,13 @@ def multiphysics_ring_list(univ_clone_tuple_list, ring):
     num_univs = ring * 6
     ring_list = []
 
-    if len(univ_clone_tuple_list) != num_univs:
+    if len(univ_list) != num_univs:
         raise ValueError(
-            f"The number of universes supplied for the given ring number (ring {ring}) is incorrect. It should be {num_univs} however {len(univ_clone_tuple_list)} were supplied"
+            f"The number of universes supplied for the given ring number (ring {ring}) is incorrect. It should be {num_univs} however {len(univ_list)} were supplied"
         )
 
-    for univ, clone in univ_clone_tuple_list:
-        if clone:
-            ring_list.append(univ.clone())
-        else:
-            ring_list.append(univ)
+    for univ in univ_list:
+        ring_list.append(univ)
 
     return ring_list
 
@@ -562,12 +560,12 @@ def build_reflector_ring_lists(assembly, lower_upper, univ_dict):
 
     # fmt: off
     central_ring = [control_rod_universe if lower_upper == "upper" else reflector_universe] if assembly == "middle" else [coolant_universe]
-    ring_1 = multiphysics_ring_list([(reflector_universe, False)] * 6, ring=1)
-    ring_2 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, False)] * 6, ring=2)
-    ring_3 = multiphysics_ring_list([(coolant_universe, False), (reflector_universe, False), (reflector_universe, False)] * 6, ring=3)
-    ring_4 = multiphysics_ring_list([(reflector_universe, False), (reflector_universe, False), (coolant_universe, False), (reflector_universe, False)] * 6, ring=4)
-    ring_5 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, False), (reflector_universe, False), (reflector_universe, False), (coolant_universe, False)] * 6, ring=5)
-    BeO_ring = multiphysics_ring_list([(reflector_universe, False)] * 36, ring=6)
+    ring_1 = multiphysics_ring_list([reflector_universe] * 6, ring=1)
+    ring_2 = multiphysics_ring_list([reflector_universe, coolant_universe] * 6, ring=2)
+    ring_3 = multiphysics_ring_list([coolant_universe, reflector_universe, reflector_universe] * 6, ring=3)
+    ring_4 = multiphysics_ring_list([reflector_universe, reflector_universe, coolant_universe, reflector_universe] * 6, ring=4)
+    ring_5 = multiphysics_ring_list([reflector_universe, coolant_universe, reflector_universe, reflector_universe, coolant_universe] * 6, ring=5)
+    BeO_ring = multiphysics_ring_list([reflector_universe] * 36, ring=6)
     # fmt: on
 
     return [BeO_ring, ring_5, ring_4, ring_3, ring_2, ring_1, central_ring]
@@ -617,13 +615,12 @@ def build_core_ring_lists(assembly, univ_dict):
     central_ring = [control_rod_He_universe] if "middle" in assembly else [coolant_universe] 
     ring_5_corner = poison_universe if "inner" in assembly else fuel_universe
     # ring lists
-    # TODO remove cloning all together
-    ring_1 = multiphysics_ring_list([(fuel_universe, False)] * 6, ring=1)
-    ring_2 = multiphysics_ring_list([(poison_universe, False), (coolant_universe, False)] * 6, ring=2)
-    ring_3 = multiphysics_ring_list([(coolant_universe, False), (fuel_universe, False), (fuel_universe, False)] * 6, ring=3)
-    ring_4 = multiphysics_ring_list([(moderator_universe, False), (fuel_universe, False), (coolant_universe, False), (fuel_universe, False)] * 6, ring=4)
-    ring_5 = multiphysics_ring_list([(ring_5_corner, False), (coolant_universe, False), (fuel_universe, False), (fuel_universe, False), (coolant_universe, False)] * 6, ring=5)
-    graphite_ring = multiphysics_ring_list([(graphite_universe, False)] * 36, ring=6)
+    ring_1 = multiphysics_ring_list([fuel_universe] * 6, ring=1)
+    ring_2 = multiphysics_ring_list([poison_universe, coolant_universe] * 6, ring=2)
+    ring_3 = multiphysics_ring_list([coolant_universe, fuel_universe, fuel_universe] * 6, ring=3)
+    ring_4 = multiphysics_ring_list([moderator_universe, fuel_universe, coolant_universe, fuel_universe] * 6, ring=4)
+    ring_5 = multiphysics_ring_list([ring_5_corner, coolant_universe, fuel_universe, fuel_universe, coolant_universe] * 6, ring=5)
+    graphite_ring = multiphysics_ring_list([graphite_universe] * 36, ring=6)
     # fmt: on
     univ_list = [graphite_ring, ring_5, ring_4, ring_3, ring_2, ring_1, central_ring]
 
