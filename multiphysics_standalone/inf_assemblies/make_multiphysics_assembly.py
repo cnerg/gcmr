@@ -474,19 +474,21 @@ def multiphysics_ring_list(univ_list, ring):
     if not isinstance(ring, int) or ring < 1:
         raise ValueError("The ring number must be an integer one or greater.")
 
+    for univ in univ_list:
+        if not isinstance(univ, openmc.Universe):
+            raise TypeError(
+                f"One of the itens in you list {univ} is not an openmc.Universe"
+            )
+
     # rings increase length in intervals of 6
     num_univs = ring * 6
-    ring_list = []
 
     if len(univ_list) != num_univs:
         raise ValueError(
             f"The number of universes supplied for the given ring number (ring {ring}) is incorrect. It should be {num_univs} however {len(univ_list)} were supplied"
         )
 
-    for univ in univ_list:
-        ring_list.append(univ)
-
-    return ring_list
+    return univ_list
 
 
 def create_compact_universe(tuple_list=[]):
