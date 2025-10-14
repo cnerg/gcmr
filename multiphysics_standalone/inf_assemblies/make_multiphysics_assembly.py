@@ -183,6 +183,7 @@ def make_assembly_cells(
     core_lattice.center = (0.0, 0.0, z_top_refl_high / 2)
     core_lattice.outer = outer_univ_dict["core"]
 
+    T_control_He = 0.5 * (specs.inlet_T + specs.outlet_T)
     # build active core
     for core_layer in range(n_act_axial):
         # fmt:off
@@ -191,7 +192,7 @@ def make_assembly_cells(
 
         control_rod_universe = create_compact_universe(
             [
-                (-control_cyl, material_dict["control_rod_He"],  0.5 * (specs.inlet_T + specs.outlet_T), coolant_density(0.5 * (specs.inlet_T + specs.outlet_T))),
+                (-control_cyl, material_dict["control_rod_He"], T_control_He , coolant_density(T_control_He)),
                 (+control_cyl, material_dict["Graphite"], T_coolant_mid, None),
             ]
         )
@@ -236,7 +237,6 @@ def make_assembly_cells(
             "moderator": moderator_universe,
             "graphite": graphite_universe,
         }
-
         universe_list_dict["core"].append(
             build_core_ring_lists(assembly, core_univ_dict)
         )
@@ -458,7 +458,7 @@ def create_and_pack_spheres_into_lattice(
     return lattice, N_spheres
 
 
-def multiphysics_ring_list(univ_list, ring):
+def check_ring_list(univ_list, ring):
     """
     This function accepts a list of openmc.Universe(s) that should populate the openmc.HexLattice.universes variable
 
@@ -487,8 +487,6 @@ def multiphysics_ring_list(univ_list, ring):
         raise ValueError(
             f"The number of universes supplied for the given ring number (ring {ring}) is incorrect. It should be {num_univs} however {len(univ_list)} were supplied"
         )
-
-    return univ_list
 
 
 def create_compact_universe(tuple_list=[]):
@@ -562,15 +560,19 @@ def build_reflector_ring_lists(assembly, lower_upper, univ_dict):
 
     # fmt: off
     central_ring = [control_rod_universe if lower_upper == "upper" else reflector_universe] if assembly == "middle" else [coolant_universe]
-    ring_1 = multiphysics_ring_list([reflector_universe] * 6, ring=1)
-    ring_2 = multiphysics_ring_list([reflector_universe, coolant_universe] * 6, ring=2)
-    ring_3 = multiphysics_ring_list([coolant_universe, reflector_universe, reflector_universe] * 6, ring=3)
-    ring_4 = multiphysics_ring_list([reflector_universe, reflector_universe, coolant_universe, reflector_universe] * 6, ring=4)
-    ring_5 = multiphysics_ring_list([reflector_universe, coolant_universe, reflector_universe, reflector_universe, coolant_universe] * 6, ring=5)
-    BeO_ring = multiphysics_ring_list([reflector_universe] * 36, ring=6)
+    ring_1 = [reflector_universe] * 6
+    ring_2 = [reflector_universe, coolant_universe] * 6
+    ring_3 = [coolant_universe, reflector_universe, reflector_universe] * 6
+    ring_4 = [reflector_universe, reflector_universe, coolant_universe, reflector_universe] * 6
+    ring_5 = [reflector_universe, coolant_universe, reflector_universe, reflector_universe, coolant_universe] * 6
+    BeO_ring = [reflector_universe] * 36
     # fmt: on
+    univ_list = [central_ring, ring_1, ring_2, ring_3, ring_4, ring_5, BeO_ring]
+    for list_no, ulist in enumerate(univ_list[1:], start=1):
+        check_ring_list(ulist, ring=list_no)
+    univ_list.reverse()  # reverse for order expected by OpenMC
 
-    return [BeO_ring, ring_5, ring_4, ring_3, ring_2, ring_1, central_ring]
+    return univ_list
 
 
 def build_core_ring_lists(assembly, univ_dict):
@@ -617,14 +619,17 @@ def build_core_ring_lists(assembly, univ_dict):
     central_ring = [control_rod_He_universe] if "middle" in assembly else [coolant_universe] 
     ring_5_corner = poison_universe if "inner" in assembly else fuel_universe
     # ring lists
-    ring_1 = multiphysics_ring_list([fuel_universe] * 6, ring=1)
-    ring_2 = multiphysics_ring_list([poison_universe, coolant_universe] * 6, ring=2)
-    ring_3 = multiphysics_ring_list([coolant_universe, fuel_universe, fuel_universe] * 6, ring=3)
-    ring_4 = multiphysics_ring_list([moderator_universe, fuel_universe, coolant_universe, fuel_universe] * 6, ring=4)
-    ring_5 = multiphysics_ring_list([ring_5_corner, coolant_universe, fuel_universe, fuel_universe, coolant_universe] * 6, ring=5)
-    graphite_ring = multiphysics_ring_list([graphite_universe] * 36, ring=6)
+    ring_1 = [fuel_universe] * 6
+    ring_2 = [poison_universe, coolant_universe] * 6
+    ring_3 = [coolant_universe, fuel_universe, fuel_universe] * 6
+    ring_4 = [moderator_universe, fuel_universe, coolant_universe, fuel_universe] * 6
+    ring_5 = [ring_5_corner, coolant_universe, fuel_universe, fuel_universe, coolant_universe] * 6
+    graphite_ring = [graphite_universe] * 36
     # fmt: on
-    univ_list = [graphite_ring, ring_5, ring_4, ring_3, ring_2, ring_1, central_ring]
+    univ_list = [central_ring, ring_1, ring_2, ring_3, ring_4, ring_5, graphite_ring]
+    for list_no, ulist in enumerate(univ_list[1:], start=1):
+        check_ring_list(ulist, ring=list_no)
+    univ_list.reverse()  # reverse for order expected by OpenMC
 
     num_rings = 7
     xp_replacer_indices = [[]] * num_rings
