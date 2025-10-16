@@ -237,7 +237,7 @@ sixth_core_power =  ${fparse full_core_power/6}
   source_rate_normalization = 'heating_local' # normalization for flux tally
 
   relaxation = robbins_monro
-
+  identical_cell_fills = '2 502' # fuel blocks filled with identical cells (TRISO lattice)
   [Filters]
     [simple_groups]
       type = EnergyFilter
@@ -309,19 +309,19 @@ sixth_core_power =  ${fparse full_core_power/6}
     value_type = 'combined'
     output = 'rel_err'
   []
-  [min_power]
+  [min_fuel_power]
     type = ElementExtremeValue
     variable = heat_source
     value_type = min
     block = 'fuel fuel_tri'
   []
-  [max_power]
+  [max_fuel_power]
     type = ElementExtremeValue
     variable = heat_source
     value_type = max
     block = 'fuel fuel_tri'
   []
-  [y_location_of_max_power]
+  [y_location_of_max_fuel_power]
     type = ElementExtremeValue
     proxy_variable = heat_source
     variable = y

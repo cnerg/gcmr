@@ -154,23 +154,20 @@ def make_assembly_cells(
 
     # build lower reflector
     for refl_layer in range(n_refl_axial):
-        z_mid = dz_core * (1 / 2 + refl_layer)
-        # create a new coolant material for this layer/temperaure
-        coolant = openmc.Material(name=f"coolant_{z_mid}")
-        coolant.set_density("g/cm3", coolant_density(specs.inlet_T))
-        coolant.add_element("He", 1.0)
+        # fmt: off
         reflector_universe = create_compact_universe(
             [
-                (-coolant_cyl, material_dict["Reflector"], specs.inlet_T),
-                (+coolant_cyl, material_dict["Reflector"], specs.inlet_T),
+                (-coolant_cyl, material_dict["Reflector"], specs.inlet_T, None),
+                (+coolant_cyl, material_dict["Reflector"], specs.inlet_T, None),
             ]
         )
         coolant_universe = create_compact_universe(
             [
-                (-coolant_cyl, coolant, specs.inlet_T),
-                (+coolant_cyl, material_dict["Reflector"], specs.inlet_T),
+                (-coolant_cyl, material_dict["Coolant"], specs.inlet_T, coolant_density(specs.inlet_T)),
+                (+coolant_cyl, material_dict["Reflector"], specs.inlet_T, None),
             ]
         )
+        # fmt: on
         lr_univ_dict = {"coolant": coolant_universe, "reflector": reflector_universe}
         universe_list_dict["lower"].append(
             build_reflector_ring_lists(assembly, "lower", lr_univ_dict)
@@ -186,62 +183,52 @@ def make_assembly_cells(
     core_lattice.center = (0.0, 0.0, z_top_refl_high / 2)
     core_lattice.outer = outer_univ_dict["core"]
 
+    T_control_He = 0.5 * (specs.inlet_T + specs.outlet_T)
     # build active core
     for core_layer in range(n_act_axial):
-        z_mid = z_graphite_low + dz_core * (1 / 2 + core_layer)
-
-        # create a new coolant material for this layer/temperaure
-        coolant = openmc.Material(name=f"coolant_{z_mid}")
-        T_coolant_mid = coolant_temp(
-            specs.inlet_T, specs.outlet_T, specs.active_height, z_mid - z_graphite_low
-        )
-        coolant.set_density("g/cm3", coolant_density(T_coolant_mid))
-        coolant.add_element("He", 1.0)
-
-        # fill control rod chamber with helium at average of inlet and outlet temp
-        control_rod_He = openmc.Material(name="control_rod_He")
-        T_control = 0.5 * (specs.inlet_T + specs.outlet_T)
-        control_rod_He.set_density("g/cm3", coolant_density(T_control))
-        control_rod_He.add_element("He", 1.0)
         # fmt:off
+        z_mid = z_graphite_low + dz_core * (1 / 2 + core_layer)
+        T_coolant_mid = coolant_temp(specs.inlet_T, specs.outlet_T, specs.active_height, z_mid - z_graphite_low)
+
         control_rod_universe = create_compact_universe(
             [
-                (-control_cyl, control_rod_He, T_control),
-                (+control_cyl, material_dict["Graphite"], T_coolant_mid),
+                (-control_cyl, material_dict["control_rod_He"], T_control_He , coolant_density(T_control_He)),
+                (+control_cyl, material_dict["Graphite"], T_coolant_mid, None),
             ]
         )
         fuel_universe = create_compact_universe(
             [
-                (-fuel_cyl, triso_lattice, T_coolant_mid),
-                (+fuel_cyl, material_dict["Graphite"], T_coolant_mid),
+                (-fuel_cyl, triso_lattice, T_coolant_mid, None),
+                (+fuel_cyl, material_dict["Graphite"], T_coolant_mid, None),
             ]
         )
         poison_universe = create_compact_universe(
             [
-                (-poison_cyl, poison_lattice, T_coolant_mid),
-                (+poison_cyl, material_dict["Graphite"], T_coolant_mid),
+                (-poison_cyl, poison_lattice, T_coolant_mid, None),
+                (+poison_cyl, material_dict["Graphite"], T_coolant_mid, None),
             ]
         )
         moderator_universe = create_compact_universe(
             [
-                (-moderator_cyl, material_dict["Moderator"], T_coolant_mid),
-                (+moderator_cyl & -coating_boundary, material_dict["Chromium"], T_coolant_mid),
-                (+coating_boundary & -envelope_boundary, material_dict["Envelope"], T_coolant_mid),
-                (+envelope_boundary, material_dict["Graphite"], T_coolant_mid),
+                (-moderator_cyl, material_dict["Moderator"], T_coolant_mid, None),
+                (+moderator_cyl & -coating_boundary, material_dict["Chromium"], T_coolant_mid, None),
+                (+coating_boundary & -envelope_boundary, material_dict["Envelope"], T_coolant_mid, None),
+                (+envelope_boundary, material_dict["Graphite"], T_coolant_mid, None),
             ]
         )
         coolant_universe = create_compact_universe(
             [
-                (-coolant_cyl, coolant, T_coolant_mid),
-                (+coolant_cyl, material_dict["Graphite"], T_coolant_mid),
+                (-coolant_cyl, material_dict["Coolant"], T_coolant_mid, coolant_density(T_coolant_mid)),
+                (+coolant_cyl, material_dict["Graphite"], T_coolant_mid, None),
             ]
         )
         graphite_universe = create_compact_universe(
             [
-                (-fuel_cyl, material_dict["Graphite"], T_coolant_mid),
-                (+fuel_cyl, material_dict["Graphite"], T_coolant_mid),
+                (-fuel_cyl, material_dict["Graphite"], T_coolant_mid, None),
+                (+fuel_cyl, material_dict["Graphite"], T_coolant_mid, None),
             ]
         )
+        # fmt:on
         core_univ_dict = {
             "control_rod_He": control_rod_universe,
             "coolant": coolant_universe,
@@ -250,9 +237,9 @@ def make_assembly_cells(
             "moderator": moderator_universe,
             "graphite": graphite_universe,
         }
-
-        universe_list_dict["core"].append(build_core_ring_lists(assembly, core_univ_dict))
-        # fmt:on
+        universe_list_dict["core"].append(
+            build_core_ring_lists(assembly, core_univ_dict)
+        )
 
     core_lattice.universes = universe_list_dict["core"]
 
@@ -267,30 +254,27 @@ def make_assembly_cells(
 
     # build upper reflector
     for refl_layer in range(n_refl_axial):
-        z_mid = z_graphite_high + dz_refl * (1 / 2 + refl_layer)
-        # create a new coolant material for this layer/temperaure
-        coolant = openmc.Material(name=f"coolant_{z_mid}")
-        coolant.set_density("g/cm3", coolant_density(specs.inlet_T))
-        coolant.add_element("He", 1.0)
+        # fmt: off
         reflector_universe = create_compact_universe(
             [
-                (-coolant_cyl, material_dict["Reflector"], specs.outlet_T),
-                (+coolant_cyl, material_dict["Reflector"], specs.outlet_T),
+                (-coolant_cyl, material_dict["Reflector"], specs.outlet_T, None),
+                (+coolant_cyl, material_dict["Reflector"], specs.outlet_T, None),
             ]
         )
 
         coolant_universe = create_compact_universe(
             [
-                (-coolant_cyl, coolant, specs.outlet_T),
-                (+coolant_cyl, material_dict["Reflector"], specs.outlet_T),
+                (-coolant_cyl, material_dict["Coolant"], specs.outlet_T, coolant_density(specs.outlet_T)),
+                (+coolant_cyl, material_dict["Reflector"], specs.outlet_T, None),
             ]
         )
         upper_control_rod_universe = create_compact_universe(
             [
-                (-control_cyl, material_dict["control_rod"], specs.outlet_T),
-                (+control_cyl, material_dict["Reflector"], specs.outlet_T),
+                (-control_cyl, material_dict["control_rod"], specs.outlet_T, None),
+                (+control_cyl, material_dict["Reflector"], specs.outlet_T, None),
             ]
         )
+        # fmt: on
         ur_univ_dict = {
             "coolant": coolant_universe,
             "reflector": reflector_universe,
@@ -474,65 +458,66 @@ def create_and_pack_spheres_into_lattice(
     return lattice, N_spheres
 
 
-def multiphysics_ring_list(univ_clone_tuple_list, ring):
+def check_ring_list(univ_list, ring):
     """
-    This function accepts a list of tuples where the first entry is an openmc.Universe object and the second is a boolean whether or not to clone this universe before adding it to the list for a given ring.
+    This function accepts a list of openmc.Universe(s) that should populate the openmc.HexLattice.universes variable
+
     Parameters
     ----------
-    univ_clone_tuple_list : list of (openmc.Universe, clone) tuples
+    univ_list : list of openmc.Universe(s)
     ring: integer specifying which ring a list is being created for
 
     Returns
     -------
-    list of openmc.Universe objects
+    ring_list : list of openmc.Universe objects
     """
     if not isinstance(ring, int) or ring < 1:
         raise ValueError("The ring number must be an integer one or greater.")
 
+    for univ in univ_list:
+        if not isinstance(univ, openmc.Universe):
+            raise TypeError(
+                f"One of the itens in you list {univ} is not an openmc.Universe"
+            )
+
     # rings increase length in intervals of 6
     num_univs = ring * 6
-    ring_list = []
 
-    if len(univ_clone_tuple_list) != num_univs:
+    if len(univ_list) != num_univs:
         raise ValueError(
-            f"The number of universes supplied for the given ring number (ring {ring}) is incorrect. It should be {num_univs} however {len(univ_clone_tuple_list)} were supplied"
+            f"The number of universes supplied for the given ring number (ring {ring}) is incorrect. It should be {num_univs} however {len(univ_list)} were supplied"
         )
-
-    for univ, clone in univ_clone_tuple_list:
-        if clone:
-            ring_list.append(univ.clone())
-        else:
-            ring_list.append(univ)
-
-    return ring_list
 
 
 def create_compact_universe(tuple_list=[]):
     """
-    Creates a universe for a given tuples list of (region, fill, temp) tuples. The regions, ordered from inner most to outer most, represent the spaces between surfaces containing each other and are paired with the material and temperature of that region.
+    Creates a universe for a given tuples list of (region, fill, temp, D) tuples. The regions, ordered from inner most to outer most, represent the spaces between surfaces containing each other and are paired with the material and temperature of that region.
 
-    For example, consider the surfaces S0, S1, ..., SN in which S1 contians S0, S2 contains S1, and so on. Define the region R0 as the space inside S0, R1 as the space between S0 and S1, R2 as the space between S2 and S1 and so on with corresponding fills F0, F1, F2, ... at temperatures T0, T1, T2, ... .
+    For example, consider the surfaces S0, S1, ..., SN in which S1 contians S0, S2 contains S1, and so on. Define the region R0 as the space inside S0, R1 as the space between S0 and S1, R2 as the space between S2 and S1 and so on with corresponding fills F0, F1, F2, ... at temperatures T0, T1, T2, ... and densities D1, D1, D2, ... .
 
-    This funciton would return a universe created from a list of cells with the following tuples of properties (R0,F0,T0), (R1,F1,T1), (R2,F2,T2), and so on
+    This funciton would return a universe created from a list of cells with the following tuples of properties (R0,F0,T0,D0), (R1,F1,T1,D1), (R2,F2,T2,D2), and so on
 
 
     Parameters
     ----------
-    tuple_list : list of (region, fill, temp) tuples
+    tuple_list : list of (region, fill, temp, density) tuples
 
     Returns
     -------
     openmc.Universe object
     """
-    if len(tuple_list) == 0 or any(len(tup) != 3 for tup in tuple_list):
+    if len(tuple_list) == 0 or any(len(tup) != 4 for tup in tuple_list):
         print(f"supplied a list of {tuple_list}")
         raise TypeError("At least one tuple in the tuple list has the incorrect size")
 
     cells = []
 
-    for region, fill, temp in tuple_list:
+    # Note that density is optional and will be specified as None if the user does not want to specify one
+    for region, fill, temp, dens in tuple_list:
         Cell = openmc.Cell(region=region, fill=fill)
         Cell.temperature = temp
+        if dens is not None:
+            Cell.density = dens
         cells.append(Cell)
     return openmc.Universe(cells=cells)
 
@@ -575,15 +560,19 @@ def build_reflector_ring_lists(assembly, lower_upper, univ_dict):
 
     # fmt: off
     central_ring = [control_rod_universe if lower_upper == "upper" else reflector_universe] if assembly == "middle" else [coolant_universe]
-    ring_1 = multiphysics_ring_list([(reflector_universe, False)] * 6, ring=1)
-    ring_2 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, True)] * 6, ring=2)
-    ring_3 = multiphysics_ring_list([(coolant_universe, True), (reflector_universe, False), (reflector_universe, False)] * 6, ring=3)
-    ring_4 = multiphysics_ring_list([(reflector_universe, False), (reflector_universe, False), (coolant_universe, True), (reflector_universe, False)] * 6, ring=4)
-    ring_5 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, True), (reflector_universe, False), (reflector_universe, False), (coolant_universe, True)] * 6, ring=5)
-    BeO_ring = multiphysics_ring_list([(reflector_universe, False)] * 36, ring=6)
+    ring_1 = [reflector_universe] * 6
+    ring_2 = [reflector_universe, coolant_universe] * 6
+    ring_3 = [coolant_universe, reflector_universe, reflector_universe] * 6
+    ring_4 = [reflector_universe, reflector_universe, coolant_universe, reflector_universe] * 6
+    ring_5 = [reflector_universe, coolant_universe, reflector_universe, reflector_universe, coolant_universe] * 6
+    BeO_ring = [reflector_universe] * 36
     # fmt: on
+    univ_list = [central_ring, ring_1, ring_2, ring_3, ring_4, ring_5, BeO_ring]
+    for list_no, ulist in enumerate(univ_list[1:], start=1):
+        check_ring_list(ulist, ring=list_no)
+    univ_list.reverse()  # reverse for order expected by OpenMC
 
-    return [BeO_ring, ring_5, ring_4, ring_3, ring_2, ring_1, central_ring]
+    return univ_list
 
 
 def build_core_ring_lists(assembly, univ_dict):
@@ -630,14 +619,17 @@ def build_core_ring_lists(assembly, univ_dict):
     central_ring = [control_rod_He_universe] if "middle" in assembly else [coolant_universe] 
     ring_5_corner = poison_universe if "inner" in assembly else fuel_universe
     # ring lists
-    ring_1 = multiphysics_ring_list([(fuel_universe, False)] * 6, ring=1)
-    ring_2 = multiphysics_ring_list([(poison_universe, False), (coolant_universe, True)] * 6, ring=2)
-    ring_3 = multiphysics_ring_list([(coolant_universe, True), (fuel_universe, False), (fuel_universe, False)] * 6, ring=3)
-    ring_4 = multiphysics_ring_list([(moderator_universe, False), (fuel_universe, False), (coolant_universe, True), (fuel_universe, False)] * 6, ring=4)
-    ring_5 = multiphysics_ring_list([(ring_5_corner, False), (coolant_universe, True), (fuel_universe, False), (fuel_universe, False), (coolant_universe,True)] * 6, ring=5)
-    graphite_ring = multiphysics_ring_list([(graphite_universe, False)] * 36, ring=6)
+    ring_1 = [fuel_universe] * 6
+    ring_2 = [poison_universe, coolant_universe] * 6
+    ring_3 = [coolant_universe, fuel_universe, fuel_universe] * 6
+    ring_4 = [moderator_universe, fuel_universe, coolant_universe, fuel_universe] * 6
+    ring_5 = [ring_5_corner, coolant_universe, fuel_universe, fuel_universe, coolant_universe] * 6
+    graphite_ring = [graphite_universe] * 36
     # fmt: on
-    univ_list = [graphite_ring, ring_5, ring_4, ring_3, ring_2, ring_1, central_ring]
+    univ_list = [central_ring, ring_1, ring_2, ring_3, ring_4, ring_5, graphite_ring]
+    for list_no, ulist in enumerate(univ_list[1:], start=1):
+        check_ring_list(ulist, ring=list_no)
+    univ_list.reverse()  # reverse for order expected by OpenMC
 
     num_rings = 7
     xp_replacer_indices = [[]] * num_rings
@@ -744,6 +736,10 @@ def coolant_density(t):
 def create_gcmr_materials():
     material_dict = {}
 
+    coolant = openmc.Material(name="Coolant")
+    coolant.add_element("He", 1.0)
+    material_dict["Coolant"] = coolant
+
     reflector = openmc.Material(name="Reflector")
     reflector.set_density("g/cm3", specs.BeO_density)
     reflector.add_element("Be", 1.0)
@@ -814,6 +810,14 @@ def create_gcmr_materials():
     poison.add_elements_from_formula("Gd2O3")
     poison.depletable = True  # set depletable so Gd2O3 can burnup
     material_dict["Poison"] = poison
+
+    # fill control rod chamber with helium at average of inlet and outlet temp
+    control_rod_He = openmc.Material(name="control_rod_He")
+    control_rod_He.set_density(
+        "g/cm3", coolant_density(0.5 * (specs.inlet_T + specs.outlet_T))
+    )
+    control_rod_He.add_element("He", 1.0)
+    material_dict["control_rod_He"] = control_rod_He
 
     # B4C - for control rod
     control_rod = openmc.Material(name="control_rod")
@@ -961,7 +965,7 @@ def build_parser():
         "--n_refl_axial",
         dest="n_refl_axial",
         type=int,
-        default=2,
+        default=3,
         help="Number of axial cell divisions for each reflector: default 2 per reflector",
     )
     parser.add_argument(
