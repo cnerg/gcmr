@@ -12,7 +12,10 @@ import assemblies
 
 def make_assembly_cells(
     assembly,
+    material_dict,
     hex_prism_bc,
+    fuel_universe,
+    poison_universe,
     n_act_axial,
     n_refl_axial,
     z_bottom_refl_low,
@@ -61,65 +64,8 @@ def make_assembly_cells(
     )
     control_cyl = openmc.ZCylinder(r=specs.control_compact_radius)
 
-    # create components for 3D lattice element bounds
     dz_core = specs.active_height / n_act_axial
     dz_refl = specs.refl_height / n_refl_axial
-
-    # the bounds of this region need to correpond to the lattice element
-    # the center of triso_region maps to the center of the lattice element
-    core_lattice_elem_lower_bound = openmc.ZPlane(z0=-dz_core / 2)
-    core_lattice_elem_upper_bound = openmc.ZPlane(z0=dz_core / 2)
-
-    triso_region = (
-        +core_lattice_elem_lower_bound & -core_lattice_elem_upper_bound & -fuel_cyl
-    )
-
-    poison_region = (
-        +core_lattice_elem_lower_bound & -core_lattice_elem_upper_bound & -poison_cyl
-    )
-
-    #### MATERIALS ####
-    material_dict = create_gcmr_materials()
-
-    triso_layer_tuple_list = [
-        (specs.kernel_radius, material_dict["Fuel"]),
-        (specs.buffer_radius, material_dict["Buffer"]),
-        (specs.PyC1_radius, material_dict["PyC"]),
-        (specs.SiC_radius, material_dict["SiC"]),
-        (specs.PyC2_radius, material_dict["PyC"]),
-    ]
-    # user two-layer TRISO model
-    material_dict["non_fuel_layer"] = homogenize(triso_layer_tuple_list)
-
-    # must add s(a,b) after mix_materials call in homogenize
-    material_dict["Buffer"].add_s_alpha_beta("c_Graphite")
-    material_dict["PyC"].add_s_alpha_beta("c_Graphite")
-    material_dict["Graphite"].add_s_alpha_beta("c_Graphite")
-
-    layer_def_dict = {}
-    layer_def_dict["two_layer_triso"] = [
-        (specs.kernel_radius, material_dict["Fuel"]),
-        (specs.PyC2_radius, material_dict["non_fuel_layer"]),
-    ]
-    layer_def_dict["poison"] = [
-        (specs.Gd2O3_poison_radius, material_dict["Poison"]),
-        (specs.buffer_poison_radius, material_dict["Buffer"]),
-        (specs.PyC_poison_radius, material_dict["PyC"]),
-    ]
-
-    triso_lattice, N_TRISOs = create_and_pack_spheres_into_lattice(
-        layer_def_dict["two_layer_triso"],
-        triso_region,
-        specs.triso_pf,
-        material_dict["Graphite"],
-    )
-
-    poison_lattice, N_poisons = create_and_pack_spheres_into_lattice(
-        layer_def_dict["poison"],
-        poison_region,
-        specs.poison_pf,
-        material_dict["Graphite"],
-    )
 
     # create dictionaries to contain data common to each axial_region
     universe_list_dict = {}
@@ -194,18 +140,6 @@ def make_assembly_cells(
             [
                 (-control_cyl, material_dict["control_rod_He"], T_control_He , coolant_density(T_control_He)),
                 (+control_cyl, material_dict["Graphite"], T_coolant_mid, None),
-            ]
-        )
-        fuel_universe = create_compact_universe(
-            [
-                (-fuel_cyl, triso_lattice, T_coolant_mid, None),
-                (+fuel_cyl, material_dict["Graphite"], T_coolant_mid, None),
-            ]
-        )
-        poison_universe = create_compact_universe(
-            [
-                (-poison_cyl, poison_lattice, T_coolant_mid, None),
-                (+poison_cyl, material_dict["Graphite"], T_coolant_mid, None),
             ]
         )
         moderator_universe = create_compact_universe(
@@ -338,6 +272,42 @@ def make_assembly_cells(
     return lower_refl_cell, core_cell, upper_refl_cell
 
 
+def make_cylinder_universe_filled_with_particle_lattice(
+    r, z, layer_def_dict, pf, background_mat
+):
+    """
+    Creates an openmc.RectLattice (return of openmc.model.create_triso_lattice)
+    containing N_particles. It then creates a universe containing a cylinder
+    filled with the lattice and some background material outside the cylinder.
+
+    Parameters
+    ----------
+    r : float, radius of the cylinder containing the lattice
+    z : float, height of the cylinder containing the lattice
+    layer_def_dict : dict, string name key and value is a list of (radius,material) tuples for each particle layer
+    pf : float - packing fraction of particles in lattice
+    background mat : openmc.Material, outside the particles
+    Returns
+    -------
+    openmc.Universe, int : the universe containing compact of packed particles, the number of particles present
+    """
+
+    cyl = openmc.ZCylinder(r=r)
+    lattice_elem_lower_bound = openmc.ZPlane(z0=-z / 2)
+    lattice_elem_upper_bound = openmc.ZPlane(z0=z / 2)
+    particle_region = +lattice_elem_lower_bound & -lattice_elem_upper_bound & -cyl
+    particle_lattice, N_particles = create_and_pack_spheres_into_lattice(
+        layer_def_dict, particle_region, pf, background_mat
+    )
+    packed_particle_univ = create_compact_universe(
+        [
+            (-cyl, particle_lattice, None, None),
+            (+cyl, background_mat, None, None),
+        ]
+    )
+    return packed_particle_univ, N_particles
+
+
 def assembly_multiphysics_model(
     assembly,
     n_refl_axial,
@@ -346,12 +316,47 @@ def assembly_multiphysics_model(
     inactive_batches,
     active_batches,
 ):
-    """ """
+    """
+    This function
+
+    Parameters
+    ----------
+    assembly : str, the name of the assembly to build
+    n_act_axial : int, number of axial layers in the core
+    n_refl_axial: int, number of axial layers in the reflector
+    z_bottom_refl_low : float, base coordinate of the reactor
+    n_particles : number of particles per batch
+    inactive_batches : number of inactive batches
+    active_batches : number of active batches
+
+    Returns
+    -------
+    openmc.Model - the model for the assembly
+    """
     model = openmc.Model()
+    material_dict, layer_def_dict = setup_gcmr_material_definitions()
+
+    fuel_universe, N_TRISOs = make_cylinder_universe_filled_with_particle_lattice(
+        specs.fuel_compact_radius,
+        specs.active_height / n_act_axial,
+        layer_def_dict["two_layer_triso"],
+        specs.triso_pf,
+        material_dict["Graphite"],
+    )
+    poison_universe, N_poisons = make_cylinder_universe_filled_with_particle_lattice(
+        specs.poison_compact_radius,
+        specs.active_height / n_act_axial,
+        layer_def_dict["poison"],
+        specs.poison_pf,
+        material_dict["Graphite"],
+    )
 
     lower_refl_cell, core_cell, upper_refl_cell = make_assembly_cells(
         assembly,
+        material_dict,
         "reflective",
+        fuel_universe,
+        poison_universe,
         n_act_axial,
         n_refl_axial,
         0.0,
@@ -515,7 +520,8 @@ def create_compact_universe(tuple_list=[]):
     # Note that density is optional and will be specified as None if the user does not want to specify one
     for region, fill, temp, dens in tuple_list:
         Cell = openmc.Cell(region=region, fill=fill)
-        Cell.temperature = temp
+        if temp is not None:
+            Cell.temperature = temp
         if dens is not None:
             Cell.density = dens
         cells.append(Cell)
@@ -733,10 +739,18 @@ def coolant_density(t):
     return 48.14 * p_in_bar / (t + 0.4446 * p_in_bar / math.pow(t, 0.2)) / 1000
 
 
-def create_gcmr_materials():
+def setup_gcmr_material_definitions():
+    """
+    This function creates a material dictionary and a layer definition dictionary to
+    create the homogenized material in the non-fuel layer. Note
+
+    """
     material_dict = {}
 
     coolant = openmc.Material(name="Coolant")
+    coolant.set_density(
+        "g/cm3", coolant_density(specs.outlet_T)
+    )  # this density should be overwritten by a cell density
     coolant.add_element("He", 1.0)
     material_dict["Coolant"] = coolant
 
@@ -826,7 +840,32 @@ def create_gcmr_materials():
     control_rod.depletable = True  # set depletable so boron can burnup
     material_dict["control_rod"] = control_rod
 
-    return material_dict
+    triso_layer_tuple_list = [
+        (specs.kernel_radius, fuel),
+        (specs.buffer_radius, buffer),
+        (specs.PyC1_radius, PyC),
+        (specs.SiC_radius, SiC),
+        (specs.PyC2_radius, PyC),
+    ]
+    # user two-layer TRISO model
+    material_dict["non_fuel_layer"] = homogenize(triso_layer_tuple_list)
+    # must add s(a,b) after mix_materials call in homogenize
+    material_dict["Buffer"].add_s_alpha_beta("c_Graphite")
+    material_dict["PyC"].add_s_alpha_beta("c_Graphite")
+    material_dict["Graphite"].add_s_alpha_beta("c_Graphite")
+
+    layer_def_dict = {}
+    layer_def_dict["two_layer_triso"] = [
+        (specs.kernel_radius, fuel),
+        (specs.PyC2_radius, material_dict["non_fuel_layer"]),
+    ]
+    layer_def_dict["poison"] = [
+        (specs.Gd2O3_poison_radius, poison),
+        (specs.buffer_poison_radius, buffer),
+        (specs.PyC_poison_radius, PyC),
+    ]
+
+    return material_dict, layer_def_dict
 
 
 def homogenize(layer_tuple_list, include_fuel=False, background_mat=None):
