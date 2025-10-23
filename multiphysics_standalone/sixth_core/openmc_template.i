@@ -236,9 +236,12 @@ sixth_core_power =  ${fparse full_core_power/6}
   lowest_cell_level = '2' # cells in individual assemblies (level 0 cell inside core cyl and xplanes, level 1 core level hex lattice, level 2 individual assembly cells)
   source_rate_normalization = 'heating_local' # normalization for flux tally
 
+  # performance
   relaxation = robbins_monro
   check_identical_cell_fills = true
   identical_cell_fills = '2 502' # fuel blocks filled with identical cells (TRISO lattice)
+
+  export_properties = true
   [Filters]
     [simple_groups]
       type = EnergyFilter

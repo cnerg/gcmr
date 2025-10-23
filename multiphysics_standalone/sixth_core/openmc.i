@@ -237,9 +237,12 @@ sixth_core_power =  ${fparse full_core_power/6}
   source_rate_normalization = 'heating_local' # normalization for flux tally
   check_tally_sum = false # ignore small discrepency in tally sum vs global value
 
+  # performance
   relaxation = robbins_monro
   check_identical_cell_fills = true
   identical_cell_fills = '2 502' # fuel blocks filled with identical cells (TRISO lattice)
+
+  export_properties = true
   [Filters]
     [simple_groups]
       type = EnergyFilter
