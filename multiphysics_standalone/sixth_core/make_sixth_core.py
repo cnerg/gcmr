@@ -9,6 +9,7 @@ from make_multiphysics_assembly import (
     make_assembly_cells,
     setup_gcmr_material_definitions,
     make_cylinder_universe_filled_with_particle_lattice,
+    coolant_density,
 )
 import convert_specs_to_openmc_units as units
 import assemblies
@@ -50,10 +51,15 @@ def control_drum_universe(
 
     reflector = openmc.Material(name=f"{drum_name}_drum_BeO")
     reflector.add_elements_from_formula("BeO")
+    reflector.set_density("g/cm3", specs.BeO_density)
     absorber = openmc.Material(name=f"{drum_name}_drum_B4C")
     absorber.add_elements_from_formula("B4C", enrichment=96, enrichment_target="B10")
+    absorber.set_density("g/cm3", specs.B4C_density)
     drum_helium = openmc.Material(name=f"{drum_name}_drum_He")
     drum_helium.add_element("He", 1.0)
+    drum_helium.set_density(
+        "g/cm3", coolant_density(0.5 * (specs.inlet_T + specs.outlet_T))
+    )
 
     drum_internal_cell = openmc.Cell(
         region=-drum_internal_cyl & +z_min & -z_max, fill=reflector
