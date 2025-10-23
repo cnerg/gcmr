@@ -238,11 +238,12 @@ sixth_core_power =  ${fparse full_core_power/6}
   check_tally_sum = false # ignore small discrepency in tally sum vs global value
 
   relaxation = robbins_monro
+  check_identical_cell_fills = true
   identical_cell_fills = '2 502' # fuel blocks filled with identical cells (TRISO lattice)
   [Filters]
     [simple_groups]
       type = EnergyFilter
-      energy_boundaries = '0.0 1.0 1e5' # 1eV and 0.1 MeV bounds
+      energy_boundaries = '0.0 1.0 1e5 20e6' # 1eV and 0.1 MeV bounds
     []
   []
 
@@ -288,6 +289,7 @@ sixth_core_power =  ${fparse full_core_power/6}
   [heat_source]
     type = ElementIntegralVariablePostprocessor
     variable = heat_source
+    block = '1 2 502 3 503 4 504 5 6 7 507 8 508 9 509 107 108 101 601'
     execute_on = 'initial transfer timestep_end'
   []
   [max_tally_rel_err]
