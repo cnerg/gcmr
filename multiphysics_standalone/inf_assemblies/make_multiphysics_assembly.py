@@ -565,7 +565,7 @@ def build_reflector_ring_lists(assembly, lower_upper, univ_dict):
     reflector_universe = univ_dict["reflector"]
 
     # fmt: off
-    central_ring = [control_rod_universe if lower_upper == "upper" else reflector_universe] if assembly == "middle" else [coolant_universe]
+    central_ring = [control_rod_universe if lower_upper == "upper" else reflector_universe] if "middle" in assembly else [coolant_universe]
     ring_1 = [reflector_universe] * 6
     ring_2 = [reflector_universe, coolant_universe] * 6
     ring_3 = [coolant_universe, reflector_universe, reflector_universe] * 6
