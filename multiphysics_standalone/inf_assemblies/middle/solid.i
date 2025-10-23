@@ -15,7 +15,6 @@ Gd2O3_poison_fraction = ${fparse Gd2O3_poison_radius^3/PyC_poison_radius^3}
 buffer_poison_fraction = ${fparse (buffer_poison_radius^3 - Gd2O3_poison_radius^3)/PyC_poison_radius^3}
 PyC_poison_fraction = ${fparse (PyC_poison_radius^3 - buffer_poison_radius^3)/PyC_poison_radius^3}
 
-# WARNING YOU MUST OVERWRITE THIS VARIABLE ON THE COMMAND LINE
 n_fuel_compacts = 48
 
 [Mesh]
@@ -84,22 +83,6 @@ n_fuel_compacts = 48
     order = CONSTANT
     block = 'fuel'
   []
-  # variable to compute heat flux
-  [heat_flux_normal]
-    family = MONOMIAL
-    order = CONSTANT
-  []
-[]
-
-[AuxKernels]
-  [heat_flux_normal] # computes - k ∇ T ⋅ n̂
-    type = DiffusionFluxAux
-    diffusion_variable = T
-    component = normal
-    diffusivity = thermal_conductivity
-    variable = heat_flux_normal
-    boundary = 'fluid_solid_interface'
-  []
 []
 
 [Functions]
@@ -132,8 +115,9 @@ n_fuel_compacts = 48
     block = 'graphite'
   []
   [graphite_dens]
-    type = Density
-    density = '${graphite_density}'
+    type = ParsedMaterial
+    property_name = 'density'
+    expression = '${graphite_density}'
     block = 'graphite'
   []
   [fuel_compacts]
@@ -143,9 +127,10 @@ n_fuel_compacts = 48
     block = 'fuel'
   []
   [fuel_dens]
-    type = Density
+    type = ParsedMaterial
+    property_name = 'density'
+    expression = '${fparse (kernel_fraction * kernel_density + buffer_fraction * buffer_density + (iPyC_fraction + oPyC_fraction) * PyC_density + SiC_fraction * SiC_density) * triso_pf + ( 1 - triso_pf) * graphite_density }'
     block = 'fuel'
-    density = '${fparse (kernel_fraction * kernel_density + buffer_fraction * buffer_density + (iPyC_fraction + oPyC_fraction) * PyC_density + SiC_fraction * SiC_density) * triso_pf + ( 1 - triso_pf) * graphite_density }'
   []
   [poison]
     type = HeatConductionMaterial
@@ -154,9 +139,10 @@ n_fuel_compacts = 48
     block = 'poison'
   []
   [poison_dens]
-    type = Density
+    type = ParsedMaterial
+    property_name = 'density'
+    expression = '${fparse  (Gd2O3_poison_fraction*Gd2O3_density + buffer_poison_fraction*buffer_density + PyC_poison_fraction*PyC_density) * poison_pf + (1-poison_pf) * graphite_density}'
     block = 'poison'
-    density = '${fparse  (Gd2O3_poison_fraction*Gd2O3_density + buffer_poison_fraction*buffer_density + PyC_poison_fraction*PyC_density) * poison_pf + (1-poison_pf) * graphite_density}'
   []
   [moderator]
     type = HeatConductionMaterial
@@ -165,9 +151,10 @@ n_fuel_compacts = 48
     block = 'moderator'
   []
   [moderator_dens]
-    type = Density
+    type = ParsedMaterial
+    property_name = 'density'
+    expression = '${YH2_density}'
     block = 'moderator'
-    density = '${YH2_density}'
   []
   [chromium]
     type = HeatConductionMaterial
@@ -176,9 +163,10 @@ n_fuel_compacts = 48
     block = 'cr'
   []
   [chromium_dens]
-    type = Density
+    type = ParsedMaterial
+    property_name = 'density'
+    expression = '${Cr_density}' 
     block = 'cr'
-    density = '${Cr_density}'
   []
   [fecral]
     type = HeatConductionMaterial
@@ -187,9 +175,10 @@ n_fuel_compacts = 48
     block = 'fecral'
   []
   [fecral_dens]
-    type = Density
+    type = ParsedMaterial
+    property_name = 'density'
+    expression = '${FeCrAl_density}'
     block = 'fecral'
-    density = '${FeCrAl_density}'
   []
   [reflector]
     type = HeatConductionMaterial
@@ -198,20 +187,22 @@ n_fuel_compacts = 48
     block = 'BeO'
   []
   [reflector_dens]
-    type = Density
+    type = ParsedMaterial
+    property_name = 'density'
+    expression = '${BeO_density}'
     block = 'BeO'
-    density = '${BeO_density}'
   []
-  [control_hole_He]
+  [solid_He]
     type = HeatConductionMaterial
     temp = T
     thermal_conductivity = '${k_He_stagnant}'
     block = 'rod_He'
   []
-  [control_hole_He_dens]
-    type = Density
+  [solid_He_dens]
+    type = ParsedMaterial
+    property_name = 'density'
+    expression = '${control_He_density}'
     block = 'rod_He'
-    density = '${control_He_density}'
   []
   [control_rod]
     type = HeatConductionMaterial
@@ -220,25 +211,16 @@ n_fuel_compacts = 48
     block = 'B4C'
   []
   [control_rod_dens]
-    type = Density
+    type = ParsedMaterial
+    property_name = 'density'
+    expression = '${B4C_density}'
     block = 'B4C'
-    density = '${B4C_density}'
   []
 []
 
 
 
 [UserObjects] # make UO conformal with mesh
-  [q_wall_avg]
-    type = NearestPointLayeredSideAverage
-    boundary = 'fluid_solid_interface'
-    variable = heat_flux_normal
-    direction = y
-    num_layers = ${fparse num_layers_for_THM}
-    points_file = coolant_channel_positions.txt
-    direction_min = '0.0'
-    direction_max = '${total_height}'
-  []
   [T_wall_avg]
     type = NearestPointLayeredSideAverage
     boundary = 'fluid_solid_interface'
@@ -257,12 +239,25 @@ n_fuel_compacts = 48
 
 [Executioner]
   type = Transient
-  nl_abs_tol = 5e-8
-  nl_rel_tol = 5e-8
-  petsc_options_value = 'hypre boomeramg'
-  petsc_options_iname = '-pc_type -pc_hypre_type'
-  dt = 0.1
+  nl_abs_tol = 5e-6
+  nl_rel_tol = 5e-6
+  # use a block Jacobi PC for thread invariant behavior
+  l_max_its = 50 # prevent unnecessary linear iterations that come with a weaker PC
+  petsc_options_value = ''
+  petsc_options_iname = ''
+  dtmin = 0.003125
 
+  [TimeStepper]
+    type = IterationAdaptiveDT
+    dt = 0.05
+    optimal_iterations = 15
+    iteration_window = 2
+    linear_iteration_ratio = 100
+    growth_factor = 2
+    cutback_factor = 0.5
+  []
+
+  solve_type=NEWTON
   line_search = none
   automatic_scaling = true
 
@@ -282,37 +277,37 @@ n_fuel_compacts = 48
     boundary = 'fluid_solid_interface'
     execute_on = 'transfer timestep_end'
   []
-  [max_fuel_T]
+  [Tmax_fuel]
     type = ElementExtremeValue
     variable = T
     value_type = max
     block = 'fuel'
   []
-  [max_graphite_T]
+  [Tmax_graphite]
     type = ElementExtremeValue
     variable = T
     value_type = max
     block = 'graphite'
   []
-  [max_poison_T]
+  [Tmax_poison]
     type = ElementExtremeValue
     variable = T
     value_type = max
     block = 'poison'
   []
-  [max_moderator_T]
+  [Tmax_moderator]
     type = ElementExtremeValue
     variable = T
     value_type = max
     block = 'moderator'
   []
-  [max_cr_T]
+  [Tmax_cr]
     type = ElementExtremeValue
     variable = T
     value_type = max
     block = 'cr'
   []
-  [max_fecral_T]
+  [Tmax_fecral]
     type = ElementExtremeValue
     variable = T
     value_type = max
@@ -323,16 +318,5 @@ n_fuel_compacts = 48
     variable = power_density
     block = 'fuel'
     execute_on = 'initial transfer timestep_end'
-  []
-[]
-
-[VectorPostprocessors]
-  [q_wall]
-    type = SpatialUserObjectVectorPostprocessor
-    userobject = q_wall_avg
-  []
-  [T_wall]
-    type = SpatialUserObjectVectorPostprocessor
-    userobject = T_wall_avg
   []
 []

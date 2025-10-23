@@ -242,14 +242,14 @@ n_fuel_compacts = @{N_FUEL_COMPACTS}
   [Filters]
     [simple_groups]
       type = EnergyFilter
-      energy_boundaries = '0.0 1.0 1e5' # 1eV and 0.1 MeV bounds
+      energy_boundaries = '0.0 1.0 1e5 20e6' # 1eV and 0.1 MeV bounds
     []
   []
 
   [Tallies]
     [heat_source]
       type = CellTally
-      block = '@{SOLID_BLOCKS}' # to examine heating outside fuel, tally in all solid blocks
+      block = '@{SOLID_BLOCKS} @{FLUID_BLOCKS}'
       score = 'heating_local'
       name = 'heat_source'
       estimator = 'tracklength'
@@ -288,6 +288,7 @@ n_fuel_compacts = @{N_FUEL_COMPACTS}
   [heat_source]
     type = ElementIntegralVariablePostprocessor
     variable = heat_source
+    block = '@{SOLID_BLOCKS} @{FLUID_BLOCKS}'
     execute_on = 'initial transfer timestep_end'
   []
   [max_tally_rel_err]

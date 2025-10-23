@@ -35,16 +35,17 @@ def main(assembly, main_app, sub_app):
     control_lines = {
         "inner": "",
         "outer": "",
-        "middle": """[control_hole_He]
+        "middle": """[solid_He]
     type = HeatConductionMaterial
     temp = T
     thermal_conductivity = '${k_He_stagnant}'
     block = 'rod_He'
   []
-  [control_hole_He_dens]
-    type = Density
+  [solid_He_dens]
+    type = ParsedMaterial
+    property_name = 'density'
+    expression = '${control_He_density}'
     block = 'rod_He'
-    density = '${control_He_density}'
   []
   [control_rod]
     type = HeatConductionMaterial
@@ -53,9 +54,10 @@ def main(assembly, main_app, sub_app):
     block = 'B4C'
   []
   [control_rod_dens]
-    type = Density
+    type = ParsedMaterial
+    property_name = 'density'
+    expression = '${B4C_density}'
     block = 'B4C'
-    density = '${B4C_density}'
   []""",
     }
 
