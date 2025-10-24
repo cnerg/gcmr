@@ -52,6 +52,8 @@ def control_drum_universe(
     reflector = openmc.Material(name=f"{drum_name}_drum_BeO")
     reflector.add_elements_from_formula("BeO")
     reflector.set_density("g/cm3", specs.BeO_density)
+    reflector.add_s_alpha_beta("c_Be_in_BeO")
+    reflector.add_s_alpha_beta("c_O_in_BeO")
     absorber = openmc.Material(name=f"{drum_name}_drum_B4C")
     absorber.add_elements_from_formula("B4C", enrichment=96, enrichment_target="B10")
     absorber.set_density("g/cm3", specs.B4C_density)
