@@ -5,7 +5,12 @@ import math
 import common_input as specs
 from argparse import ArgumentParser
 
-from make_multiphysics_assembly import make_assembly_cells, create_gcmr_materials
+from make_multiphysics_assembly import (
+    make_assembly_cells,
+    setup_gcmr_material_definitions,
+    make_cylinder_universe_filled_with_particle_lattice,
+    coolant_density,
+)
 import convert_specs_to_openmc_units as units
 import assemblies
 
@@ -46,10 +51,15 @@ def control_drum_universe(
 
     reflector = openmc.Material(name=f"{drum_name}_drum_BeO")
     reflector.add_elements_from_formula("BeO")
+    reflector.set_density("g/cm3", specs.BeO_density)
     absorber = openmc.Material(name=f"{drum_name}_drum_B4C")
     absorber.add_elements_from_formula("B4C", enrichment=96, enrichment_target="B10")
+    absorber.set_density("g/cm3", specs.B4C_density)
     drum_helium = openmc.Material(name=f"{drum_name}_drum_He")
     drum_helium.add_element("He", 1.0)
+    drum_helium.set_density(
+        "g/cm3", coolant_density(0.5 * (specs.inlet_T + specs.outlet_T))
+    )
 
     drum_internal_cell = openmc.Cell(
         region=-drum_internal_cyl & +z_min & -z_max, fill=reflector
@@ -146,13 +156,31 @@ def sixth_core_mutliphysics_model(
     outer_cyl = openmc.ZCylinder(r=specs.outer_reflector_radius, boundary_type="vacuum")
     z_min = openmc.ZPlane(z0=0, boundary_type="vacuum")
     z_max = openmc.ZPlane(z0=top_refl_high, boundary_type="vacuum")
-    material_dict = create_gcmr_materials()
+    material_dict, layer_def_dict = setup_gcmr_material_definitions()
+
+    fuel_universe, N_TRISOs = make_cylinder_universe_filled_with_particle_lattice(
+        specs.fuel_compact_radius,
+        specs.active_height / n_act_axial,
+        layer_def_dict["two_layer_triso"],
+        specs.triso_pf,
+        material_dict["Graphite"],
+    )
+    poison_universe, N_poisons = make_cylinder_universe_filled_with_particle_lattice(
+        specs.poison_compact_radius,
+        specs.active_height / n_act_axial,
+        layer_def_dict["poison"],
+        specs.poison_pf,
+        material_dict["Graphite"],
+    )
 
     assembly_univ_dict = {}
     for assembly in assemblies.valid_assemblies:
         lower_refl_cell, core_cell, upper_refl_cell = make_assembly_cells(
             assembly,
+            material_dict,
             "transmission",
+            fuel_universe,
+            poison_universe,
             n_act_axial,
             n_refl_axial,
             bottom_refl_low,
@@ -161,7 +189,6 @@ def sixth_core_mutliphysics_model(
             top_refl_high,
             y_align=False,
         )
-        # outside_assembly_graphite = +hex_prism
         assembly_univ_dict[assembly] = openmc.Universe(
             cells=[lower_refl_cell, core_cell, upper_refl_cell]
         )
