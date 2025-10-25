@@ -818,10 +818,17 @@ def setup_gcmr_material_definitions():
     envelope.add_nuclide("Al27", 4.5000e-02)
     material_dict["Envelope"] = envelope
 
-    # Gd2O3 Poison - burnable absorber
+    # Gd2O3 Poison - burnable absorber, atom fractions converted from VTB Serpent atom densities
     poison = openmc.Material(name="Poison")
     poison.set_density("g/cm3", specs.Gd2O3_density)
-    poison.add_elements_from_formula("Gd2O3")
+    poison.add_nuclide("Gd152", 0.000517484)
+    poison.add_nuclide("Gd154", 0.00556725)
+    poison.add_nuclide("Gd155", 0.0375515)
+    poison.add_nuclide("Gd156", 0.0516050)
+    poison.add_nuclide("Gd157", 0.0392018)
+    poison.add_nuclide("Gd158", 0.0618279)
+    poison.add_nuclide("Gd160", 0.0537291)
+    poison.add_nuclide("O16", 0.75)
     poison.depletable = True  # set depletable so Gd2O3 can burnup
     material_dict["Poison"] = poison
 
