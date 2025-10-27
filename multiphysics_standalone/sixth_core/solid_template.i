@@ -70,7 +70,7 @@ sixth_core_power =  ${fparse full_core_power/6}
     type = CoupledForce
     variable = T
     v = power_density
-    block = 'fuel fuel_tri'
+    block = '1 2 502 3 503 4 504 5 6 7 507 8 508 9 509 107 108'
   []
 []
 
@@ -87,7 +87,7 @@ sixth_core_power =  ${fparse full_core_power/6}
   [power_density]
     family = MONOMIAL
     order = CONSTANT
-    block = 'fuel fuel_tri'
+    block = '1 2 502 3 503 4 504 5 6 7 507 8 508 9 509 107 108'
   []
 []
 
@@ -334,7 +334,7 @@ sixth_core_power =  ${fparse full_core_power/6}
   [power] # evalute the total power
     type = ElementIntegralVariablePostprocessor
     variable = power_density
-    block = 'fuel fuel_tri'
+    block = '1 2 502 3 503 4 504 5 6 7 507 8 508 9 509 107 108'
     execute_on = 'initial transfer timestep_end'
   []
 []
