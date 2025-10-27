@@ -1,0 +1,1 @@
+../../../multiphysics_standalone/sixth_core/thm.i

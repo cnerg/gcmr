@@ -1,0 +1,1 @@
+../../../multiphysics_standalone/sixth_core/openmc.i
