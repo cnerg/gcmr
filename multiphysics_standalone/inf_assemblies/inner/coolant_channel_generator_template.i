@@ -1,1 +1,0 @@
-../coolant_channel_generator_template.i

@@ -1,1 +1,0 @@
-../openmc_template.i
