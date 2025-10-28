@@ -16,10 +16,23 @@ module load py-openmc
 export APPTAINERENV_OPENMC_CROSS_SECTIONS=~/cross_sections/endfb-viii.0-hdf5/cross_sections.xml
 export OMP_NUM_THREADS=${SLURM_CPUS_PER_TASK}
 
-# make sure to launch this script with an argument for the power fraction so $1 evalutes to a number greater than 0 and less than or equal to 1
+# make sure to launch this script with at least two arguments:
+# fuel_rep : should match a directory with a given fuel representation
+# power_fraction : a number greater than 0 and less than or equal to 100
+# there is one optional argument
 # if sbatch submitted with a c after the pf argument, then do a continue run
-if [[ $2 == "c" ]]; then
-    mpiexec -np ${SLURM_NNODES} python deplete.py -np ${SLURM_NNODES} -pf $1 -c
+
+fuel_rep=$1
+power_percent=$2
+power_frac=$(echo "scale=3; $power_percent/100" | bc)
+
+job_dir=inf_assemblies/$fuel_rep/$power_percent
+
+mkdir -pf $job_dir
+cd $job_dir
+
+if [[ $3 == "c" ]]; then
+    mpiexec -np ${SLURM_NNODES} python ../../../deplete.py -np ${SLURM_NNODES} -pf $power_frac -c
 else
-    mpiexec -np ${SLURM_NNODES} python deplete.py -np ${SLURM_NNODES} -pf $1
+    mpiexec -np ${SLURM_NNODES} python ../../../deplete.py -np ${SLURM_NNODES} -pf $power_frac
 fi
