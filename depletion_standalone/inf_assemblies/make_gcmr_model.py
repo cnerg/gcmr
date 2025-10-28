@@ -950,7 +950,7 @@ def main():
         args.n_inactive,
         args.n_active,
     )
-    model.export_to_xml()
+    model.export_to_xml(args.fuel_rep + "/model.xml")
 
 
 if __name__ == "__main__":
