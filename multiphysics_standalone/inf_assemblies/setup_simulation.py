@@ -44,14 +44,11 @@ def build_parser():
         dest="sub_app",
         help="Build Sub-app version of solid input file",
     )
-    current_assembly = Path.cwd().stem
-    if current_assembly not in valid_assemblies:
-        current_assembly = None
     parser.add_argument(
         "--assembly",
         dest="assembly",
         choices=valid_assemblies,
-        default=current_assembly,
+        required=True,
         help="Assembly type to build",
     )
     parser.add_argument(
@@ -99,6 +96,8 @@ def build_parser():
 
 def main():
     args = build_parser()
+
+    Path(args.assembly).mkdir(exist_ok=True)
 
     build_mesh_inputs.main(args.assembly, args.fluid_mesh, args.solid_mesh)
     build_solid.main(args.assembly, args.main_app, args.sub_app)
