@@ -3,6 +3,7 @@ import openmc.model
 import numpy as np
 import math
 import common_input as specs
+from pathlib import Path
 from argparse import ArgumentParser
 
 
@@ -950,6 +951,7 @@ def main():
         args.n_inactive,
         args.n_active,
     )
+    Path(args.fuel_rep).mkdir(exist_ok=True)
     model.export_to_xml(args.fuel_rep + "/model.xml")
 
 
