@@ -27,7 +27,7 @@ from the correct directory would launch a depletion simulation on INL's Bitterro
 
 If the simulation is a continuation of a previous simulation, add a `c` to the `sbatch` command at the end to trigger a continue run, which will pick up where the last simulation left off. For example
 ```
-sbatch bitterroot_depletoin.sh 0.5 c
+sbatch bitterroot_depletion.sh 0.5 c
 ```
 could be used to continue another 50% power simulation. The requirements for a continue run are 
 - A previous simulation exists with a corresponding `depletion_results.h5` file in the directory the script is being run from
