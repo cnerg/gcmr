@@ -222,7 +222,7 @@ n_fuel_compacts = @{N_FUEL_COMPACTS}
   type = OpenMCCellAverageProblem
   # check_identical_cell_fills = true # turn on to make sure the below is valid
   identical_cell_fills =  '2' #  fuel blocks filled with identical cells (TRISO lattice)
-  
+
   # neutronics
   particles = '@{N_PARTICLES}'
   inactive_batches = '@{N_INACTIVE}'

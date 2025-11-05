@@ -88,6 +88,7 @@ def main(assembly, main_app, sub_app):
     variable = T_wall
     error_on_miss = true
     search_value_conflicts = false
+    bbox_factor = 1.2
   []
 
   [T_inf_from_THM]
