@@ -82,6 +82,7 @@ n_fuel_compacts = @{N_FUEL_COMPACTS}
     family = MONOMIAL
     order = CONSTANT
     block = 'fuel'
+  []
 []
 
 [Functions]
@@ -186,9 +187,10 @@ n_fuel_compacts = @{N_FUEL_COMPACTS}
     block = 'BeO'
   []
   [reflector_dens]
-    type = Density
+    type = ParsedMaterial
+    property_name = 'density'
+    expression = '${BeO_density}'
     block = 'BeO'
-    density = '${BeO_density}'
   []
   @{CONTROL}
 []

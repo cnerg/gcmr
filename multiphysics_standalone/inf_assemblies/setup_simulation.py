@@ -59,7 +59,7 @@ def build_parser():
         "--n_refl_axial",
         dest="n_refl_axial",
         type=int,
-        default=2,
+        default=3,
         help="Number of axial cell divisions for each reflector: default 2 per reflector",
     )
     parser.add_argument(
