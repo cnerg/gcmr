@@ -249,7 +249,7 @@ n_fuel_compacts = 48
   [Tallies]
     [heat_source]
       type = CellTally
-      block = '1 2 3 4 5 6 8 101' # to examine heating outside fuel, tally in all solid blocks
+      block = '1 2 3 4 5 6 8 101'
       score = 'heating_local'
       name = 'heat_source'
       estimator = 'tracklength'
