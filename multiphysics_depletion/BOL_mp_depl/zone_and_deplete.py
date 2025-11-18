@@ -12,10 +12,20 @@ comm = MPI.COMM_WORLD
 rank = comm.Get_rank()
 
 
-def main(num_procs, continue_run, n_core_layers, N_TRISOs_per_layer, clustering):
-
+def main(
+    num_procs,
+    continue_run,
+    n_core_layers,
+    N_TRISOs_per_layer,
+    clustering,
+    model_path=None,
+):
+    """TODO"""
     # load model from XML
-    model = openmc.Model.from_xml()
+    if model_path is not None:
+        model = openmc.Model.from_xml(model_path)
+    else:
+        model = openmc.Model.from_xml()
     geometry = model.geometry
     geometry.determine_paths() # call this to get the number of instances the TRISO fuel cell appears
     # extract the TRISO fuel cell
@@ -31,7 +41,9 @@ def main(num_procs, continue_run, n_core_layers, N_TRISOs_per_layer, clustering)
     TRISO_fuel_cell.fill = create_zoning_material_instance_list(
         TRISO_fuel_mat, TRISO_cell_num_instances, n_core_layers, N_TRISOs_per_layer, clustering
     )
-
+    model.geometry = geometry
+    model.materials = list(geometry.get_all_materials().values())
+    model.export_to_model_xml()
     if num_procs > 1:
         openmc.deplete.pool.NUM_PROCESSES = num_procs
     else:
@@ -59,6 +71,7 @@ def main(num_procs, continue_run, n_core_layers, N_TRISOs_per_layer, clustering)
 def create_zoning_material_instance_list(
     fuel_material, n_instances, n_core_layers, N_TRISOs_per_layer, clustering
 ):
+    """TODO"""
     zone_counts = Counter(clustering) # count the number of occurrences of each cluster ID
     fuel_materials = [] # list to store all materials for all fuel spheres in the reactor
     # loop through each layer, build the material list for that layer, append
@@ -66,12 +79,15 @@ def create_zoning_material_instance_list(
         v_TRISO_in_compact = (
             4 / 3 * np.pi * np.power(specs.fuel_compact_radius, 3) * N_TRISOs_per_layer
         )
+        if n_instances % n_core_layers != 0:
+            raise ValueError(
+                "The remainder of n_instances / n_core layers is not zero which indicates an issue with the number of layers selected"
+            )
         # empty list that is the length of the number of fuel materials per layer
-        radial_materials = (
-            n_instances / specs.n_active_layers
-        ) * [None]
+        # safe to use integer division when the remainder is zero
+        radial_materials = [None] * (n_instances // n_core_layers)
 
-        # create map of materials and set their volume corresponding to the number of the 
+        # create map of materials and set their volume corresponding to the number of the
         # number of times each material appears in an axial layer
         cluster_materials = {}
         for cluster_id in np.unique(clustering):
@@ -112,6 +128,14 @@ if __name__ == "__main__":
         action="store_true",
         help="whether to run depletion as a continue run or not",
     )
+    ap.add_argument(
+        "-m",
+        "--model-path",
+        dest="model_path",
+        type=str,
+        default=None,
+        help="The path to the openmc XML files",
+    )
     args = ap.parse_args()
     path_to_clustering = Path(__file__).parent / "clusters.txt"
     clustering = np.loadtxt(path_to_clustering, dtype=int)
@@ -119,4 +143,4 @@ if __name__ == "__main__":
     N_TRISOs, N_poisons = np.loadtxt(path_to_particles,skiprows=1,unpack=True)
     main(
         args.np, args.continue_run, args.n_core_layers, int(N_TRISOs), clustering
-    )  # TODO zone poison too?
+    )  # TODO zone poison

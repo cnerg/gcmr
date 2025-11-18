@@ -174,7 +174,13 @@ def sixth_core_mutliphysics_model(
         specs.poison_pf,
         material_dict["Graphite"],
     )
-
+    np.savetxt(
+        "packed_particles_per_layer.txt",
+        [N_TRISOs, N_poisons],
+        header="N_TRISOs,N_Poisons",
+        fmt="%d",
+        delimiter=",",
+    )
     assembly_univ_dict = {}
     for assembly in assemblies.valid_assemblies:
         lower_refl_cell, core_cell, upper_refl_cell = make_assembly_cells(
