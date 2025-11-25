@@ -21,24 +21,36 @@ def main(
     fuel_clustering,
     model_path=None,
 ):
-    """TODO"""
+    """
+    This function sets up and runs a depletion simulation that zones the fuel based on an external clustering.
+
+    Parameters
+    ----------
+    num_procs : int, number of MPI processes to use
+    continue_run : bool, whether or not this depletion simulation is continuing from an exisitng one
+    n_core_layers : int, number of axial layers in the core
+    N_TRISOs_per_layer : int, number of TRISO spheres in a fuel compact
+    N_poisons_per_layer : int, number of Gd2O3 spheres in poison compact
+    fuel_clustering : list of int, each integer corresponds to a cluster that denotes which fuel compacts are depleted together
+    model_path=None : path to the model XML if it lives somewhere besides the current working directory
+    """
     # load model from XML
     if model_path is not None:
         model = openmc.Model.from_xml(model_path)
     else:
         model = openmc.Model.from_xml()
     geometry = model.geometry
-    geometry.determine_paths() # call this to get the number of instances the TRISO fuel cell appears
-    # extract the TRISO fuel cell
+    geometry.determine_paths()  # call this to generate the cell instances for distribute cells
     cell_dict = geometry.get_all_cells()
+
     # the IDs can be found by searching XML for the surface ID of a sphere with the correct radius
     # then finding the cell with the region inside that sphere
     # TRISO sphere is the first cell in the model, there is only one sphere in the model filled with the fuel
     TRISO_fuel_cell_id = 1
     TRISO_fuel_cell = cell_dict[TRISO_fuel_cell_id]
     TRISO_fuel_mat = TRISO_fuel_cell.fill
-    TRISO_cell_num_instances = TRISO_fuel_cell.num_instances
     check_cell_filled_with_mat(TRISO_fuel_cell)
+    TRISO_cell_num_instances = TRISO_fuel_cell.num_instances
     TRISO_fuel_cell.fill = create_zoning_material_instance_list(
         TRISO_fuel_mat,
         TRISO_cell_num_instances,
@@ -47,12 +59,12 @@ def main(
         specs.kernel_radius,
         fuel_clustering,
     )
-    #  surface 125846 is the sphere for the Gd2O3 cell corresponding to cell 125867, there is only one sphere in the model filled with the
+    # surface 125846 is the sphere for the Gd2O3 cell corresponding to cell 125867, there is only one sphere in the model filled with gadolinium oxide
     poison_cell_id = 125867
     poison_cell = cell_dict[poison_cell_id]
     poison_mat = poison_cell.fill
     check_cell_filled_with_mat(poison_cell)
-    print(f"cell {poison_cell} and fill {poison_mat}")
+    poison_cell_num_instances = poison_cell.num_instances
     # cluster poison so that there is one zone per assembly
     compacts_per_assembly = [4, 12, 8, 12, 8, 6, 6, 6, 4, 6, 6, 6, 4, 6, 6, 6, 6]
     poison_clustering = sum(
@@ -62,7 +74,6 @@ def main(
         ],
         [],
     )  # create flat list of number of poison compacts per assembly to zone them by assembly
-    poison_cell_num_instances = poison_cell.num_instances
     poison_cell.fill = create_zoning_material_instance_list(
         poison_mat,
         poison_cell_num_instances,
@@ -105,40 +116,62 @@ def create_zoning_material_instance_list(
     sphere_radius,
     clustering,
 ):
-    """TODO"""
+    """
+    Populates a list of materials which groups fuel compacts into clusters based on the clustering
+    and assigns their correct volume based on the total number of TRISO spheres common to that
+    material. Note that the n_instances does not need to match N_full_spheres_per_layer due to
+    the way that the create_triso_lattice function adds more instances than the total number of
+    original spheres.
+
+    Parameters
+    ----------
+    material : openmc.Material, the type of material that fills each instance
+    n_instances : int, the number of times the cell appears in the model
+    n_core_layers : int, number of axial layers in the core
+    N_full_spheres_per_layer : int, the physical number of spheres in the compact
+    sphere_radius : float, the radius of the spherical cell
+    clustering : list of int, each integer corresponds to a cluster that denotes which compacts are depleted together
+
+    Returns
+    -------
+    materials : list of openmc.Material, list of materials of length n_instances with proper volumes for depletion
+    """
     zone_counts = Counter(clustering) # count the number of occurrences of each cluster ID
     materials = []  # materials for all fuel spheres in the reactor
     v_spheres_in_compact = (
         4 / 3 * np.pi * np.power(sphere_radius, 3) * N_full_spheres_per_layer
-    )
+    )  # the number of spheres passed here is the true number of spheres in physical space
     if n_instances % (n_core_layers * len(clustering)) != 0:
         raise ValueError(
             f"There is not an integer number of trisos per layer or per fuel compact which "
             f"indicates an issue with the number of layers {n_core_layers} and/or the number "
             f" of entries in the clustering selected {len(clustering)}"
         )
-    N_spheres_per_layer = n_instances // n_core_layers
-    N_spheres_per_compact = n_instances // (
-        n_core_layers * len(clustering)
-    )  # number of spheres per compact per layer
+    # NOTE: the total number of instances of the cell is greater than the number of actual spheres in the model
+    # due to the way the create_triso_lattice function adds extra cell instances when a particle is split between
+    # two or more of the rectangular lattice elements
+    # this number of spheres per compact per layer should be used for the instance list
+    N_sphere_instances_per_layer = n_instances // n_core_layers
+    N_sphere_instances_per_compact = n_instances // (n_core_layers * len(clustering))
     # loop through each layer, build the material list for that layer, append
     for layer in range(n_core_layers):
         # empty list that is the length of the number of fuel materials per layer
-        radial_materials = [None] * N_spheres_per_layer
+        radial_materials = [None] * N_sphere_instances_per_layer
         # create map of materials and set their volume corresponding to the number of the
         # number of times each material appears in an axial layer
-        cluster_materials = {
-            cluster_id: material.clone() for cluster_id in np.unique(clustering)
-        }
-        for cluster_id, cluster_material in cluster_materials.items():
+        cluster_materials = {}
+        for cluster_id in np.unique(clustering):
             # distribmat volume needs to be sum of all occurrences
-            cluster_material.volume = zone_counts[cluster_id] * v_spheres_in_compact
+            cluster_materials[cluster_id] = material.clone()
+            cluster_materials[cluster_id].volume = (
+                zone_counts[cluster_id] * v_spheres_in_compact
+            )
 
         for fill_idx, cluster_entry in enumerate(clustering):
-            start_idx = fill_idx * N_spheres_per_compact
-            radial_materials[start_idx : start_idx + N_spheres_per_compact] = [
+            start_idx = fill_idx * N_sphere_instances_per_compact
+            radial_materials[start_idx : start_idx + N_sphere_instances_per_compact] = [
                 cluster_materials[cluster_entry]
-            ] * N_spheres_per_compact
+            ] * N_sphere_instances_per_compact
         materials += radial_materials
     return materials
 
