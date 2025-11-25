@@ -31,26 +31,14 @@ def main(
     geometry.determine_paths() # call this to get the number of instances the TRISO fuel cell appears
     # extract the TRISO fuel cell
     cell_dict = geometry.get_all_cells()
-    TRISO_fuel_cell_id = 1 # TRISO sphere is the first cell in the model
+    # the IDs can be found by searching XML for the surface ID of a sphere with the correct radius
+    # then finding the cell with the region inside that sphere
+    # TRISO sphere is the first cell in the model, there is only one sphere in the model filled with the fuel
+    TRISO_fuel_cell_id = 1
     TRISO_fuel_cell = cell_dict[TRISO_fuel_cell_id]
     TRISO_fuel_mat = TRISO_fuel_cell.fill
     TRISO_cell_num_instances = TRISO_fuel_cell.num_instances
     check_cell_filled_with_mat(TRISO_fuel_cell)
-    poison_cell_id = 125867  #  surface 125846 is the sphere for the Gd2O3 cell corresponding to cell 125867
-    poison_cell = cell_dict[poison_cell_id]
-    poison_mat = poison_cell.fill
-    print(f"cell {poison_cell} and fill {poison_mat}")
-    # cluster poison so that there is one zone per assembly
-    compacts_per_assembly = [4, 12, 8, 12, 8, 6, 6, 6, 4, 6, 6, 6, 4, 6, 6, 6, 6]
-    poison_clustering = sum(
-        [
-            [assembly_num] * compacts_per_assembly[assembly_num]
-            for assembly_num in range(len(compacts_per_assembly))
-        ],
-        [],
-    )
-    poison_cell_num_instances = poison_cell.num_instances
-    check_cell_filled_with_mat(poison_cell)
     TRISO_fuel_cell.fill = create_zoning_material_instance_list(
         TRISO_fuel_mat,
         TRISO_cell_num_instances,
@@ -59,6 +47,22 @@ def main(
         specs.kernel_radius,
         fuel_clustering,
     )
+    #  surface 125846 is the sphere for the Gd2O3 cell corresponding to cell 125867, there is only one sphere in the model filled with the
+    poison_cell_id = 125867
+    poison_cell = cell_dict[poison_cell_id]
+    poison_mat = poison_cell.fill
+    check_cell_filled_with_mat(poison_cell)
+    print(f"cell {poison_cell} and fill {poison_mat}")
+    # cluster poison so that there is one zone per assembly
+    compacts_per_assembly = [4, 12, 8, 12, 8, 6, 6, 6, 4, 6, 6, 6, 4, 6, 6, 6, 6]
+    poison_clustering = sum(
+        [
+            [assembly_num] * num_compacts
+            for assembly_num, num_compacts in enumerate(compacts_per_assembly)
+        ],
+        [],
+    )  # create flat list of number of poison compacts per assembly to zone them by assembly
+    poison_cell_num_instances = poison_cell.num_instances
     poison_cell.fill = create_zoning_material_instance_list(
         poison_mat,
         poison_cell_num_instances,
@@ -104,26 +108,23 @@ def create_zoning_material_instance_list(
     """TODO"""
     zone_counts = Counter(clustering) # count the number of occurrences of each cluster ID
     materials = []  # materials for all fuel spheres in the reactor
-    v_TRISO_in_compact = (
+    v_spheres_in_compact = (
         4 / 3 * np.pi * np.power(sphere_radius, 3) * N_full_spheres_per_layer
     )
-    if (
-        n_instances % n_core_layers != 0
-        or (n_instances % (n_core_layers * len(clustering))) != 0
-    ):
+    if n_instances % (n_core_layers * len(clustering)) != 0:
         raise ValueError(
             f"There is not an integer number of trisos per layer or per fuel compact which "
             f"indicates an issue with the number of layers {n_core_layers} and/or the number "
             f" of entries in the clustering selected {len(clustering)}"
         )
-    N_TRISO_spheres_per_layer = n_instances // n_core_layers
-    N_TRISO_spheres_per_compact = n_instances // (
+    N_spheres_per_layer = n_instances // n_core_layers
+    N_spheres_per_compact = n_instances // (
         n_core_layers * len(clustering)
     )  # number of spheres per compact per layer
     # loop through each layer, build the material list for that layer, append
     for layer in range(n_core_layers):
         # empty list that is the length of the number of fuel materials per layer
-        radial_materials = [None] * N_TRISO_spheres_per_layer
+        radial_materials = [None] * N_spheres_per_layer
         # create map of materials and set their volume corresponding to the number of the
         # number of times each material appears in an axial layer
         cluster_materials = {
@@ -131,15 +132,13 @@ def create_zoning_material_instance_list(
         }
         for cluster_id, cluster_material in cluster_materials.items():
             # distribmat volume needs to be sum of all occurrences
-            cluster_material.volume = zone_counts[cluster_id] * v_TRISO_in_compact
+            cluster_material.volume = zone_counts[cluster_id] * v_spheres_in_compact
 
         for fill_idx, cluster_entry in enumerate(clustering):
-            radial_materials[
-                fill_idx
-                * N_TRISO_spheres_per_compact : (fill_idx + 1)
-                * N_TRISO_spheres_per_compact
-                - 1
-            ] = [cluster_materials[cluster_entry]] * N_TRISO_spheres_per_compact
+            start_idx = fill_idx * N_spheres_per_compact
+            radial_materials[start_idx : start_idx + N_spheres_per_compact] = [
+                cluster_materials[cluster_entry]
+            ] * N_spheres_per_compact
         materials += radial_materials
     return materials
 
