@@ -59,6 +59,7 @@ def main(
         specs.kernel_radius,
         fuel_clustering,
     )
+
     # surface 125846 is the sphere for the Gd2O3 cell corresponding to cell 125867, there is only one sphere in the model filled with gadolinium oxide
     poison_cell_id = 125867
     poison_cell = cell_dict[poison_cell_id]
@@ -82,6 +83,7 @@ def main(
         specs.Gd2O3_poison_radius,
         poison_clustering,
     )
+
     model.geometry = geometry
     model.materials = list(geometry.get_all_materials().values())
     model.export_to_model_xml()
