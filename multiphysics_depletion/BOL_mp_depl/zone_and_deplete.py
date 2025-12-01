@@ -68,13 +68,14 @@ def main(
     poison_cell_num_instances = poison_cell.num_instances
     # cluster poison so that there is one zone per assembly
     compacts_per_assembly = [4, 12, 8, 12, 8, 6, 6, 6, 4, 6, 6, 6, 4, 6, 6, 6, 6]
-    poison_clustering = sum(
-        [
+    poison_clustering = [
+        zone
+        for sublist in (
             [assembly_num] * num_compacts
             for assembly_num, num_compacts in enumerate(compacts_per_assembly)
-        ],
-        [],
-    )  # create flat list of number of poison compacts per assembly to zone them by assembly
+        )
+        for zone in sublist
+    ]  # create flat list of number of poison compacts per assembly to zone them by assembly
     poison_cell.fill = create_zoning_material_instance_list(
         poison_mat,
         poison_cell_num_instances,
@@ -98,7 +99,8 @@ def main(
     operator = openmc.deplete.CoupledOperator(
         model,
         prev_results=prev_results,
-        chain_file=Path(__file__).parent.parent.parent.parent.parent / "depletion_standalone/casl_chain.xml",
+        chain_file=Path(__file__).parent.parent.parent.parent.parent
+        / "depletion_standalone/casl_chain.xml",
     )
     integrator = openmc.deplete.CECMIntegrator(
         operator,
@@ -138,7 +140,8 @@ def create_zoning_material_instance_list(
     -------
     materials : list of openmc.Material, list of materials of length n_instances with proper volumes for depletion
     """
-    zone_counts = Counter(clustering) # count the number of occurrences of each cluster ID
+    # count the number of occurrences of each cluster ID
+    zone_counts = Counter(clustering)
     materials = []  # materials for all fuel spheres in the reactor
     v_spheres_in_compact = (
         4 / 3 * np.pi * np.power(sphere_radius, 3) * N_full_spheres_per_layer
@@ -221,8 +224,11 @@ if __name__ == "__main__":
     args = ap.parse_args()
     path_to_clustering = Path(__file__).parent / "clusters.txt"
     fuel_clustering = np.loadtxt(path_to_clustering, dtype=int)
-    path_to_particles = Path(__file__).parent.parent.parent.parent.parent / "multiphysics_standalone/sixth_core/packed_particles_per_layer.txt"
-    N_TRISOs, N_poisons = np.loadtxt(path_to_particles,skiprows=1,unpack=True)
+    path_to_particles = (
+        Path(__file__).parent.parent.parent.parent.parent
+        / "multiphysics_standalone/sixth_core/packed_particles_per_layer.txt"
+    )
+    N_TRISOs, N_poisons = np.loadtxt(path_to_particles, skiprows=1, unpack=True)
     main(
         args.np,
         args.continue_run,
