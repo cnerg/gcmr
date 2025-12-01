@@ -844,7 +844,6 @@ def setup_gcmr_material_definitions():
     control_rod = openmc.Material(name="control_rod")
     control_rod.set_density("g/cm3", specs.B4C_density)
     control_rod.add_elements_from_formula("B4C")
-    control_rod.depletable = True  # set depletable so boron can burnup
     material_dict["control_rod"] = control_rod
 
     triso_layer_tuple_list = [
