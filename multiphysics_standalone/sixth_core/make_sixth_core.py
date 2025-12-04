@@ -288,6 +288,17 @@ def sixth_core_mutliphysics_model(
     model.settings = create_sixth_core_gcmr_settings(
         n_particles, inactive_batches, active_batches, mid_bbox, half_bbox
     )
+
+    fuel_univ_cells = list(fuel_universe.cells.values())
+    lattice_containing_cell = fuel_univ_cells[
+        0
+    ]  # first cell in fuel univ contains TRISO lattice
+    heating_tally_for_zoning = openmc.Tally(name="zoning_tally")
+    heating_tally_for_zoning.scores = ["heating-local"]
+    heating_tally_for_zoning.filters = [
+        openmc.DistribcellFilter(cell=lattice_containing_cell)
+    ]
+    model.tallies = openmc.Tallies([heating_tally_for_zoning])
     return model
 
 
