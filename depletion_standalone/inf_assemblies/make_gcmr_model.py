@@ -300,6 +300,11 @@ def infinite_asembly(
             f.append(fuel_universe.clone(clone_materials=True, clone_regions=False))
             fuel_cells.append(f[fuel_idx].get_all_materials().keys())
 
+        # set inner ring (f[0]) cells to the outlet temp for all cases for consistency
+        # TODO replace this with cell instance list to assign T(z) uniform per layer
+        cell_list = list(f[0].cells.values())
+        cell_list[0].temperature = specs.outlet_T  # cylinder containing TRISO universe
+
         # fmt: off
         central_ring  = [ control_rod_universe ]
         active_ring_1 = multiphysics_ring_list([(f[0], False)]*6, ring=1)
@@ -910,7 +915,7 @@ def main():
         dest="n_act_axial",
         type=int,
         default=10,
-        help="Number of axial cell divisions for fuel containing region: default 8",
+        help="Number of axial cell divisions for fuel containing region: default 10",
     )
     ap.add_argument(
         "-p",
