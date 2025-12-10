@@ -301,7 +301,7 @@ def infinite_asembly(
             fuel_cells.append(f[fuel_idx].get_all_materials().keys())
 
         # set inner ring (f[0]) cells to the outlet temp for all cases for consistency
-        # TODO replace this with cell instance list to assign T(z) uniform per layer
+        # TODO replace this with cell instance list to assign T(z) uniform per layer (see issue #90)
         cell_list = list(f[0].cells.values())
         cell_list[0].temperature = specs.outlet_T  # cylinder containing TRISO universe
 
