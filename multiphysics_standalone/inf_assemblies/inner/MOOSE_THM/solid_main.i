@@ -10,7 +10,7 @@ n_fuel_compacts = 42
   file = solid_mesh_in.e
 []
 
-!include ../../system.i
+!include ../../solid_system.i
 
 !include ../material_properties.i
 

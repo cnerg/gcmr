@@ -10,7 +10,7 @@ n_fuel_compacts = 42  # run this with command-line argument to set `n_fuel_compa
   file = solid_mesh_in.e
 []
 
-!include ../system.i
+!include ../solid_system.i
 
 !include ../material_properties.i
 
