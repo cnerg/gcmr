@@ -12,7 +12,11 @@ n_fuel_compacts = 42
 
 !include ../../system.i
 
-!include ../../materials.i
+!include ../material_properties.i
+
+[Materials]
+!include ../base_materials.i
+[]
 
 !include ../../multiapps.i
 

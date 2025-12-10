@@ -12,9 +12,14 @@ n_fuel_compacts = 42
 
 !include ../../system.i
 
-!include ../../materials.i
 
-!include ../../control_materials.i # assumes that two materials blocks can be included
+!include ../material_properties.i
+
+[Materials]
+!include ../base_materials.i
+
+!include ../control_materials.i
+[]
 
 !include ../../multiapps.i
 

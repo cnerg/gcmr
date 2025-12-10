@@ -1,4 +1,3 @@
-[Materials]
   [solid_He]
     type = HeatConductionMaterial
     temp = T
@@ -23,4 +22,3 @@
     expression = '${B4C_density}'
     block = 'B4C'
   []
-[]

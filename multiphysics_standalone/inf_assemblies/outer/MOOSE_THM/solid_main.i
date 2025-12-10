@@ -12,7 +12,11 @@ n_fuel_compacts = 42 # run this with command-line argument to set `n_fuel_compac
 
 !include ../../system.i
 
-!include ../../materials.i
+!include ../material_properties.i
+
+[Materials]
+!include ../base_materials.i
+[]
 
 !include ../../multiapps.i
 

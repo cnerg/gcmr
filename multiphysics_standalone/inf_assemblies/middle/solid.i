@@ -14,7 +14,13 @@ n_fuel_compacts = 42
 
 !include ../materials.i
 
-!include ../control_materials.i # assumes that two materials blocks can be included
+!include ../material_properties.i
+
+[Materials]
+!include ../base_materials.i
+
+!include ../control_materials.i
+[]
 
 !include ../executioner.i.  # run this with command-line argument to set `Executioner/steady_state_detection = false`
 

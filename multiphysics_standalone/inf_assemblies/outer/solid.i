@@ -12,7 +12,11 @@ n_fuel_compacts = 42  # run this with command-line argument to set `n_fuel_compa
 
 !include ../system.i
 
-!include ../materials.i
+!include ../material_properties.i
+
+[Materials]
+!include ../base_materials.i
+[]
 
 !include ../executioner.i  # run this with command-line argument to set `Executioner/steady_state_detection=false`
 
