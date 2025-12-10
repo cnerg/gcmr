@@ -20,7 +20,7 @@ n_fuel_compacts = 42
 
 !include ../../multiapps.i
 
-!include ../../transfers.i
+!include ../../solid_transfers.i
 
 !include ../../executioner.i
 

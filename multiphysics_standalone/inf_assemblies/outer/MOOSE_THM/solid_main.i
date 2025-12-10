@@ -20,7 +20,7 @@ n_fuel_compacts = 42 # run this with command-line argument to set `n_fuel_compac
 
 !include ../../multiapps.i
 
-!include ../../transfers.i
+!include ../../solid_transfers.i
 
 !include ../../executioner.i
 
