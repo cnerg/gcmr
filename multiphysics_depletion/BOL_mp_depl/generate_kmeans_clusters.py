@@ -8,22 +8,6 @@ from matplotlib.colors import ListedColormap, LinearSegmentedColormap
 from argparse import ArgumentParser
 
 
-def format_data_into_list_of_compact_features(
-    heating_data, num_compacts, feature_columns
-):
-    formatted_data = []  # list of lists, list feature values for each fuel compact
-    # length of outer list is number of fuel compacts
-    # length of inner lists is number of features over which we apply clustering
-    for compact in range(num_compacts):
-        compact_tuple = (
-            tuple()
-        )  # tuple to contain the heating data for a given compact over each feature column
-        for feature_column in feature_columns:
-            compact_tuple += (heating_data[compact, feature_column],)
-        formatted_data.append(list(compact_tuple))
-    return formatted_data
-
-
 def extract_heating_data(sp_filename, tally_name, num_compacts, num_layers):
     """
     This function takes a stateopoint filename with a given tally name and reshapes it so that
@@ -120,15 +104,17 @@ def two_axis_cluster_plot(
 
 def main(num_compacts, num_layers, cluster_max, k):
 
+    # drum_angle_heating_data = {}
+    # angles = np.linspace(0,180,7)
+    # for angle in angles:
+    #     drum_angle_heating_data[angle] = extract_heating_data(f"statepoint_{angle}.150.h5","zoning_tally", num_compacts)
+
     heating_layer_data, heating_layer_std_devs = extract_heating_data(
         "statepoint.150.h5", "zoning_tally", num_compacts, num_layers
     )
 
-    mins = []
-    maxs = []
-    for layer in range(num_layers):
-        mins.append(np.min(heating_layer_data[:, layer]))
-        maxs.append(np.max(heating_layer_data[:, layer]))
+    mins = np.min(heating_layer_data, axis=0)
+    maxs = np.max(heating_layer_data, axis=0)
 
     layer_bar_chart(
         mins,
@@ -144,36 +130,30 @@ def main(num_compacts, num_layers, cluster_max, k):
         "Maximum Heating vs Layer",
         "layer_maxs.png",
     )
-    # format data so that each compact contains a list of its values over each feaeture
+    # format data so that each compact contains a list of values over each feature
     first_layer = 1
     second_layer = 4
-    formatted_data = format_data_into_list_of_compact_features(
-        heating_layer_data, num_compacts, [first_layer, second_layer]
-    )
+    formatted_data = heating_layer_data[:, [first_layer, second_layer]]
 
     # k-means clustering
     cluster_sizes = range(2, cluster_max + 1)
     fits = []
-    cluster_inertias = []
-    cluster_silhouette_scores = []
+    cluster_inertias = np.array([])
+    cluster_silhouette_scores = np.array([])
 
     for cluster_size in cluster_sizes:
         model = KMeans(n_clusters=cluster_size, random_state=0).fit(formatted_data)
         fits.append(model)
-        cluster_inertias.append(model.inertia_)
-        cluster_silhouette_scores.append(
-            silhouette_score(formatted_data, model.labels_, metric="euclidean")
+        cluster_inertias = np.append(cluster_inertias, model.inertia_)
+        cluster_silhouette_scores = np.append(
+            cluster_silhouette_scores,
+            silhouette_score(formatted_data, model.labels_, metric="euclidean"),
         )
 
-    inertia_rel_change = [
-        (cluster_inertias[i + 1] - cluster_inertias[i]) / (cluster_inertias[i])
-        for i in range(len(cluster_inertias) - 1)
-    ]
-    silhouette_rel_change = [
-        (cluster_silhouette_scores[i + 1] - cluster_silhouette_scores[i])
-        / (cluster_silhouette_scores[i])
-        for i in range(len(cluster_silhouette_scores) - 1)
-    ]
+    inertia_rel_change = cluster_inertias[1:] / cluster_inertias[:-1] - 1
+    silhouette_rel_change = (
+        cluster_silhouette_scores[1:] / cluster_silhouette_scores[:-1] - 1
+    )
 
     # create "elbow" test to visualize optimal clustering
     two_axis_cluster_plot(
@@ -229,13 +209,10 @@ def main(num_compacts, num_layers, cluster_max, k):
     # if no k is selected, take the middle cluster value
     k_choice = cluster_max // 2 if k is None else k
     # visualize and save the clustering
-    palette = cc.glasbey_dark
-    cmap = ListedColormap(palette)
-    power_layer_1 = [power_list[0] for power_list in formatted_data]
-    power_layer_4 = [power_list[1] for power_list in formatted_data]
+    cmap = ListedColormap(cc.glasbey_dark)
     plt.scatter(
-        power_layer_1,
-        power_layer_4,
+        heating_layer_data[:, first_layer],
+        heating_layer_data[:, second_layer],
         cmap=cmap,
         c=fits[k_choice].labels_,
     )
@@ -280,7 +257,7 @@ if __name__ == "__main__":
         dest="k",
         type=int,
         default=None,
-        help="The choice of k clusters",
+        help="Number of clusters saved in final k-mean clustering",
     )
     args = parser.parse_args()
     main(args.num_compacts, args.num_layers, args.cmax, args.k)
