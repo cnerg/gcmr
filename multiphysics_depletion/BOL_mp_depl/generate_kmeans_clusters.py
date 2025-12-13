@@ -133,7 +133,7 @@ def main(num_compacts, num_layers, cluster_max, k):
     # format data so that each compact contains a list of values over each feature
     first_layer = 1
     second_layer = 4
-    formatted_data = heating_layer_data[:, [first_layer, second_layer]]
+    filtered_data = heating_layer_data[:, [first_layer, second_layer]]
 
     # k-means clustering
     cluster_sizes = range(2, cluster_max + 1)
@@ -142,12 +142,12 @@ def main(num_compacts, num_layers, cluster_max, k):
     cluster_silhouette_scores = np.array([])
 
     for cluster_size in cluster_sizes:
-        model = KMeans(n_clusters=cluster_size, random_state=0).fit(formatted_data)
+        model = KMeans(n_clusters=cluster_size, random_state=0).fit(filtered_data)
         fits.append(model)
         cluster_inertias = np.append(cluster_inertias, model.inertia_)
         cluster_silhouette_scores = np.append(
             cluster_silhouette_scores,
-            silhouette_score(formatted_data, model.labels_, metric="euclidean"),
+            silhouette_score(filtered_data, model.labels_, metric="euclidean"),
         )
 
     inertia_rel_change = cluster_inertias[1:] / cluster_inertias[:-1] - 1
