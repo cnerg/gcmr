@@ -1,7 +1,7 @@
 # case_a,case_b,power,delta_rho,sigma_delta_rho
-explicit,full_homog,100,1.744885e+03,9.098940e+00
-explicit,full_homog,50,1.737830e+03,8.755897e+00
-explicit,full_homog,10,1.751398e+03,8.943934e+00
+explicit,full_homog,100,1.822518e+03,9.038854e+00
+explicit,full_homog,50,1.826455e+03,8.832632e+00
+explicit,full_homog,10,1.846378e+03,8.969782e+00
 explicit,kernel_only,100,2.823283e+00,9.007347e+00
 explicit,kernel_only,50,7.597142e-01,8.798851e+00
 explicit,kernel_only,10,4.904283e+00,8.967396e+00
