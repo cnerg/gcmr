@@ -1,1 +1,0 @@
-../../../multiphysics_standalone/sixth_core/bitterwind_sixth_core.sh
