@@ -6,17 +6,18 @@ total_height =  ${fparse 2*refl_height + active_height}
 n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
 sixth_core_power =  ${fparse full_core_power/6}
 
+inputs_dir='.'
+
 [Mesh]
   # mesh mirror for sending and receiving data from other apps
   [solid]
     type = FileMeshGenerator
-    file = solid_mesh_in.e
+    file = '${inputs_dir}/solid_mesh_in.e'
   []
   [fluid]
     type = FileMeshGenerator
-    file = fluid_mesh_in.e
+    file = '${inputs_dir}/fluid_mesh_in.e'
   []
-
   [add] # take the solid only and fluid only meshes and combine them
     type = CombinerGenerator
     inputs = 'solid fluid'
@@ -221,6 +222,7 @@ sixth_core_power =  ${fparse full_core_power/6}
 
 [Problem]
   type = OpenMCCellAverageProblem
+  xml_directory = '${inputs_dir}'
 
   # neutronics
   particles = '@{N_PARTICLES}'
