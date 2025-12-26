@@ -275,13 +275,14 @@ inputs_dir='.'
 [Executioner]
   type = Transient
   dt = 0.1
-  num_steps = 33
+  num_steps = 30
 
   # TODO SS detection on selected fields, include heat_source, solid_temp, fluid_temp, density
 []
 
 [Outputs]
   exodus = true
+  file_base = '${inputs_dir}/openmc' # output files to the same directory as the input meshes / XML
   csv = true
   hide = 'y'
   [out]
