@@ -242,14 +242,9 @@ def sixth_core_mutliphysics_model(
 
     z_core_region = -outer_cyl & +z_min & -z_max
     rotated_core_region = z_core_region.rotate((-90.0, 0.0, 0.0))
-    periodic_bounding_xplane = openmc.XPlane(
-        x0=0, boundary_type="reflective"
-    )  # TODO periodic when feature merged
+    periodic_bounding_xplane = openmc.XPlane(x0=0, boundary_type="periodic")
     periodic_bounding_plane = openmc.Plane(
-        a=-np.sqrt(3) / 3,
-        b=0.0,
-        c=1,
-        boundary_type="reflective",  # TODO periodic when feature merged
+        a=-np.sqrt(3) / 3, b=0.0, c=1, boundary_type="periodic"
     )
     reactor_cell = openmc.Cell(
         region=rotated_core_region

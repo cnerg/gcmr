@@ -6,17 +6,18 @@ total_height =  ${fparse 2*refl_height + active_height}
 n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
 sixth_core_power =  ${fparse full_core_power/6}
 
+inputs_dir='.'
+
 [Mesh]
   # mesh mirror for sending and receiving data from other apps
   [solid]
     type = FileMeshGenerator
-    file = solid_mesh_in.e
+    file = '${inputs_dir}/solid_mesh_in.e'
   []
   [fluid]
     type = FileMeshGenerator
-    file = fluid_mesh_in.e
+    file = '${inputs_dir}/fluid_mesh_in.e'
   []
-
   [add] # take the solid only and fluid only meshes and combine them
     type = CombinerGenerator
     inputs = 'solid fluid'
@@ -221,6 +222,7 @@ sixth_core_power =  ${fparse full_core_power/6}
 
 [Problem]
   type = OpenMCCellAverageProblem
+  xml_directory = '${inputs_dir}'
 
   # neutronics
   particles = '@{N_PARTICLES}'
@@ -271,13 +273,14 @@ sixth_core_power =  ${fparse full_core_power/6}
 [Executioner]
   type = Transient
   dt = 0.1
-  num_steps = 33
+  num_steps = 30
 
   # TODO SS detection on selected fields, include heat_source, solid_temp, fluid_temp, density
 []
 
 [Outputs]
   exodus = true
+  file_base = '${inputs_dir}/openmc' # output files to the same directory as the input meshes / XML
   csv = true
   hide = 'y'
   [out]

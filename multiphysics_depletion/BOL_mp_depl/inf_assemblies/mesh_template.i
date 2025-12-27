@@ -1,0 +1,1 @@
+../../../multiphysics_standalone/inf_assemblies/mesh_template.i
