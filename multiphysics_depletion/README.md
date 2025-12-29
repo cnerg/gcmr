@@ -1,0 +1,2 @@
+# GCMR multiphysics and depletion simulations
+This directory houses all simulations that run depletion with some degree of multiphysics involved. The `BOL_mp_depl` directory contains simulations in which an OpenMC/MOOSE/THM simulation is conducted at the beginning of life (BOL) followed by a depletion simulation which uses those multiphysics temperature and density solutions for transport. The `mp_crit_serach_depl` directory contains simulations in which a mutliphysics search-for-keff is conducted before every depletion step.

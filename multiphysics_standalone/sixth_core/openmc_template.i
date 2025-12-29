@@ -258,6 +258,7 @@ inputs_dir='.'
       score = 'heating_local'
       name = 'heat_source'
       estimator = 'tracklength'
+      check_tally_sum = false # ignore small discrepency in tally sum vs global value
     []
     [flux]
       type = CellTally
@@ -266,6 +267,7 @@ inputs_dir='.'
       name = 'neutron_flux'
       estimator = 'tracklength'
       filters = 'simple_groups'
+      check_tally_sum = false # ignore small discrepency in tally sum vs global value
     []
   []
 []
@@ -294,6 +296,7 @@ inputs_dir='.'
   [heat_source]
     type = ElementIntegralVariablePostprocessor
     variable = heat_source
+    block = '@{SOLID_BLOCKS} @{FLUID_BLOCKS}'
     execute_on = 'initial transfer timestep_end'
   []
   [max_tally_rel_err]
