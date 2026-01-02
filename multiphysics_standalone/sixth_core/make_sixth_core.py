@@ -258,6 +258,7 @@ def sixth_core_mutliphysics_model(
         0.0,
     )  # rotate the actual hex lattice to be y-aligned
     geometry = openmc.Geometry([reactor_cell])
+    geometry.merge_surfaces = True
     model.geometry = geometry
 
     # export materials from geometry
