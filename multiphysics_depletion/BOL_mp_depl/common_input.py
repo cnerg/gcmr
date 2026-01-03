@@ -1,1 +1,1 @@
-common_input.i
+../../multiphysics_standalone/common_input.i

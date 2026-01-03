@@ -238,7 +238,6 @@ inputs_dir='.'
   density_blocks = '101 601'
   lowest_cell_level = '2' # cells in individual assemblies (level 0 cell inside core cyl and xplanes, level 1 core level hex lattice, level 2 individual assembly cells)
   source_rate_normalization = 'heating_local' # normalization for flux tally
-  check_tally_sum = false # ignore small discrepency in tally sum vs global value
 
   # performance
   relaxation = robbins_monro
@@ -260,6 +259,7 @@ inputs_dir='.'
       score = 'heating_local'
       name = 'heat_source'
       estimator = 'tracklength'
+      check_tally_sum = false # ignore small discrepency in tally sum vs global value
     []
     [flux]
       type = CellTally
@@ -268,6 +268,7 @@ inputs_dir='.'
       name = 'neutron_flux'
       estimator = 'tracklength'
       filters = 'simple_groups'
+      check_tally_sum = false # ignore small discrepency in tally sum vs global value
     []
   []
 []
