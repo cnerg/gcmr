@@ -75,6 +75,36 @@ def create_drum_data_dict(
     return drum_angle_heating_data
 
 
+def plot_fuel_pin_axial_power(
+    drum_angle_heating_data, angle, num_compacts, num_layers, compact_number=None
+):
+    drum_angle_means, _ = drum_angle_heating_data[angle]
+    layer_numbers = list(range(num_layers))
+    if compact_number is not None:
+        plt.plot(
+            layer_numbers,
+            drum_angle_means[compact_number, :],
+            marker="o",
+            markersize=4,
+        )
+        plt.xlabel("Axial Layer")
+        plt.ylabel("Power Density")
+        plt.title(f"Compact {compact_number} Axial Power Density")
+        plt.savefig(f"drum_{angle}_compact_{compact_number}_axial_power.png")
+    else:
+        for comapct in range(num_compacts):
+            plt.plot(
+                layer_numbers,
+                drum_angle_means[comapct, :],
+                marker="o",
+                markersize=4,
+            )
+        plt.xlabel("Axial Layer")
+        plt.ylabel("Power Density")
+        plt.title(f"All Compacts Axial Power Density")
+        plt.savefig(f"drum_{angle}_all_compacts_axial_power.png")
+
+
 def plot_tally_data_at_layer_over_angles(
     drum_angle_heating_data, angle_strs, num_compacts, feature_layer
 ):
@@ -173,6 +203,7 @@ def two_axis_cluster_plot(
     cluster_metric1,
     clusters2,
     cluster_metric2,
+    xticks,
     label1,
     line1_style,
     ylabel1,
@@ -191,6 +222,7 @@ def two_axis_cluster_plot(
     ax1.set_ylabel(ylabel1)
     ax2.set_ylabel(ylabel2)
     fig.legend(bbox_to_anchor=bbox_tuple)
+    plt.xticks(xticks)
     plt.title(title)
     plt.tight_layout()
     ax1.grid()
@@ -237,6 +269,83 @@ def visualize_clustering_across_two_features(
     )
 
 
+# based on scikit example:
+# https://scikit-learn.org/stable/auto_examples/cluster/plot_kmeans_silhouette_analysis.html
+def visualize_silhoutte_weights(
+    clusterer,
+    cluster_size,
+    feature_data,
+):
+
+    fig, ax = plt.subplots()
+    fig.set_size_inches(8, 10)
+    # The (cluster_size+1)*10 is for inserting blank space between silhouette
+    # plots of individual clusters, to demarcate them clearly.
+    ax.set_ylim([0, len(feature_data) + (cluster_size + 1) * 10])
+    # TODO learn about predict
+    cluster_labels_fit_predict = clusterer.fit_predict(feature_data)
+
+    # The silhouette_score gives the average value for all the samples.
+    # This gives a perspective into the density and separation of the formed
+    # clusters
+    silhouette_avg = silhouette_score(feature_data, cluster_labels_fit_predict)
+    print(
+        "For cluster_size =",
+        cluster_size,
+        "The average silhouette_score is :",
+        silhouette_avg,
+    )
+
+    # Compute the silhouette scores for each sample
+    sample_silhouette_values = silhouette_samples(
+        feature_data, cluster_labels_fit_predict
+    )
+
+    y_lower = 10
+    for i in range(cluster_size):
+        # Aggregate the silhouette scores for samples belonging to
+        # cluster i, and sort them
+        ith_cluster_silhouette_values = sample_silhouette_values[
+            cluster_labels_fit_predict == i
+        ]
+
+        ith_cluster_silhouette_values.sort()
+
+        size_cluster_i = ith_cluster_silhouette_values.shape[0]
+        y_upper = y_lower + size_cluster_i
+
+        color = cc.glasbey_dark[i]
+        ax.fill_betweenx(
+            np.arange(y_lower, y_upper),
+            0,
+            ith_cluster_silhouette_values,
+            facecolor=color,
+            edgecolor=color,
+            alpha=0.7,
+        )
+
+        # Label the silhouette plots with their cluster numbers at the middle
+        ax.text(-0.05, y_lower + 0.5 * size_cluster_i, str(i))
+
+        # Compute the new y_lower for next plot
+        y_lower = y_upper + 10  # 10 for the 0 samples
+
+    ax.set_title(f"KMeans Silhouette Analysis for {cluster_size} Clusters")
+    ax.set_xlabel("The silhouette coefficient values")
+    ax.set_ylabel("Cluster label")
+
+    # The vertical line for average silhouette score of all the values
+    ax.axvline(x=silhouette_avg, color="red", linestyle="--")
+
+    ax.set_yticks([])  # Clear the yaxis labels / ticks
+    ax.set_xticks([-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8])
+    plt.grid(True, axis="x", color="lightgrey", linestyle="-", linewidth=0.5)
+    plt.tight_layout()
+    plt.savefig(f"{cluster_size}_clusters_silhoutte_weight_viz.png")
+    plt.clf()
+    plt.close()
+
+
 def main(num_compacts, num_layers, feature_layer, cluster_max, k):
 
     # dictinoary where the key is the control drum angle and the value is the mean/std dev tuple of data for the entire system
@@ -259,7 +368,7 @@ def main(num_compacts, num_layers, feature_layer, cluster_max, k):
             drum_angle_heating_data, angle, num_compacts, num_layers
         )
 
-    # each row is an individual fuel pin, each column is a specific drum angle
+    # organize into feature data: each row is an individual fuel pin, each column is a specific drum angle
     feature_data = np.zeros((668, 7))
     for angle_idx, angle in enumerate(angle_strs):
         drum_angle_means, _ = drum_angle_heating_data[angle]
@@ -273,12 +382,14 @@ def main(num_compacts, num_layers, feature_layer, cluster_max, k):
     cluster_silhouette_scores = np.array([])
 
     for cluster_size in cluster_sizes:
-        model = KMeans(n_clusters=cluster_size, random_state=0).fit(feature_data)
-        fits.append(model)
-        cluster_inertias = np.append(cluster_inertias, model.inertia_)
+        clusterer = KMeans(n_clusters=cluster_size, random_state=0)
+        cluster_fit = clusterer.fit(feature_data)
+        fits.append(cluster_fit)
+        visualize_silhoutte_weights(clusterer, cluster_size, feature_data)
+        cluster_inertias = np.append(cluster_inertias, cluster_fit.inertia_)
         cluster_silhouette_scores = np.append(
             cluster_silhouette_scores,
-            silhouette_score(feature_data, model.labels_, metric="euclidean"),
+            silhouette_score(feature_data, cluster_fit.labels_, metric="euclidean"),
         )
 
     inertia_rel_change = cluster_inertias[1:] / cluster_inertias[:-1] - 1
@@ -286,12 +397,14 @@ def main(num_compacts, num_layers, feature_layer, cluster_max, k):
         cluster_silhouette_scores[1:] / cluster_silhouette_scores[:-1] - 1
     )
 
+    cluster_ticks = np.linspace(0, cluster_max, 11)
     # create "elbow" test to visualize optimal clustering
     two_axis_cluster_plot(
         cluster_sizes,
         cluster_inertias,
         cluster_sizes[1:],
         inertia_rel_change,
+        cluster_ticks,
         "inertia",
         "-bo",
         "Cluster Inertia",
@@ -309,6 +422,7 @@ def main(num_compacts, num_layers, feature_layer, cluster_max, k):
         cluster_silhouette_scores,
         cluster_sizes[1:],
         silhouette_rel_change,
+        cluster_ticks,
         "silhouette",
         "-co",
         "Silhouette Score",
@@ -326,6 +440,7 @@ def main(num_compacts, num_layers, feature_layer, cluster_max, k):
         cluster_silhouette_scores,
         cluster_sizes,
         cluster_inertias,
+        cluster_ticks,
         "silhouette",
         "-ro",
         "Silhouette Score",
@@ -401,7 +516,7 @@ if __name__ == "__main__":
         "--cluster_max",
         dest="cmax",
         type=int,
-        default=96,
+        default=50,
         help="The max cluster size to try in k-means",
     )
     parser.add_argument(
