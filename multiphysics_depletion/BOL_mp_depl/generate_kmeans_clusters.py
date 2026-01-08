@@ -6,6 +6,7 @@ from sklearn.metrics import silhouette_samples, silhouette_score
 import colorcet as cc
 from matplotlib.colors import ListedColormap, LinearSegmentedColormap
 from argparse import ArgumentParser
+from pathlib import Path
 
 
 def extract_heating_data(sp_filename, tally_name, num_compacts, num_layers):
@@ -16,15 +17,15 @@ def extract_heating_data(sp_filename, tally_name, num_compacts, num_layers):
 
     Parameters
     ----------
-    sp_filename : str, the name of the statepoint file
-    tally_name :  str, the name of the tally (appearing in tallies.xml)
-    num_compacts : int, the number of fuel compacts per layer
-    num_layers= : int, the number of axial layers, default 10
+    sp_filename: str, the name of the statepoint file
+    tally_name:  str, the name of the tally (appearing in tallies.xml)
+    num_compacts: int, the number of fuel compacts per layer
+    num_layers: int, the number of axial layers
 
     Returns
     -------
-    means : np.ndarray, the tally means
-    std_devs : np.array, the tally standard deviations
+    means: np.ndarray, the tally means
+    std_devs: np.array, the tally standard deviations
     """
     with openmc.StatePoint(sp_filename) as sp:
         # extract data from statepoint
@@ -37,6 +38,101 @@ def extract_heating_data(sp_filename, tally_name, num_compacts, num_layers):
         std_devs = std_devs.reshape((num_compacts, num_layers))
 
     return means, std_devs
+
+
+def create_drum_data_dict(
+    angles, num_compacts, num_layers, statepoint_name="statepoint.150.h5"
+):
+    """
+    Collects the drum angle data from each simulation statepoint file
+    into a dictionary that has the mean and standard deviation returned
+    by the extract_heating_data function.
+
+    Parameters
+    ----------
+    angles: list of str, the angles to collect statepoint tally data from
+    num_compacts: int, the number of fuel compacts per layer
+    num_layers: int, the number of axial layers
+    statepoint_name " str, the name of the statepoint file in the angle directory
+
+    Returns
+    -------
+    drum_angle_heating_data: dict, drum angle key that points to the mean/std tally data of that simulation
+    """
+    drum_angle_heating_data = {}
+    BOL_mp_depl_path = Path(__file__).parent
+    for angle in angles:
+        statepoint_path = BOL_mp_depl_path / angle / statepoint_name
+        if statepoint_path.is_file():
+            drum_angle_heating_data[angle] = extract_heating_data(
+                statepoint_path, "zoning_tally", num_compacts, num_layers
+            )
+        else:
+            print(
+                f"Warning: You specified to include data from {statepoint_path}"
+                f" but there was no statepoint file, so data from {angle} was not included."
+            )
+    return drum_angle_heating_data
+
+
+def plot_tally_data_at_layer_over_angles(
+    drum_angle_heating_data, angle_strs, num_compacts, feature_layer
+):
+    """
+    Plots a specific layer from each drum angle
+
+    heating_data: dict, dictionary of heating data over each angle
+    angle_strs: list str, the angles over which to plot
+    num_compacts: int, the number of fuel compacts per layer
+    feature_layer: int, the layer from each drum angle to plot
+    """
+    pin_number = np.linspace(0, num_compacts - 1, num_compacts)
+    for angle in angle_strs:
+        curr_angle_means, _ = drum_angle_heating_data[angle]
+        curr_drum_angle_feature_layer = curr_angle_means[:, feature_layer]
+        plt.plot(
+            pin_number,
+            curr_drum_angle_feature_layer,
+            marker="o",
+            markersize=4,
+            linestyle="None",
+            label=angle,
+        )
+    plt.xlabel("Pin Number")
+    plt.ylabel("Power Density")
+    plt.legend(ncols=2, fontsize="x-small")
+    plt.title(f"Layer {feature_layer} Power Density Across All Drum Angles")
+    plt.tight_layout()
+    plt.savefig(f"layer_{feature_layer}_all_angles.png")
+    plt.clf()
+
+
+def plot_tally_data_over_all_layers(heating_data, angle, num_compacts, num_layers):
+    """
+    Plot all layers for a given statepoint
+
+    heating_data: dict, dictionary of heating data over each angle
+    angle: str, the angle to plot data from
+    num_compacts: int, the number of fuel compacts per layer
+    num_layers: int, the number of axial layers
+    """
+    drum_means, _ = heating_data[angle]
+    pin_number = np.linspace(0, num_compacts - 1, num_compacts)
+    for layer in range(num_layers):
+        plt.plot(
+            pin_number,
+            drum_means[:, layer],
+            marker="o",
+            markersize=4,
+            linestyle="None",
+            label=layer,
+        )
+    plt.xlabel("Pin Number")
+    plt.ylabel("Power Density")
+    plt.legend(ncols=4, fontsize="x-small")
+    plt.title(f"Power Density Each Layer for Drum {angle}")
+    plt.savefig(f"all_layers_drum_{angle}.png")
+    plt.clf()
 
 
 def layer_bar_chart(
@@ -102,38 +198,73 @@ def two_axis_cluster_plot(
     plt.clf()
 
 
-def main(num_compacts, num_layers, cluster_max, k):
+def visualize_clustering_across_two_features(
+    first_feature_column,
+    second_feature_column,
+    feature_layer,
+    first_feature_name,
+    second_feature_name,
+    k_choice,
+    cmap,
+    color_list,
+):
+    """
+    Visualizes a 2D slice of the full clustering for k-clusters.
 
-    # drum_angle_heating_data = {}
-    # angles = np.linspace(0,180,7)
-    # for angle in angles:
-    #     drum_angle_heating_data[angle] = extract_heating_data(f"statepoint_{angle}.150.h5","zoning_tally", num_compacts)
-
-    heating_layer_data, heating_layer_std_devs = extract_heating_data(
-        "statepoint.150.h5", "zoning_tally", num_compacts, num_layers
+    first_feature_column: first column of the numpy array of data to visualize
+    second_feature_column: second column of the numpy array of data to visualize
+    feature_layer: Description
+    first_feature_name: str, name of the first feature
+    second_feature_name: str, name of the second feature
+    k_choice: the number of clusters to visualize
+    cmap: colorcet ListedColormap, the colormap to use for visualizing the clusters
+    color_list: list of int, the cluster id that is used to assign a color for every point in a cluster
+    """
+    plt.scatter(
+        first_feature_column,
+        second_feature_column,
+        s=4,
+        cmap=cmap,
+        c=color_list,
+    )
+    plt.title(f"{k_choice} clusters")
+    plt.xlabel(f"Power in Layer {feature_layer} {first_feature_name}")
+    plt.ylabel(f"Power in Layer {feature_layer} {second_feature_name}")
+    plt.grid(True, color="lightgrey", linestyle="-", linewidth=0.5)
+    plt.tight_layout()
+    plt.savefig(
+        f"clustering_map_{first_feature_name.replace(' ', '_')}_{second_feature_name.replace(' ', '_')}.png"
     )
 
-    mins = np.min(heating_layer_data, axis=0)
-    maxs = np.max(heating_layer_data, axis=0)
 
-    layer_bar_chart(
-        mins,
-        (0, 5000),
-        "Heating [ev-cm/sp]",
-        "Minimum Heating vs Layer",
-        "layer_mins.png",
+def main(num_compacts, num_layers, feature_layer, cluster_max, k):
+
+    # dictinoary where the key is the control drum angle and the value is the mean/std dev tuple of data for the entire system
+    drum_angle_heating_data = {}
+    angles = np.linspace(0, 180, 7, dtype=int)
+    angle_strs = [str(angle) for angle in angles]
+
+    drum_angle_heating_data = create_drum_data_dict(
+        angle_strs, num_compacts, num_layers, statepoint_name="statepoint.150.h5"
     )
-    layer_bar_chart(
-        maxs,
-        (0, 22500),
-        "Heating [ev-cm/sp]",
-        "Maximum Heating vs Layer",
-        "layer_maxs.png",
-    )
-    # format data so that each compact contains a list of values over each feature
-    first_layer = 1
-    second_layer = 4
-    formatted_data = heating_layer_data[:, [first_layer, second_layer]]
+
+    # for each possible layer, generate a plot comparing all angles
+    for layer in range(num_layers):
+        plot_tally_data_at_layer_over_angles(
+            drum_angle_heating_data, angle_strs, num_compacts, layer
+        )
+    # for each angle, generate a plot comparing all layers
+    for angle in angle_strs:
+        plot_tally_data_over_all_layers(
+            drum_angle_heating_data, angle, num_compacts, num_layers
+        )
+
+    # each row is an individual fuel pin, each column is a specific drum angle
+    feature_data = np.zeros((668, 7))
+    for angle_idx, angle in enumerate(angle_strs):
+        drum_angle_means, _ = drum_angle_heating_data[angle]
+        feature_data[:, angle_idx] = drum_angle_means[:, feature_layer]
+    np.savetxt("feature_data.txt", feature_data)
 
     # k-means clustering
     cluster_sizes = range(2, cluster_max + 1)
@@ -142,12 +273,12 @@ def main(num_compacts, num_layers, cluster_max, k):
     cluster_silhouette_scores = np.array([])
 
     for cluster_size in cluster_sizes:
-        model = KMeans(n_clusters=cluster_size, random_state=0).fit(formatted_data)
+        model = KMeans(n_clusters=cluster_size, random_state=0).fit(feature_data)
         fits.append(model)
         cluster_inertias = np.append(cluster_inertias, model.inertia_)
         cluster_silhouette_scores = np.append(
             cluster_silhouette_scores,
-            silhouette_score(formatted_data, model.labels_, metric="euclidean"),
+            silhouette_score(feature_data, model.labels_, metric="euclidean"),
         )
 
     inertia_rel_change = cluster_inertias[1:] / cluster_inertias[:-1] - 1
@@ -206,22 +337,36 @@ def main(num_compacts, num_layers, cluster_max, k):
         "comparing_silhouette_and_inertia",
     )
 
-    # if no k is selected, take the middle cluster value
+    column_tuples = [(0, 3), (0, 6), (3, 6)]
+    feature_name_tuples = [
+        (
+            "Drum 0",
+            "Drum 90",
+        ),
+        (
+            "Drum 0",
+            "Drum 180",
+        ),
+        (
+            "Drum 90",
+            "Drum 180",
+        ),
+    ]
+    # if no k is specified, take the middle cluster value
     k_choice = cluster_max // 2 if k is None else k
-    # visualize and save the clustering
     cmap = ListedColormap(cc.glasbey_dark)
-    plt.scatter(
-        heating_layer_data[:, first_layer],
-        heating_layer_data[:, second_layer],
-        cmap=cmap,
-        c=fits[k_choice].labels_,
-    )
-    plt.title(f"{k_choice} clusters")
-    plt.xlabel(f"power in layer {first_layer}")
-    plt.ylabel(f"power in layer {second_layer}")
-    plt.grid(True, color="lightgrey", linestyle="-", linewidth=0.5)
-    plt.tight_layout()
-    plt.savefig("clustering_map.png")
+    # visualize 2D slices of the 7D data
+    for column_tup, feature_name_tup in zip(column_tuples, feature_name_tuples):
+        visualize_clustering_across_two_features(
+            feature_data[:, column_tup[0]],
+            feature_data[:, column_tup[1]],
+            feature_layer,
+            feature_name_tup[0],
+            feature_name_tup[1],
+            k_choice,
+            cmap,
+            fits[k_choice].labels_,
+        )
     np.savetxt("clusters.txt", fits[k_choice].labels_, fmt="%d")
 
 
@@ -244,6 +389,14 @@ if __name__ == "__main__":
         help="Number axial fuel layers: default 10",
     )
     parser.add_argument(
+        "-l",
+        "--feature_layer",
+        dest="feature_layer",
+        type=int,
+        default=4,
+        help="The layer from each case to use as the drum angle feature data: default to the fifth layer (zero indexed, so l=4) ",
+    )
+    parser.add_argument(
         "-m",
         "--cluster_max",
         dest="cmax",
@@ -260,4 +413,4 @@ if __name__ == "__main__":
         help="Number of clusters saved in final k-mean clustering",
     )
     args = parser.parse_args()
-    main(args.num_compacts, args.num_layers, args.cmax, args.k)
+    main(args.num_compacts, args.num_layers, args.feature_layer, args.cmax, args.k)
