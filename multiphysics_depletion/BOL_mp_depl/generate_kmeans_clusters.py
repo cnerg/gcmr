@@ -431,7 +431,10 @@ def main(num_compacts, num_layers, feature_layer, cluster_max, k):
 
     # k-means clustering
     num_clusters_list = list(range(2, cluster_max + 1))
+    k_choice = cluster_max // 2 if k is None else k
     fits = []
+    fit_offset = 2  # fits[0] corresponds to k=2, fit_idx = k_choice - 2
+    # if no k is specified, take the middle cluster value
     cluster_inertias = np.array([])
     cluster_silhouette_scores = np.array([])
 
@@ -521,8 +524,6 @@ def main(num_compacts, num_layers, feature_layer, cluster_max, k):
             "Drum 180",
         ),
     ]
-    # if no k is specified, take the middle cluster value
-    k_choice = cluster_max // 2 if k is None else k
     cmap = ListedColormap(cc.glasbey_dark)
     # visualize 2D slices of the 7D data
     for column_tup, feature_name_tup in zip(column_tuples, feature_name_tuples):
@@ -534,9 +535,9 @@ def main(num_compacts, num_layers, feature_layer, cluster_max, k):
             feature_name_tup[1],
             k_choice,
             cmap,
-            fits[k_choice].labels_,
+            fits[k_choice - fit_offset].labels_,
         )
-    np.savetxt("clusters.txt", fits[k_choice].labels_, fmt="%d")
+    np.savetxt("clusters.txt", fits[k_choice - fit_offset].labels_, fmt="%d")
 
 
 if __name__ == "__main__":
