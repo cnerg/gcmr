@@ -81,7 +81,7 @@ def plot_fuel_pin_axial_power(
     """
     Given a specific compact number, this function plots the axial power density. If no
     compact is specified (by number), it plots compacts assuming that there are
-    num_compacts in total. The comapct ordering has to do with the tally data structure
+    num_compacts in total. The compact ordering has to do with the tally data structure
     and is not the same as the cell instance.
 
     drum_angle_heating_data: dict, data fo
@@ -104,10 +104,10 @@ def plot_fuel_pin_axial_power(
         plt.title(f"Compact {compact_number} Axial Power Density")
         plt.savefig(f"drum_{angle}_compact_{compact_number}_axial_power.png")
     else:
-        for comapct in range(num_compacts):
+        for compact in range(num_compacts):
             plt.plot(
                 layer_numbers,
-                drum_angle_means[comapct, :],
+                drum_angle_means[compact, :],
                 marker="o",
                 markersize=4,
             )
@@ -229,12 +229,12 @@ def two_axis_cluster_plot(
     figname,
 ):
     """
-    Plots two cluster metric quantieis that are, in the most general case, each with their own clustering
+    Plots two cluster metric quantities that are, in the most general case, each with their own clustering
 
     clusters1: list, The cluster sizes for metric 1
-    cluster_metric1: list, The first metric as a funciton of cluter size
+    cluster_metric1: list, The first metric as a function of cluter size
     clusters2: list, The cluster sizes for metric 2
-    cluster_metric2: list, The second metric as a funciton of cluter size
+    cluster_metric2: list, The second metric as a function of cluter size
     xticks: ticks to use on the axis representing the clusters
     label1: label of metric 1 for legend
     line1_style: line style for metric 1
@@ -324,7 +324,6 @@ def visualize_silhoutte_weights(
     # The (num_clusters+1)*10 is for inserting blank space between silhouette
     # plots of individual clusters, to demarcate them clearly.
     ax.set_ylim([0, len(feature_data) + (num_clusters + 1) * 10])
-    # TODO learn about predict
     cluster_labels_fit_predict = clusterer.fit_predict(feature_data)
 
     # The silhouette_score gives the average value for all the samples.
@@ -423,7 +422,7 @@ def main(num_compacts, num_layers, feature_layer, cluster_max, k):
         )
 
     # organize into feature data: each row is an individual fuel pin, each column is a specific drum angle
-    feature_data = np.zeros((668, 7))
+    feature_data = np.zeros((num_compacts, len(angles)))
     for angle_idx, angle in enumerate(angle_strs):
         drum_angle_means, _ = drum_angle_heating_data[angle]
         feature_data[:, angle_idx] = drum_angle_means[:, feature_layer]
