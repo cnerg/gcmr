@@ -19,7 +19,7 @@ def main(
     N_TRISOs_per_layer,
     N_poisons_per_layer,
     fuel_clustering,
-    model_path=None,
+    inputs_path,
 ):
     """
     This function sets up and runs a depletion simulation that zones the fuel based on an external clustering.
@@ -32,15 +32,20 @@ def main(
     N_TRISOs_per_layer : int, number of TRISO spheres in a fuel compact
     N_poisons_per_layer : int, number of Gd2O3 spheres in poison compact
     fuel_clustering : list of int, each integer corresponds to a cluster that denotes which fuel compacts are depleted together
-    model_path=None : path to the model XML if it lives somewhere besides the current working directory
+    inputs_path: path to the model XML/properties.h5 if it lives somewhere besides the drum angle directory
     """
-    # load model from XML
-    if model_path is not None:
-        model = openmc.Model.from_xml(model_path)
-    else:
-        model = openmc.Model.from_xml()
+    # load model from XML, assume it is one level up from launch if other path not specified
+    path_to = inputs_path if inputs_path is not None else Path.cwd()
+    print(f"loading XML and properties.h5 from {path_to}")
+    model = openmc.Model.from_xml(
+        geometry=f"{path_to}/geometry.xml",
+        materials=f"{path_to}/materials.xml",
+        settings=f"{path_to}/settings.xml",
+    )
     geometry = model.geometry
-    geometry.determine_paths()  # call this to generate the cell instances for distribute cells
+    geometry.determine_paths(instances_only=True)  # generate distributed cell instances
+    model.materials = list(geometry.get_all_materials().values())
+    model.import_properties(filename=f"{path_to}/properties.h5")
     cell_dict = geometry.get_all_cells()
 
     # the IDs can be found by searching XML for the surface ID of a sphere with the correct radius
@@ -67,12 +72,38 @@ def main(
     check_cell_filled_with_mat(poison_cell)
     poison_cell_num_instances = poison_cell.num_instances
     # cluster poison so that there is one zone per assembly
-    compacts_per_assembly = [4, 12, 8, 12, 8, 6, 6, 6, 4, 6, 6, 6, 4, 6, 6, 6, 6]
+    # this ordering follows the cell instance ordering of the model, which increases axially within an
+    # assembly before moving to the next assembly within the same layer
+
+    # the assembly where the instances begin is the one directly below the noon drum the
+    # ordering increases by assembly from left to right skipping to the next "row" in the
+    # hexagonal lattice. this can be verified by looking at the cell instance in paraview
+    poison_compacts_per_assembly_cell_instance_ordering = [
+        6,
+        6,
+        4,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        8,
+        12,
+        6,
+        4,
+        12,
+        8,
+        4,
+    ]
     poison_clustering = [
         zone
         for sublist in (
             [assembly_num] * num_compacts
-            for assembly_num, num_compacts in enumerate(compacts_per_assembly)
+            for assembly_num, num_compacts in enumerate(
+                poison_compacts_per_assembly_cell_instance_ordering
+            )
         )
         for zone in sublist
     ]  # create flat list of number of poison compacts per assembly to zone them by assembly
@@ -102,6 +133,7 @@ def main(
         chain_file=Path(__file__).parent.parent.parent.parent.parent
         / "depletion_standalone/casl_chain.xml",
     )
+    operator.output_dir = "depl_outputs"  # put all outputs within a subdirectory
     integrator = openmc.deplete.CECMIntegrator(
         operator,
         time_steps,
@@ -214,12 +246,12 @@ if __name__ == "__main__":
         help="whether to run depletion as a continue run or not",
     )
     ap.add_argument(
-        "-m",
-        "--model-path",
-        dest="model_path",
+        "-p",
+        "--inputs_path",
+        dest="inputs_path",
         type=str,
         default=None,
-        help="The path to the openmc XML files",
+        help="The path containing the XML and properties.h5 file. If not specified, it's in the current working directory",
     )
     args = ap.parse_args()
     path_to_clustering = Path(__file__).parent / "clusters.txt"
@@ -236,4 +268,5 @@ if __name__ == "__main__":
         int(N_TRISOs),
         int(N_poisons),
         fuel_clustering,
+        args.inputs_path,
     )
