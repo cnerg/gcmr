@@ -1,6 +1,7 @@
 import openmc
 import openmc.deplete
 import common_input as specs
+import convert_specs_to_openmc_units as units
 from mpi4py import MPI
 from pathlib import Path
 from argparse import ArgumentParser
@@ -254,6 +255,8 @@ if __name__ == "__main__":
         help="The path containing the XML and properties.h5 file. If not specified, it's in the current working directory",
     )
     args = ap.parse_args()
+
+    units.convert_specs_to_openmc_units()
     path_to_clustering = Path(__file__).parent / "clusters.txt"
     fuel_clustering = np.loadtxt(path_to_clustering, dtype=int)
     path_to_particles = (
