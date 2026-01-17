@@ -20,8 +20,8 @@ def main(
     N_TRISOs_per_layer,
     N_poisons_per_layer,
     fuel_clustering,
-    inputs_path,
     viz_clusters,
+    inputs_path,
 ):
     """
     This function sets up and runs a depletion simulation that zones the fuel based on an external clustering.
@@ -36,13 +36,11 @@ def main(
     fuel_clustering : list of int, each integer corresponds to a cluster that denotes which fuel compacts are depleted together
     inputs_path: path to the model XML/properties.h5 if it lives somewhere besides the drum angle directory
     """
-    # load model from XML, assume it is one level up from launch if other path not specified
-    path_to = inputs_path if inputs_path is not None else Path.cwd()
-    print(f"loading XML and properties.h5 from {path_to}")
+    print(f"loading XML and properties.h5 from {inputs_path}")
     model = openmc.Model.from_xml(
-        geometry=f"{path_to}/geometry.xml",
-        materials=f"{path_to}/materials.xml",
-        settings=f"{path_to}/settings.xml",
+        geometry=f"{inputs_path}/geometry.xml",
+        materials=f"{inputs_path}/materials.xml",
+        settings=f"{inputs_path}/settings.xml",
     )
     geometry = model.geometry
     cell_dict = geometry.get_all_cells()
@@ -95,8 +93,7 @@ def main(
         geometry.determine_paths(
             instances_only=True
         )  # generate distributed cell instances
-        model.materials = list(geometry.get_all_materials().values())
-        model.import_properties(filename=f"{path_to}/properties.h5")
+        model.import_properties(filename=f"{inputs_path}/properties.h5")
         # the IDs can be found by searching XML for the surface ID of a sphere with the correct radius
         # then finding the cell with the region inside that sphere
         # TRISO sphere is the first cell in the model, there is only one sphere in the model filled with the fuel
@@ -130,7 +127,6 @@ def main(
             poison_clustering,
         )
 
-        model.geometry = geometry
         model.materials = list(geometry.get_all_materials().values())
         model.export_to_model_xml()
         if num_procs > 1:
@@ -214,9 +210,8 @@ def create_zoning_material_instance_list(
         cluster_materials = {}
         for cluster_id in np.unique(clustering):
             # distribmat volume needs to be sum of all occurrences
-            mat_w_name_and_cluster_id = material.clone()
-            mat_w_name_and_cluster_id.name = f"{material.name}_cluster_{cluster_id}"
-            cluster_materials[cluster_id] = mat_w_name_and_cluster_id
+            cluster_materials[cluster_id] = material.clone()
+            cluster_materials[cluster_id].name = f"{material.name}_cluster_{cluster_id}"
             cluster_materials[cluster_id].volume = (
                 zone_counts[cluster_id] * v_spheres_in_compact
             )
@@ -323,19 +318,19 @@ if __name__ == "__main__":
         help="whether to run depletion as a continue run or not",
     )
     ap.add_argument(
-        "-p",
-        "--inputs_path",
-        dest="inputs_path",
-        type=str,
-        default=None,
-        help="The path containing the XML and properties.h5 file. If not specified, it's in the current working directory",
-    )
-    ap.add_argument(
         "-vc",
         "--viz_clusters",
         dest="viz_clusters",
         action="store_true",
         help="Export XML for a simplified sixth core replacing TRISO and poison compacts with a material for each cluster",
+    )
+    ap.add_argument(
+        "-p",
+        "--inputs_path",
+        dest="inputs_path",
+        default=Path.cwd(),
+        type=str,
+        help="The path containing the XML and properties.h5 file. If not specified, it's in the current working directory",
     )
     args = ap.parse_args()
 
@@ -357,6 +352,6 @@ if __name__ == "__main__":
         int(N_TRISOs),
         int(N_poisons),
         fuel_clustering,
-        args.inputs_path,
         args.viz_clusters,
+        args.inputs_path,
     )
