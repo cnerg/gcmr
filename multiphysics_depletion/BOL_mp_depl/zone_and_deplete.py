@@ -52,32 +52,15 @@ def main(
     # the assembly where the instances begin is the one directly below the noon drum the
     # ordering increases by assembly from left to right skipping to the next "row" in the
     # hexagonal lattice. this can be verified by looking at the cell instance in paraview
-    poison_compacts_per_assembly_cell_instance_ordering = [
-        6,
-        6,
-        4,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        8,
-        12,
-        6,
-        4,
-        12,
-        8,
-        4,
-    ]
+    # fmt: off
+    assembly_fuel_compacts = [48, 48, 26, 48, 48, 48, 48, 48, 48, 48, 22, 42, 48, 26, 42, 22, 8]
+    assembly_poison_compacts = [6, 6, 4, 6, 6, 6, 6, 6, 6, 6, 8, 12, 6, 4, 12, 8, 4]
+    # fmt: on
     poison_clustering = [
         zone
         for sublist in (
             [assembly_num] * num_compacts
-            for assembly_num, num_compacts in enumerate(
-                poison_compacts_per_assembly_cell_instance_ordering
-            )
+            for assembly_num, num_compacts in enumerate(assembly_poison_compacts)
         )
         for zone in sublist
     ]  # create flat list of number of poison compacts per assembly to zone them by assembly
@@ -86,7 +69,12 @@ def main(
     # only allow one at a time to be run, since they both derive from the same geometry object
     if viz_clusters:
         visualize_clustering_and_export_simplified_XML(
-            geometry, cell_dict, n_core_layers, fuel_clustering, poison_clustering
+            geometry,
+            n_core_layers,
+            assembly_fuel_compacts,
+            fuel_clustering,
+            assembly_poison_compacts,
+            poison_clustering,
         )
         model.settings.export_to_xml(path="cluster_viz")
     else:
@@ -108,6 +96,7 @@ def main(
             n_core_layers,
             N_TRISOs_per_layer,
             specs.kernel_radius,
+            assembly_fuel_compacts,
             fuel_clustering,
         )
 
@@ -124,6 +113,7 @@ def main(
             n_core_layers,
             N_poisons_per_layer,
             specs.Gd2O3_poison_radius,
+            assembly_poison_compacts,
             poison_clustering,
         )
 
@@ -158,14 +148,15 @@ def create_zoning_material_instance_list(
     material,
     n_instances,
     n_core_layers,
-    N_full_spheres_per_layer,
+    N_full_spheres_per_compact,
     sphere_radius,
+    compacts_per_assembly,
     clustering,
 ):
     """
     Populates a list of materials which groups fuel compacts into clusters based on the clustering
     and assigns their correct volume based on the total number of TRISO spheres common to that
-    material. Note that the n_instances does not need to match N_full_spheres_per_layer due to
+    material. Note that the n_instances does not need to match N_full_spheres_per_compact due to
     the way that the create_triso_lattice function adds more instances than the total number of
     original spheres.
 
@@ -174,7 +165,7 @@ def create_zoning_material_instance_list(
     material : openmc.Material, the type of material that fills each instance
     n_instances : int, the number of times the cell appears in the model
     n_core_layers : int, number of axial layers in the core
-    N_full_spheres_per_layer : int, the physical number of spheres in the compact
+    N_full_spheres_per_compact : int, the physical number of spheres in the compact
     sphere_radius : float, the radius of the spherical cell
     clustering : list of int, each integer corresponds to a cluster that denotes which compacts are depleted together
 
@@ -184,10 +175,11 @@ def create_zoning_material_instance_list(
     """
     # count the number of occurrences of each cluster ID
     zone_counts = Counter(clustering)
-    materials = []  # materials for all fuel spheres in the reactor
+    materials = []  # will populate a list of all fuel spheres in the reactor
     v_spheres_in_compact = (
-        4 / 3 * np.pi * np.power(sphere_radius, 3) * N_full_spheres_per_layer
+        4 / 3 * np.pi * np.power(sphere_radius, 3) * N_full_spheres_per_compact
     )  # the number of spheres passed here is the true number of spheres in physical space
+    # there are as many compacts per layer as there are cluster IDs
     n_compacts = len(clustering)
     if n_instances % (n_core_layers * n_compacts) != 0:
         raise ValueError(
@@ -199,29 +191,35 @@ def create_zoning_material_instance_list(
     # due to the way the create_triso_lattice function adds extra cell instances when a particle is split between
     # two or more of the rectangular lattice elements
     # this number of spheres per compact per layer should be used for the instance list
-    N_sphere_instances_per_layer = n_instances // n_core_layers
     N_sphere_instances_per_compact = n_instances // (n_core_layers * n_compacts)
-    # loop through each layer, build the material list for that layer, append
-    for layer in range(n_core_layers):
-        # empty list that is the length of the number of fuel materials per layer
-        radial_materials = [None] * N_sphere_instances_per_layer
-        # create map of materials and set their volume corresponding to the number of the
-        # number of times each material appears in an axial layer
-        cluster_materials = {}
-        for cluster_id in np.unique(clustering):
-            # distribmat volume needs to be sum of all occurrences
-            cluster_materials[cluster_id] = material.clone()
-            cluster_materials[cluster_id].name = f"{material.name}_cluster_{cluster_id}"
-            cluster_materials[cluster_id].volume = (
-                zone_counts[cluster_id] * v_spheres_in_compact
-            )
 
-        for fill_idx, cluster_entry in enumerate(clustering):
-            start_idx = fill_idx * N_sphere_instances_per_compact
-            radial_materials[start_idx : start_idx + N_sphere_instances_per_compact] = [
-                cluster_materials[cluster_entry]
-            ] * N_sphere_instances_per_compact
-        materials += radial_materials
+    # create map of materials and set their volume corresponding to the number of the
+    # number of times each material appears in an axial layer
+    cluster_materials = {layer: {} for layer in range(n_core_layers)}
+    # fmt: off
+    for cluster_ID in np.unique(clustering):
+        for layer in range(n_core_layers):
+            cluster_materials[layer][cluster_ID] = material.clone()
+            cluster_materials[layer][cluster_ID].name = f"{material.name}_cluster_{cluster_ID}_layer_{layer}"
+            # distribmat volume needs to be sum of all occurrences per layer
+            cluster_materials[layer][cluster_ID].volume = zone_counts[cluster_ID] * v_spheres_in_compact
+    # fmt: on
+
+    # loop over the clustering IDs n_compacts_per_assembly cluster IDs at a time
+    # assign materials for assembly layer by layer
+    clustering_start_idx = 0
+    for num_compacts_per_assembly in compacts_per_assembly:
+        clustering_end_idx = clustering_start_idx + num_compacts_per_assembly
+        clustering_sublist = clustering[clustering_start_idx:clustering_end_idx]
+        # loop through each layer and add the spheres for each compacts layer into the materials for the pin
+        for layer in range(n_core_layers):
+            for cluster_ID in clustering_sublist:
+                pin_materials = [
+                    cluster_materials[layer][cluster_ID]
+                ] * N_sphere_instances_per_compact
+                materials += pin_materials
+        clustering_start_idx = clustering_end_idx
+
     return materials
 
 
@@ -233,9 +231,24 @@ def check_cell_filled_with_mat(cell):
 
 
 def visualize_clustering_and_export_simplified_XML(
-    geometry, cell_dict, n_core_layers, fuel_clustering, poison_clustering
+    geometry,
+    n_core_layers,
+    num_fuel_compacts_per_assembly,
+    fuel_clustering,
+    num_poison_compacts_per_assembly,
+    poison_clustering,
 ):
+    """
+    This function exists to create XML that can be loaded into the plotter to visualize the spatial distribution of clusters.
 
+    geometry : openmc.Geometry object to modify and export
+    n_core_layers : int, number of axial layers in the core
+    num_fuel_compacts_per_assembly : a list of fuel compacts per assembly where each entry corresponds to an assembly in their instance order
+    fuel_clustering : list of int, each integer corresponds to a cluster that denotes which fuel compacts are depleted together
+    num_poison_compacts_per_assembly : a list of poison compacts per assembly where each entry corresponds to an assembly in their instance order
+    poison_clustering :  list of int, each integer corresponds to a cluster that denotes which poison compacts are depleted together
+    """
+    cell_dict = geometry.get_all_cells()
     # surface 318252 is the fuel z-cylinder with radius 0.85
     # there are 81 cylinders with region -318252 but only one is filled with a universe
     # the others (located outside the 1/6th slice) are filled with graphite to make identical_cell_fills work
@@ -245,10 +258,7 @@ def visualize_clustering_and_export_simplified_XML(
     # make fake material for visualization purposes
     dummy_fuel_for_viz = openmc.Material(name="dummy_fuel_cluster_viz")
     dummy_fuel_for_viz.set_density("g/cm3", specs.kernel_density)
-    dummy_fuel_for_viz.add_nuclide("U235", 6.8794e-02)
-    dummy_fuel_for_viz.add_nuclide("U238", 2.7604e-01)
-    dummy_fuel_for_viz.add_element("C", 1.3793e-01)
-    dummy_fuel_for_viz.add_nuclide("O16", 5.1724e-01)
+    dummy_fuel_for_viz.add_nuclide("U235", 1.0)
 
     TRISO_fuel_cell.fill = create_zoning_material_instance_list(
         dummy_fuel_for_viz,
@@ -256,6 +266,7 @@ def visualize_clustering_and_export_simplified_XML(
         n_core_layers,
         1,
         specs.kernel_radius,
+        num_fuel_compacts_per_assembly,
         fuel_clustering,
     )  # call with 1 sphere per cyl and num_fuel_compacts * num_layers instances
 
@@ -266,14 +277,7 @@ def visualize_clustering_and_export_simplified_XML(
     # make fake material for visualization purposes
     dummy_poison_for_viz = openmc.Material(name="dummy_poison_cluster_viz")
     dummy_poison_for_viz.set_density("g/cm3", specs.Gd2O3_density)
-    dummy_poison_for_viz.add_nuclide("Gd152", 0.000517484)
-    dummy_poison_for_viz.add_nuclide("Gd154", 0.00556725)
-    dummy_poison_for_viz.add_nuclide("Gd155", 0.0375515)
-    dummy_poison_for_viz.add_nuclide("Gd156", 0.0516050)
-    dummy_poison_for_viz.add_nuclide("Gd157", 0.0392018)
-    dummy_poison_for_viz.add_nuclide("Gd158", 0.0618279)
-    dummy_poison_for_viz.add_nuclide("Gd160", 0.0537291)
-    dummy_poison_for_viz.add_nuclide("O16", 0.75)
+    dummy_poison_for_viz.add_elements_from_formula("Gd2O3")
     dummy_poison_for_viz.depletable = True
 
     poison_fuel_cell.fill = create_zoning_material_instance_list(
@@ -282,6 +286,7 @@ def visualize_clustering_and_export_simplified_XML(
         n_core_layers,
         1,
         specs.Gd2O3_poison_radius,
+        num_poison_compacts_per_assembly,
         poison_clustering,
     )  # call with 1 sphere per cyl and num_poison_compacts * num_layers instances
 
