@@ -67,9 +67,6 @@ def main(
         for zone in sublist
     ]  # create flat list of number of poison compacts per assembly to zone them by assembly
 
-    geometry.determine_paths(instances_only=True)  # generate distributed cell instances
-    model.import_properties(filename=f"{inputs_path}/properties.h5")
-
     # in order to prevent the visualized model and normal model from interfering with one another
     # only allow one at a time to be run, since they both derive from the same geometry object
     if viz_clusters:
@@ -81,7 +78,13 @@ def main(
             assembly_poison_compacts,
             poison_clustering,
         )
+        model.settings.run_mode = "plot"
+        model.settings.export_to_xml(path="cluster_viz")
     else:
+        geometry.determine_paths(
+            instances_only=True
+        )  # generate distributed cell instances
+        model.import_properties(filename=f"{inputs_path}/properties.h5")
         # the IDs can be found by searching XML for the surface ID of a sphere with the correct radius
         # then finding the cell with the region inside that sphere
         # TRISO sphere is the first cell in the model, there is only one sphere in the model filled with the fuel
@@ -323,11 +326,12 @@ def visualize_clustering_and_export_simplified_XML(
         poison_clustering,
     )  # call with 1 sphere per cyl and num_poison_compacts * num_layers instances
 
+    # export XML after geometry/material modification and before plotting
     materials = openmc.Materials(list(geometry.get_all_materials().values()))
+    geometry.export_to_xml(path="cluster_viz")
+    materials.export_to_xml(path="cluster_viz")
 
     # make a slice plot of the zoning
-    settings = openmc.Settings()
-    settings.run_mode = "plot"
     zoned_plot = openmc.Plot()
     zoned_plot.filename = "zoned_core"
     zoned_plot.origin = (
@@ -353,7 +357,7 @@ def visualize_clustering_and_export_simplified_XML(
                 convert_zoned_material_name_to_RGB_for_colordict(
                     mat,
                     len("dummy_poison_cluster_viz_cluster_"),
-                    cc.rainbow,
+                    cc.b_glasbey_category10,
                 )
             )
         else:
@@ -365,14 +369,11 @@ def visualize_clustering_and_export_simplified_XML(
         specs.outer_reflector_radius,
     ]
     zoned_plot.show_overlaps = False
-    zoned_plot.to_ipython_image()
-    plots = openmc.Plots([zoned_plot])
+    zoned_plot.to_ipython_image(cwd="cluster_viz")
 
+    plots = openmc.Plots([zoned_plot])
     # export to a separate dir to prevent collisions with other XML
     plots.export_to_xml(path="cluster_viz")
-    settings.export_to_xml(path="cluster_viz")
-    geometry.export_to_xml(path="cluster_viz")
-    materials.export_to_xml(path="cluster_viz")
 
 
 if __name__ == "__main__":
