@@ -130,7 +130,7 @@ def main(
         operator = openmc.deplete.CoupledOperator(
             model,
             prev_results=prev_results,
-            chain_file=Path(__file__).parent.parent.parent.parent.parent
+            chain_file=Path(__file__).resolve().parent.parent.parent
             / "depletion_standalone/casl_chain.xml",
         )
         operator.output_dir = "depl_outputs"  # put all outputs within a subdirectory
@@ -418,10 +418,10 @@ if __name__ == "__main__":
     args = ap.parse_args()
 
     units.convert_specs_to_openmc_units()
-    path_to_clustering = Path(__file__).parent / "clusters.txt"
+    path_to_clustering = Path(__file__).resolve().parent / "clusters.txt"
     fuel_clustering = np.loadtxt(path_to_clustering, dtype=int)
     path_to_particles = (
-        Path(__file__).parent.parent.parent.parent.parent
+        Path(__file__).resolve().parent.parent.parent
         / "multiphysics_standalone/sixth_core/packed_particles_per_layer.txt"
     )
     N_TRISOs, N_poisons = np.loadtxt(path_to_particles, skiprows=1, unpack=True)
