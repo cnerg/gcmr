@@ -233,8 +233,8 @@ def check_cell_filled_with_mat(cell):
         )
 
 
-def convert_zoned_material_name_to_RGB_for_colordict(
-    material, num_char_before_cluster_id, indexed_color_pallete
+def convert_zoned_material_name_to_RGB_tuple(
+    material_name, cluster_ID_loc, indexed_color_pallete
 ):
     """
     Given an openmc.Material used for zoning, generate the RGB tuple corresponding
@@ -242,28 +242,59 @@ def convert_zoned_material_name_to_RGB_for_colordict(
     corrresponds to the actual ordering of colors used in the clustering
     code, and so this function extracts the cluster ID from the material name
     string, gets the hex color from the color pallete and converts it to an RGB
-    tuple needed for the openmc.Plot. This requires prior knowledge of the exact
-    name, but if the assumption is that the name is structured as
-    "SOME_NAME_cluster_ID_layer_N" and so num_char_before_cluster_id should be
-    len(SOME_NAME_cluster_).
+    tuple needed for the openmc.Plot.
 
     Parameters
     ----------
-    material : openmc.Material
-    num_char_before_cluster_id : int, the number of prefix characters to discard
+    material_name : str, the name of the openmc.Material
+    cluster_ID_loc : int, the locator idx of the cluster ID in the split string list
     indexed_color_pallete : iterable of str, where the str is a hex color code
 
     Returns
     -------
     tuple : an RGB tuple compatible with the openmc-plotter (3 values between 0 and 255)
     """
-    if "cluster" not in material.name:
-        raise ValueError(
-            "The name of the openmc.Material passed is not part of the clustering "
-            "and should not be used with this function."
-        )
-    cluster_id = int(material.name[num_char_before_cluster_id:].split("_")[0])
+    cluster_id = int(material_name.split("_")[cluster_ID_loc])
     return IC.getcolor(indexed_color_pallete[cluster_id], "RGB")
+
+
+def create_color_dict_from_mats(materials):
+    """
+    Create a color dictionary suitable for the openmc.Plot given all the materials in a
+    problem. The current naming convention has underscores between parts of the material
+    name with the cluster ID being the 6th piece of information, which is why cluster_ID_loc
+    is hard coded at 5 now. This value should be changed if a different naming convention
+    were to be adopted.
+
+    Parameters
+    ----------
+    materials: list of openmc.Material objects
+
+    Returns
+    -------
+    color_dict : dictionary, key is material ID and value is either an RGB tuple or "black"
+    """
+    color_dict = {}
+    cluster_ID_loc = 5
+    for mat in materials:
+        color = "black"
+        if "cluster" in mat.name:
+            if "fuel" in mat.name:
+                # use the glasbey_dark color palette to match the clustering code
+                color = convert_zoned_material_name_to_RGB_tuple(
+                    mat.name,
+                    cluster_ID_loc,
+                    cc.glasbey_dark,
+                )
+            else:
+                # use the b_glasbey_category10 if it's not fuel that's clustered
+                color = convert_zoned_material_name_to_RGB_tuple(
+                    mat.name,
+                    cluster_ID_loc,
+                    cc.b_glasbey_category10,
+                )
+        color_dict[mat.id] = color  # must be an SVG string or RGB tuple
+    return color_dict
 
 
 def visualize_clustering_and_export_simplified_XML(
@@ -342,26 +373,7 @@ def visualize_clustering_and_export_simplified_XML(
     zoned_plot.color_by = "material"
     zoned_plot.basis = "xz"
 
-    zoned_plot.colors = {}
-    for mat in materials:
-        if "fuel_cluster" in mat.name:
-            zoned_plot.colors[mat.id] = (
-                convert_zoned_material_name_to_RGB_for_colordict(
-                    mat,
-                    len("dummy_fuel_cluster_viz_cluster_"),
-                    cc.glasbey_dark,
-                )
-            )
-        elif "poison_cluster" in mat.name:
-            zoned_plot.colors[mat.id] = (
-                convert_zoned_material_name_to_RGB_for_colordict(
-                    mat,
-                    len("dummy_poison_cluster_viz_cluster_"),
-                    cc.b_glasbey_category10,
-                )
-            )
-        else:
-            zoned_plot.colors[mat.id] = "black"
+    zoned_plot.colors = create_color_dict_from_mats(materials)
 
     zoned_plot.pixels = [5000, 5000]
     zoned_plot.width = [
