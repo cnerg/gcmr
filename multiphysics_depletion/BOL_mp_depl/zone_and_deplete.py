@@ -7,6 +7,8 @@ from pathlib import Path
 from argparse import ArgumentParser
 import numpy as np
 from collections import Counter
+import colorcet as cc
+from PIL import ImageColor as IC
 
 
 comm = MPI.COMM_WORLD
@@ -69,13 +71,14 @@ def main(
     # only allow one at a time to be run, since they both derive from the same geometry object
     if viz_clusters:
         visualize_clustering_and_export_simplified_XML(
-            geometry,
+            model.geometry,
             n_core_layers,
             assembly_fuel_compacts,
             fuel_clustering,
             assembly_poison_compacts,
             poison_clustering,
         )
+        model.settings.run_mode = "plot"
         model.settings.export_to_xml(path="cluster_viz")
     else:
         geometry.determine_paths(
@@ -130,7 +133,7 @@ def main(
         operator = openmc.deplete.CoupledOperator(
             model,
             prev_results=prev_results,
-            chain_file=Path(__file__).parent.parent.parent.parent.parent
+            chain_file=Path(__file__).resolve().parent.parent.parent
             / "depletion_standalone/casl_chain.xml",
         )
         operator.output_dir = "depl_outputs"  # put all outputs within a subdirectory
@@ -230,6 +233,70 @@ def check_cell_filled_with_mat(cell):
         )
 
 
+def convert_zoned_material_name_to_RGB_tuple(
+    material_name, cluster_ID_loc, indexed_color_pallete
+):
+    """
+    Given an openmc.Material used for zoning, generate the RGB tuple corresponding
+    to the color from the indexed_color_pallete for that zone. The zone number
+    corrresponds to the actual ordering of colors used in the clustering
+    code, and so this function extracts the cluster ID from the material name
+    string, gets the hex color from the color pallete and converts it to an RGB
+    tuple needed for the openmc.Plot.
+
+    Parameters
+    ----------
+    material_name : str, the name of the openmc.Material
+    cluster_ID_loc : int, the locator idx of the cluster ID in the split string list
+    indexed_color_pallete : iterable of str, where the str is a hex color code
+
+    Returns
+    -------
+    tuple : an RGB tuple compatible with the openmc-plotter (3 values between 0 and 255)
+    """
+    cluster_id = int(material_name.split("_")[cluster_ID_loc])
+    return IC.getcolor(indexed_color_pallete[cluster_id], "RGB")
+
+
+def create_color_dict_from_mats(materials):
+    """
+    Create a color dictionary suitable for the openmc.Plot given all the materials in a
+    problem. The current naming convention has underscores between parts of the material
+    name with the cluster ID being the 6th piece of information, which is why cluster_ID_loc
+    is hard coded at 5 now. This value should be changed if a different naming convention
+    were to be adopted.
+
+    Parameters
+    ----------
+    materials: list of openmc.Material objects
+
+    Returns
+    -------
+    color_dict : dictionary, key is material ID and value is either an RGB tuple or "black"
+    """
+    color_dict = {}
+    cluster_ID_loc = 5
+    for mat in materials:
+        color = "black"
+        if "cluster" in mat.name:
+            if "fuel" in mat.name:
+                # use the glasbey_dark color palette to match the clustering code
+                color = convert_zoned_material_name_to_RGB_tuple(
+                    mat.name,
+                    cluster_ID_loc,
+                    cc.glasbey_dark,
+                )
+            else:
+                # use the b_glasbey_category10 if it's not fuel that's clustered
+                color = convert_zoned_material_name_to_RGB_tuple(
+                    mat.name,
+                    cluster_ID_loc,
+                    cc.b_glasbey_category10,
+                )
+        color_dict[mat.id] = color  # must be an SVG string or RGB tuple
+    return color_dict
+
+
 def visualize_clustering_and_export_simplified_XML(
     geometry,
     n_core_layers,
@@ -290,11 +357,35 @@ def visualize_clustering_and_export_simplified_XML(
         poison_clustering,
     )  # call with 1 sphere per cyl and num_poison_compacts * num_layers instances
 
+    # export XML after geometry/material modification and before plotting
     materials = openmc.Materials(list(geometry.get_all_materials().values()))
-
-    # export to a separate dir to prevent collisions with other XML
     geometry.export_to_xml(path="cluster_viz")
     materials.export_to_xml(path="cluster_viz")
+
+    # make a slice plot of the zoning
+    zoned_plot = openmc.Plot()
+    zoned_plot.filename = "zoned_core"
+    zoned_plot.origin = (
+        specs.outer_reflector_radius / 2,
+        specs.refl_height + specs.active_height / 2 + 1,
+        specs.outer_reflector_radius / 2,
+    )
+    zoned_plot.color_by = "material"
+    zoned_plot.basis = "xz"
+
+    zoned_plot.colors = create_color_dict_from_mats(materials)
+
+    zoned_plot.pixels = [5000, 5000]
+    zoned_plot.width = [
+        specs.outer_reflector_radius,
+        specs.outer_reflector_radius,
+    ]
+    zoned_plot.show_overlaps = False
+    zoned_plot.to_ipython_image(cwd="cluster_viz")
+
+    plots = openmc.Plots([zoned_plot])
+    # export to a separate dir to prevent collisions with other XML
+    plots.export_to_xml(path="cluster_viz")
 
 
 if __name__ == "__main__":
@@ -340,10 +431,10 @@ if __name__ == "__main__":
     args = ap.parse_args()
 
     units.convert_specs_to_openmc_units()
-    path_to_clustering = Path(__file__).parent / "clusters.txt"
+    path_to_clustering = Path(__file__).resolve().parent / "clusters.txt"
     fuel_clustering = np.loadtxt(path_to_clustering, dtype=int)
     path_to_particles = (
-        Path(__file__).parent.parent.parent.parent.parent
+        Path(__file__).resolve().parent.parent.parent
         / "multiphysics_standalone/sixth_core/packed_particles_per_layer.txt"
     )
     N_TRISOs, N_poisons = np.loadtxt(path_to_particles, skiprows=1, unpack=True)
