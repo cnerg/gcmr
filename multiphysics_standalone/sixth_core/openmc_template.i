@@ -48,6 +48,14 @@ inputs_dir='.'
     family = MONOMIAL
     order = CONSTANT
   []
+  [timestep_begin_heat_source]
+    family = MONOMIAL
+    order = CONSTANT
+  []
+  [heat_source_diff_from_last_step]
+    family = MONOMIAL
+    order = CONSTANT
+  []
 []
 
 [AuxKernels]
@@ -76,6 +84,19 @@ inputs_dir='.'
     variable = y
     use_xyzt = true
     expression = 'y'
+  []
+  [copy_timestep_begin_heat_source]
+    type = CopyValueAux
+    source = 'heat_source'
+    variable = 'timestep_begin_heat_source'
+    execute_on = 'timestep_begin'
+  []
+  [compute_heat_source_diff_from_last_step]
+    type = ParsedAux
+    variable = 'heat_source_diff_from_last_step'
+    coupled_variables = 'heat_source timestep_begin_heat_source'
+    expression = 'heat_source - timestep_begin_heat_source'
+    execute_on = 'timestep_end'
   []
 []
 
@@ -258,6 +279,7 @@ inputs_dir='.'
       score = 'heating_local'
       name = 'heat_source'
       estimator = 'tracklength'
+      output = 'unrelaxed_tally_std_dev'
       check_tally_sum = false # ignore small discrepency in tally sum vs global value
     []
     [flux]
@@ -284,7 +306,7 @@ inputs_dir='.'
   exodus = true
   file_base = '${inputs_dir}/openmc' # output files to the same directory as the input meshes / XML
   csv = true
-  hide = 'y'
+  hide = 'y norm_diff_heat_source norm_heat_source'
   [out]
     type = Checkpoint
     time_step_interval = 5
@@ -298,6 +320,11 @@ inputs_dir='.'
     variable = heat_source
     block = '@{SOLID_BLOCKS} @{FLUID_BLOCKS}'
     execute_on = 'initial transfer timestep_end'
+  []
+  [max_unrelaxed_heat_source_std_dev]
+    type = ElementExtremeValue
+    value_type = max
+    variable = 'heat_source_std_dev'
   []
   [max_tally_rel_err]
     type = TallyRelativeError
@@ -318,6 +345,22 @@ inputs_dir='.'
     type = KEigenvalue
     value_type = 'combined'
     output = 'rel_err'
+  []
+  [norm_diff_heat_source]
+    type = ElementL2Norm
+    variable = 'heat_source_diff_from_last_step'
+    execute_on = 'timestep_end'
+  []
+  [norm_heat_source]
+    type = ElementL2Norm
+    variable = 'heat_source'
+    execute_on = 'timestep_end'
+  []
+  [rel_norm_ratio]
+    type = ParsedPostprocessor
+    expression = 'norm_diff_heat_source / norm_heat_source'
+    pp_names = 'norm_diff_heat_source norm_heat_source'
+    execute_on = 'timestep_end'
   []
   [min_fuel_power]
     type = ElementExtremeValue
