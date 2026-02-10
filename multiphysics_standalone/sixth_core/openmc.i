@@ -298,9 +298,7 @@ inputs_dir='.'
 [Executioner]
   type = Transient
   dt = 0.1
-  num_steps = 30
-
-  # TODO SS detection on selected fields, include heat_source, solid_temp, fluid_temp, density
+  num_steps = 20 # 20 iterations gives essentially steady-state convergence with steady_state_tolerance=0.001 on the heat_source AuxVar
 []
 
 [Outputs]
