@@ -213,7 +213,7 @@ def sixth_core_mutliphysics_model(
     # make 2D hex lattice for core to allow for assembly discretization to be independent from other assemblies, drums, etc
     core_hex_lattice = openmc.HexLattice(name="core_lattice")
     core_hex_lattice.center = (0.0, 0.0)
-    core_hex_lattice.orientation = "x"  # TODO switch orientation when bug is fixed
+    core_hex_lattice.orientation = "x"
     core_hex_lattice.pitch = (
         specs.lattice_flat_to_flat,
     )  # make axial pitch entire height of core
