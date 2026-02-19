@@ -853,8 +853,13 @@ def setup_gcmr_material_definitions():
         (specs.SiC_radius, SiC),
         (specs.PyC2_radius, PyC),
     ]
-    # user two-layer TRISO model
-    material_dict["non_fuel_layer"] = homogenize(triso_layer_tuple_list)
+    # add homogenized TRISO materials materials to the dictionary
+    material_dict["non_fuel_layer"] = homogenize(
+        triso_layer_tuple_list
+    )  # two-layer homogenization
+    material_dict["homog_fuel"] = homogenize(
+        triso_layer_tuple_list, include_fuel=True, background_mat=graphite
+    )  # full volume homogenization
     # must add s(a,b) after mix_materials call in homogenize
     material_dict["Buffer"].add_s_alpha_beta("c_Graphite")
     material_dict["PyC"].add_s_alpha_beta("c_Graphite")

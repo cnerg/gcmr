@@ -8,6 +8,7 @@ from argparse import ArgumentParser
 from make_multiphysics_assembly import (
     make_assembly_cells,
     setup_gcmr_material_definitions,
+    create_compact_universe,
     make_cylinder_universe_filled_with_particle_lattice,
     coolant_density,
 )
@@ -124,6 +125,7 @@ def assign_univs_in_sixth_core_ring_list(start_idx_ring_univ_list_tuples):
 
 
 def sixth_core_mutliphysics_model(
+    homogenize_core,
     drum_rotation,
     n_act_axial,
     n_refl_axial,
@@ -136,6 +138,7 @@ def sixth_core_mutliphysics_model(
 
     Parameters
     ----------
+    homogenize_core : bool, whether to build a homogenized sixth core or not
     drum_rotation : the angle [degrees] to synchronously rotate every control drum
     n_act_axial : number of axial layers used to build the assemblies
     n_refl_axial : number of reflector layers used to build the assemblies
@@ -159,14 +162,23 @@ def sixth_core_mutliphysics_model(
     z_min = openmc.ZPlane(z0=0, boundary_type="vacuum")
     z_max = openmc.ZPlane(z0=top_refl_high, boundary_type="vacuum")
     material_dict, layer_def_dict = setup_gcmr_material_definitions()
-
-    fuel_universe, N_TRISOs = make_cylinder_universe_filled_with_particle_lattice(
-        specs.fuel_compact_radius,
-        specs.active_height / n_act_axial,
-        layer_def_dict["two_layer_triso"],
-        specs.triso_pf,
-        material_dict["Graphite"],
-    )
+    if homogenize_core:
+        homog_fuel_cyl = openmc.ZCylinder(r=specs.fuel_compact_radius)
+        fuel_universe = create_compact_universe(
+            [
+                (-homog_fuel_cyl, material_dict["homog_fuel"], None, None),
+                (+homog_fuel_cyl, material_dict["Graphite"], None, None),
+            ]
+        )
+        N_TRISOs = 0
+    else:
+        fuel_universe, N_TRISOs = make_cylinder_universe_filled_with_particle_lattice(
+            specs.fuel_compact_radius,
+            specs.active_height / n_act_axial,
+            layer_def_dict["two_layer_triso"],
+            specs.triso_pf,
+            material_dict["Graphite"],
+        )
     poison_universe, N_poisons = make_cylinder_universe_filled_with_particle_lattice(
         specs.poison_compact_radius,
         specs.active_height / n_act_axial,
@@ -337,6 +349,13 @@ def build_parser():
 
     parser = ArgumentParser()
     parser.add_argument(
+        "-hc",
+        "--homogenize",
+        dest="homogenize_core",
+        action="store_true",
+        help="If specified, fully volume homogenize the TRISO particles in the OpenMC model",
+    )
+    parser.add_argument(
         "-r",
         "--drum_rotation",
         dest="drum_rotation",
@@ -388,6 +407,7 @@ def build_parser():
 
 
 def main(
+    homogenize_core,
     drum_rotation,
     n_act_axial,
     n_refl_axial,
@@ -397,6 +417,7 @@ def main(
 ):
     units.convert_specs_to_openmc_units()
     model = sixth_core_mutliphysics_model(
+        homogenize_core,
         drum_rotation,
         n_act_axial,
         n_refl_axial,
@@ -414,6 +435,7 @@ if __name__ == "__main__":
             "You supplied a drum rotation outside the range [0,180], which is not allowed"
         )
     main(
+        args.homogenize_core,
         args.drum_rotation,
         args.n_act_axial,
         args.n_refl_axial,
