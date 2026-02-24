@@ -81,10 +81,8 @@ def main(
         model.settings.run_mode = "plot"
         model.settings.export_to_xml(path="cluster_viz")
     else:
-        geometry.determine_paths(
-            instances_only=True
-        )  # generate distributed cell instances
-        model.import_properties(filename=f"{inputs_path}/properties.h5")
+        geometry.determine_paths(instances_only=True)  # generate distribcell paths
+
         # the IDs can be found by searching XML for the surface ID of a sphere with the correct radius
         # then finding the cell with the region inside that sphere
         # TRISO sphere is the first cell in the model, there is only one sphere in the model filled with the fuel
@@ -121,7 +119,8 @@ def main(
         )
 
         model.materials = list(geometry.get_all_materials().values())
-        model.export_to_model_xml()
+        model.settings.properties_file = f"{inputs_path}/properties.h5"
+
         if num_procs > 1:
             openmc.deplete.pool.NUM_PROCESSES = num_procs
         else:
