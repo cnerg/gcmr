@@ -1,5 +1,5 @@
 !include ../sixth_core/openmc.i
-tol=0.001
+tol=0.01
 
 [Problem]
   export_properties := false
@@ -14,9 +14,9 @@ tol=0.001
   [CriticalitySearch]
     type = RotationSearch
     cell_ids = '193308 193313 193318' # find these cells by looking "rotation=" in XML and confirming dimensions match drum cylinders
-    rotation_axis = 'y'
+    rotation_axis = 'z' # need to update drum cell rotation z-component since drums are rotated later to be physically y-aligned
     minimum = '0.0'
-    maximum = '180.0' # TODO figure out why 180.0 case has so many lost particles/issues
+    maximum = '180.0'
     tolerance = '${tol}'
   []
 []
