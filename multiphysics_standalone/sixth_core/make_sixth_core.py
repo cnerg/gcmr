@@ -171,6 +171,14 @@ def sixth_core_mutliphysics_model(
             ]
         )
         N_TRISOs = 0
+        homog_poison_cyl = openmc.ZCylinder(r=specs.poison_compact_radius)
+        poison_universe = create_compact_universe(
+            [
+                (-homog_poison_cyl, material_dict["homog_poison"], None, None),
+                (+homog_poison_cyl, material_dict["Graphite"], None, None),
+            ]
+        )
+        N_poisons = 0
     else:
         fuel_universe, N_TRISOs = make_cylinder_universe_filled_with_particle_lattice(
             specs.fuel_compact_radius,
@@ -179,13 +187,15 @@ def sixth_core_mutliphysics_model(
             specs.triso_pf,
             material_dict["Graphite"],
         )
-    poison_universe, N_poisons = make_cylinder_universe_filled_with_particle_lattice(
-        specs.poison_compact_radius,
-        specs.active_height / n_act_axial,
-        layer_def_dict["poison"],
-        specs.poison_pf,
-        material_dict["Graphite"],
-    )
+        poison_universe, N_poisons = (
+            make_cylinder_universe_filled_with_particle_lattice(
+                specs.poison_compact_radius,
+                specs.active_height / n_act_axial,
+                layer_def_dict["poison"],
+                specs.poison_pf,
+                material_dict["Graphite"],
+            )
+        )
     np.savetxt(
         "packed_particles_per_layer.txt",
         [N_TRISOs, N_poisons],
