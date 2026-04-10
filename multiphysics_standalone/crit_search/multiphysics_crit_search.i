@@ -7,8 +7,8 @@ tol=0.1
 
   # neutronics parameters we might want to change 
   particles := '50000'
-  inactive_batches := '50'
-  batches := '150'
+  inactive_batches := '75'
+  batches := '200'
   power := '${sixth_core_power}'
 
   [CriticalitySearch]
