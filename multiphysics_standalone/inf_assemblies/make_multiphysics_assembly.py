@@ -942,7 +942,7 @@ def homogenize(
     max_pf = np.pi / (
         3 * np.sqrt(2)
     )  # closest possible packing limits spheres to this fraction
-    if packing_fraction <= 0 or packing_fraction >= 1:
+    if packing_fraction <= 0 or packing_fraction >= max_pf:
         raise ValueError(
             f"You've supplied a non-physical packing fraction {packing_fraction}. Please specify a value in (0,{max_pf})"
         )
