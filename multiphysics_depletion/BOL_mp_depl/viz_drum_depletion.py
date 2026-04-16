@@ -1,11 +1,14 @@
 import openmc, openmc.deplete
-from compare_results import compute_burnups, populate_depletable_fuel_IDs_list,compute_initial_mass_isotope
+from compare_results import (
+    compute_burnups,
+    compute_initial_mass_isotope,
+)
 from argparse import ArgumentParser
 import numpy as np
 import matplotlib.pyplot as plt
 import common_input as specs
 import convert_specs_to_openmc_units as units
-
+from typing import Literal
 
 def main(results_path):
     # plotting convenience
@@ -18,8 +21,10 @@ def main(results_path):
     ###############################################################################
     # DRUM EIGENVALUE DATA
     ###############################################################################
-    drum_angles = [0,30,60,90,120,150,180]
-    burnups, _ = compute_burnups(f"{results_path}/{drum_angles[0]}", specs.full_core_power/6)
+    drum_angles = [0, 30, 60, 90, 120, 150, 180]
+    burnups, _ = compute_burnups(
+        f"{results_path}/{drum_angles[0]}", specs.full_core_power / 6
+    )
     angle_to_eigs_dict = populate_eigs_dict(drum_angles, results_path)
     plot_eigenvalue_over_drum_angles(burnups, angle_to_eigs_dict)
 
@@ -30,24 +35,40 @@ def main(results_path):
     poisons = ["Gd157", "Gd155", "Xe135"]
     nuclide_list = list(set(reactor_physics_isotopes + poisons))
 
+    for nuc in nuclide_list:
+        plot_total_atoms(burnups, nuc, results_path, drum_angles)
+
 
 def plot_eigenvalue_over_drum_angles(burnups, angle_to_eigs_dict):
+    """ """
     angles = angle_to_eigs_dict.keys()
     for angle in angles:
-        data =  angle_to_eigs_dict[angle]
-        k, sig_k = data[:,0], data[:, 1]
-        plt.errorbar(burnups, k, fmt=".", yerr=sig_k, elinewidth=1, capsize=2, capthick=1, label=angle)
+        data = angle_to_eigs_dict[angle]
+        k, sig_k = data[:, 0], data[:, 1]
+        plt.errorbar(
+            burnups,
+            k,
+            fmt=".",
+            yerr=sig_k,
+            elinewidth=1,
+            capsize=2,
+            capthick=1,
+            label=angle,
+        )
     plt.xlabel("Burnup [GWd/tonne-U]")
     plt.ylabel("keff")
-    plt.xticks(np.linspace(0,62,32))
-    plt.yticks(np.linspace(0.925,1.05,11))
+    plt.xticks(np.linspace(0, 62, 32))
+    plt.yticks(np.linspace(0.925, 1.05, 11))
     plt.title("Depleting Each Drum Angle with MP Properties [Reflective BC]")
     plt.grid()
     plt.legend(ncols=2)
     plt.xlabel("Burnup [GWd/tonne-U]")
     plt.savefig("pass_1_reflective.png")
+    plt.clf()
+
 
 def populate_eigs_dict(drum_angles, results_path):
+    """ """
     angle_to_eigs_dict = {}
     for angle in drum_angles:
         results = openmc.deplete.Results(
@@ -56,6 +77,95 @@ def populate_eigs_dict(drum_angles, results_path):
         _, data = results.get_keff(time_units="d")
         angle_to_eigs_dict[angle] = data
     return angle_to_eigs_dict
+
+
+def populate_depletable_ID_lists(materials):
+    """
+    find's all the depletable fuel and poison IDs for a given openmc.Material object
+    Parameters
+    _________
+    materials : openmc.Materials object from which to collect depletable material IDs
+
+    Returns
+    _______
+    depletable_fuel_mat_ids : list of str, the list of IDs corresponding to each fuel material in the problem
+    depletable_fuel_mat_ids : list of str, the list of IDs corresponding to each poison material in the problem
+    """
+    # TODO do we do more now (e.g. some kind of dictionary where the cluster,layer is a key and value is the material ID?
+    if type(materials) is not type(openmc.Materials()):
+        raise TypeError(
+            f"You have not passed in an openmc.Material object and instead have passed in a {type(materials)}"
+        )
+
+    depletable_fuel_mat_ids = []
+    depletable_poison_mat_ids = []
+    for mat in materials:
+        if mat.depletable:
+            if "Fuel" in mat.name:
+                depletable_fuel_mat_ids.append(str(mat.id))
+            elif "Poison" in mat.name:
+                depletable_poison_mat_ids.append(str(mat.id))
+            else:
+                print(
+                    f"WARNING: you have a depletable material in your materials.xml {mat} that is neither fuel nor poison."
+                )
+    return depletable_fuel_mat_ids, depletable_poison_mat_ids
+
+
+def plot_total_atoms(burnups, nuc, results_path, drum_angles):
+    """ """
+    for angle in drum_angles:
+        nuc_hitsory = retrieve_total_atoms(results_path, angle, nuc)
+        plt.plot(burnups, nuc_hitsory)
+        plt.title(f"{angle} {nuc} vs burnup")
+        plt.ylabel(f"{nuc} atoms")
+        plt.xlabel("Burnup [GWday/tonne-U]")
+        plt.grid()
+        plt.savefig(f"{angle}_rotation_{nuc}_vs_bu.png")
+        plt.clf()
+
+    return
+
+
+def retrieve_total_atoms(
+    results_path,
+    angle,
+    nuc,
+    count: Literal["fuel", "poison", "both"] = "both",
+    timestep_units="d",
+):
+    """ """
+    results = openmc.deplete.Results(
+        filename=f"{results_path}/{angle}/depletion_results.h5"
+    )
+    materials = openmc.Materials.from_xml(
+        f"{results_path}/{angle}/depl_results/materials.xml"
+    )
+
+    depletable_fuel_mat_ids, depletable_poison_mat_ids = populate_depletable_ID_lists(
+        materials
+    )
+    if count == "both":
+        id_list = sum([depletable_fuel_mat_ids, depletable_poison_mat_ids], [])
+    elif count == "fuel":
+        id_list = depletable_fuel_mat_ids
+    elif count == "poison":
+        id_list = depletable_poison_mat_ids
+    else:
+        raise TypeError(f'{count} must be "fuel"."poison", or "both".')
+
+    times = results.get_times(time_units="d")
+    # list to store OpenMC fuel material IDs ordered by material index
+    total_atoms = np.zeros(len(times))
+    for idx, mat in enumerate(id_list):
+        _, atoms = results.get_atoms(
+            mat=mat,
+            nuc=nuc,
+            nuc_units="atoms",
+            time_units=timestep_units,
+        )
+        total_atoms += atoms
+    return total_atoms
 
 
 def parse_args():
@@ -68,6 +178,7 @@ def parse_args():
         help="the path to the depletion_results.h5 file",
     )
     return ap.parse_args()
+
 
 if __name__ == "__main__":
     args = parse_args()
