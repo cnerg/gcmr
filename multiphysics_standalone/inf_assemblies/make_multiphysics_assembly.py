@@ -846,29 +846,13 @@ def setup_gcmr_material_definitions():
     control_rod.add_elements_from_formula("B4C")
     material_dict["control_rod"] = control_rod
 
-    triso_layer_tuple_list = [
+    layer_def_dict = {}
+    layer_def_dict["triso"] = [
         (specs.kernel_radius, fuel),
         (specs.buffer_radius, buffer),
         (specs.PyC1_radius, PyC),
         (specs.SiC_radius, SiC),
         (specs.PyC2_radius, PyC),
-    ]
-    # add homogenized TRISO materials materials to the dictionary
-    material_dict["non_fuel_layer"] = homogenize(
-        triso_layer_tuple_list
-    )  # two-layer homogenization
-    material_dict["homog_fuel"] = homogenize(
-        triso_layer_tuple_list, include_fuel=True, background_mat=graphite
-    )  # full volume homogenization
-    # must add s(a,b) after mix_materials call in homogenize
-    material_dict["Buffer"].add_s_alpha_beta("c_Graphite")
-    material_dict["PyC"].add_s_alpha_beta("c_Graphite")
-    material_dict["Graphite"].add_s_alpha_beta("c_Graphite")
-
-    layer_def_dict = {}
-    layer_def_dict["two_layer_triso"] = [
-        (specs.kernel_radius, fuel),
-        (specs.PyC2_radius, material_dict["non_fuel_layer"]),
     ]
     layer_def_dict["poison"] = [
         (specs.Gd2O3_poison_radius, poison),
@@ -876,19 +860,65 @@ def setup_gcmr_material_definitions():
         (specs.PyC_poison_radius, PyC),
     ]
 
+    # create material for two layer triso
+    material_dict["non_fuel_layer"] = homogenize(
+        "non_fuel_layer",
+        layer_def_dict["triso"],
+        outer_radius=specs.PyC2_radius,
+        packing_fraction=specs.triso_pf,
+    )
+    # create full volume homogenized materials
+    material_dict["homog_fuel"] = homogenize(
+        "homog_fuel",
+        layer_def_dict["triso"],
+        packing_fraction=specs.triso_pf,
+        outer_radius=specs.PyC2_radius,
+        include_center=True,
+        background_mat=graphite,
+    )
+    material_dict["homog_poison"] = homogenize(
+        "homog_poison",
+        layer_def_dict["poison"],
+        packing_fraction=specs.poison_pf,
+        outer_radius=specs.PyC_poison_radius,
+        include_center=True,
+        background_mat=graphite,
+    )
+
+    # add two layer homogenization to layer def dict
+    layer_def_dict["two_layer_triso"] = [
+        (specs.kernel_radius, fuel),
+        (specs.PyC2_radius, material_dict["non_fuel_layer"]),
+    ]
+
+    # must add s(a,b) after mix_materials call in homogenize
+    material_dict["Buffer"].add_s_alpha_beta("c_Graphite")
+    material_dict["PyC"].add_s_alpha_beta("c_Graphite")
+    material_dict["Graphite"].add_s_alpha_beta("c_Graphite")
+
     return material_dict, layer_def_dict
 
 
-def homogenize(layer_tuple_list, include_fuel=False, background_mat=None):
+def homogenize(
+    mat_name,
+    layer_tuple_list,
+    packing_fraction,
+    outer_radius,
+    include_center=False,
+    background_mat=None,
+):
     """
     This function creates a material homogenized in the way according to the function arguments.
     It is designed to work for any of the three homogenization strategies provided as a command line argument
 
     Parameters
     ----------
-    layer_tuple_list : a list of (rad,mat) tuples. rad is outer radius of the layer and mat is the material within that layer
-    include_fuel : bool, optional.
-        whether to include the fuel in the homogenization
+    mat_name : str, name to give the homogenized material
+    layer_tuple_list : a list of (rad,mat) tuples, rad is outer radius of the layer and mat is the material within that layer
+    packing_fraction : float, the volume fraction of space that particles occupy in the homogenized region
+    outer_radius : float, the outer radius of the particle being homogenized
+    include_center : bool, optional.
+        whether to include the center particle layer in the homogenization
     background_mat : openmc.Material, optional.
         material that the spherical particles are packed into in the explicit case. if specified, it's included in the homogenization
 
@@ -903,43 +933,46 @@ def homogenize(layer_tuple_list, include_fuel=False, background_mat=None):
     mats = [tup[1] for tup in layer_tuple_list]
 
     # compute the volume fraction of each material
-    layer_frac = (
-        np.power(radii[1:], 3) - np.power(radii[:-1], 3)
-    ) / specs.PyC2_radius**3
+    layer_frac = (np.power(radii[1:], 3) - np.power(radii[:-1], 3)) / outer_radius**3
     v_frac_fuel = (
-        layer_frac[0] * specs.triso_pf
+        layer_frac[0] * packing_fraction
     )  # fraction of space fuel kernel occupies
     v_frac_non_fuel = 1 - v_frac_fuel  # fraction of volume outside the fuel
 
-    if include_fuel:
-        name = "homog_fuel"
+    max_pf = np.pi / (
+        3 * np.sqrt(2)
+    )  # closest possible packing limits spheres to this fraction
+    if packing_fraction <= 0 or packing_fraction >= max_pf:
+        raise ValueError(
+            f"You've supplied a non-physical packing fraction {packing_fraction}. Please specify a value in (0,{max_pf})"
+        )
+
+    if include_center:
         # for full_volume homogenization, require background material be set
         if background_mat is None:
             raise ValueError(
                 "You've tried to fully homogenize without specifying a background material, which is not supported."
             )
         v_frac_in_homog_mat = (
-            layer_frac * specs.triso_pf
+            layer_frac * packing_fraction
         )  # multiply TRISO volume fraction by pf and normalize to total volume to find proportion in new homog mat
         mats.append(background_mat)
         v_frac_in_homog_mat = np.append(
-            v_frac_in_homog_mat, 1 - specs.triso_pf
+            v_frac_in_homog_mat, 1 - packing_fraction
         )  # append fraction background material is to volume fracs, should by 1 now
     else:
         del mats[0]  # remove fuel from mats
         v_frac_in_homog_mat = (
-            layer_frac[1:] * specs.triso_pf / v_frac_non_fuel
+            layer_frac[1:] * packing_fraction / v_frac_non_fuel
         )  # remove fuel from layer_frac
         if background_mat is not None:
             # homogenizing all non-triso layers and the background mat
-            name = "outside_fuel"
             mats.append(background_mat)
             v_frac_in_homog_mat = np.append(
-                v_frac_in_homog_mat, (1 - specs.triso_pf) / v_frac_non_fuel
+                v_frac_in_homog_mat, (1 - packing_fraction) / v_frac_non_fuel
             )
         else:
             # homogenizing all non triso layers to create a two-layer triso
-            name = "non_fuel_layer"
             # no fuel and no background means homog only non-fuel TRISO layers
             v_frac_in_homog_mat = v_frac_in_homog_mat / sum(
                 v_frac_in_homog_mat
@@ -948,13 +981,12 @@ def homogenize(layer_tuple_list, include_fuel=False, background_mat=None):
     if np.any(v_frac_in_homog_mat[v_frac_in_homog_mat > 1]) or np.any(
         v_frac_in_homog_mat[v_frac_in_homog_mat < 0]
     ):
-        print(f"list of material fractions: {v_frac_in_homog_mat}")
         raise ValueError(
-            "One or more material fractions computed was not between 0 and 1"
+            f"One or more material fractions computed was not between 0 and 1. list of material fractions: {v_frac_in_homog_mat}"
         )
 
     homog_mat = openmc.Material.mix_materials(
-        mats, percent_type="vo", fracs=v_frac_in_homog_mat, name=name
+        mats, percent_type="vo", fracs=v_frac_in_homog_mat, name=mat_name
     )
     homog_mat.add_s_alpha_beta("c_Graphite")
     return homog_mat

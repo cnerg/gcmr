@@ -1,5 +1,5 @@
 !include ../sixth_core/openmc.i
-tol=0.01
+tol=0.1
 
 [Problem]
   export_properties := false
@@ -7,13 +7,13 @@ tol=0.01
 
   # neutronics parameters we might want to change 
   particles := '50000'
-  inactive_batches := '50'
-  batches := '150'
+  inactive_batches := '75'
+  batches := '200'
   power := '${sixth_core_power}'
 
   [CriticalitySearch]
     type = RotationSearch
-    cell_ids = '193308 193313 193318' # find these cells by looking "rotation=" in XML and confirming dimensions match drum cylinders
+    cell_ids = '1097 1102 1107' # find these cells by looking "rotation=" in XML and confirming dimensions match drum cylinders
     rotation_axis = 'z' # need to update drum cell rotation z-component since drums are rotated later to be physically y-aligned
     minimum = '0.0'
     maximum = '180.0'
