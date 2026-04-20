@@ -1,8 +1,5 @@
 import openmc, openmc.deplete
-from compare_results import (
-    compute_burnups,
-    compute_initial_mass_isotope,
-)
+from compare_results import compute_burnups
 from argparse import ArgumentParser
 import numpy as np
 import matplotlib.pyplot as plt
@@ -40,9 +37,15 @@ def main(results_path):
 
 
 def plot_eigenvalue_over_drum_angles(burnups, angle_to_eigs_dict):
-    """ """
-    angles = angle_to_eigs_dict.keys()
-    for angle in angles:
+    """
+    Function to plot k vs BU over a range of control drum angles
+
+    Parameters
+    __________
+    burnups : list of float, burnup points with data
+    angle_to_eigs_dict : dict, int -> ndarray containing k,sig_k values
+    """
+    for angle, data in angle_to_eigs_dict.items():
         data = angle_to_eigs_dict[angle]
         k, sig_k = data[:, 0], data[:, 1]
         plt.errorbar(
@@ -59,16 +62,27 @@ def plot_eigenvalue_over_drum_angles(burnups, angle_to_eigs_dict):
     plt.ylabel("keff")
     plt.xticks(np.linspace(0, 62, 32))
     plt.yticks(np.linspace(0.925, 1.05, 11))
-    plt.title("Depleting Each Drum Angle with MP Properties [Reflective BC]")
+    plt.title("Depleting Each Drum Angle with MP Properties")
     plt.grid()
     plt.legend(ncols=2)
     plt.xlabel("Burnup [GWd/tonne-U]")
-    plt.savefig("pass_1_reflective.png")
+    plt.savefig("pass_1.png")
     plt.clf()
 
 
 def populate_eigs_dict(drum_angles, results_path):
-    """ """
+    """
+    Populates a dictionary of depletion data over a range of control drum angles
+
+    Parameters
+    __________
+    drum_angles : list of int
+    results_path : str, path to directory that houses each angles' data
+
+    Returns
+    _______
+    angle_to_eigs_dict : dict, int -> ndarray containing k,sig_k values
+    """
     angle_to_eigs_dict = {}
     for angle in drum_angles:
         results = openmc.deplete.Results(
@@ -152,7 +166,7 @@ def retrieve_total_atoms(
     elif count == "poison":
         id_list = depletable_poison_mat_ids
     else:
-        raise TypeError(f'{count} must be "fuel"."poison", or "both".')
+        raise TypeError(f'{count} must be "fuel", "poison", or "both".')
 
     times = results.get_times(time_units="d")
     # list to store OpenMC fuel material IDs ordered by material index
