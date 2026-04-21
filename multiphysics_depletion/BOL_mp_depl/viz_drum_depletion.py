@@ -33,8 +33,7 @@ def main(results_path):
     nuclide_list = list(set(reactor_physics_isotopes + poisons))
 
     for nuc in nuclide_list:
-        plot_total_atoms(burnups, nuc, results_path, drum_angles)
-
+        plot_total_atoms(nuc, results_path, drum_angles)
 
 def plot_eigenvalue_over_drum_angles(burnups, angle_to_eigs_dict):
     """
@@ -76,7 +75,7 @@ def populate_eigs_dict(drum_angles, results_path):
 
     Parameters
     __________
-    drum_angles : list of int
+    drum_angles : list of int, angles over which there is data
     results_path : str, path to directory that houses each angles' data
 
     Returns
@@ -126,17 +125,42 @@ def populate_depletable_ID_lists(materials):
     return depletable_fuel_mat_ids, depletable_poison_mat_ids
 
 
-def plot_total_atoms(burnups, nuc, results_path, drum_angles):
-    """ """
-    for angle in drum_angles:
-        nuc_hitsory = retrieve_total_atoms(results_path, angle, nuc)
-        plt.plot(burnups, nuc_hitsory)
-        plt.title(f"{angle} {nuc} vs burnup")
-        plt.ylabel(f"{nuc} atoms")
-        plt.xlabel("Burnup [GWday/tonne-U]")
-        plt.grid()
-        plt.savefig(f"{angle}_rotation_{nuc}_vs_bu.png")
+def plot_total_atoms(nuc, results_path, drum_angles, one_plot=True):
+    """
+    This function computes the total atoms of a nuclide in the system at each step in the simulation and plots the results.
+
+    Parameters
+    __________
+    nuc : the nuclide to sum and plot at each step
+    results_path : str, path to directory that houses each angles' data
+    drum_angles : list of int, angles over which there is data
+    one_plot : bool, default True, whether to plot the results from each drum angle on one plot or not
+    """
+    burnups, _ = compute_burnups(
+        f"{results_path}/{drum_angles[0]}", specs.full_core_power / 6
+    )
+    if one_plot:
+        for angle in drum_angles:
+            nuc_history = retrieve_total_atoms(results_path, angle, nuc)
+            plt.plot(burnups, nuc_history, label=str(angle))
+            plt.title(f"All Angles {nuc} vs Burnup")
+            plt.yscale("log")
+            plt.ylabel(f"{nuc} [atoms]")
+            plt.xlabel("Burnup [GWday/tonne-U]")
+            plt.grid()
+            plt.legend(ncols=3)
+        plt.savefig(f"all_angles_{nuc}_vs_bu.png")
         plt.clf()
+    else:
+        for angle in drum_angles:
+            nuc_history = retrieve_total_atoms(results_path, angle, nuc)
+            plt.plot(burnups, nuc_history)
+            plt.title(f"{angle} {nuc} vs Burnup")
+            plt.ylabel(f"{nuc} [atoms]")
+            plt.xlabel("Burnup [GWday/tonne-U]")
+            plt.grid()
+            plt.savefig(f"{angle}_rotation_{nuc}_vs_bu.png")
+            plt.clf()
 
     return
 
@@ -160,7 +184,7 @@ def retrieve_total_atoms(
         materials
     )
     if count == "both":
-        id_list = sum([depletable_fuel_mat_ids, depletable_poison_mat_ids], [])
+        id_list = depletable_fuel_mat_ids + depletable_poison_mat_ids
     elif count == "fuel":
         id_list = depletable_fuel_mat_ids
     elif count == "poison":
@@ -169,7 +193,6 @@ def retrieve_total_atoms(
         raise TypeError(f'{count} must be "fuel", "poison", or "both".')
 
     times = results.get_times(time_units="d")
-    # list to store OpenMC fuel material IDs ordered by material index
     total_atoms = np.zeros(len(times))
     for idx, mat in enumerate(id_list):
         _, atoms = results.get_atoms(
