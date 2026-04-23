@@ -125,7 +125,7 @@ def populate_depletable_ID_lists(materials):
     return depletable_fuel_mat_ids, depletable_poison_mat_ids
 
 
-def plot_total_atoms(nuc, results_path, drum_angles, one_plot=True):
+def plot_total_atoms(nuc, results_path, drum_angles, slice_tuple=None, one_plot=True):
     """
     This function computes the total atoms of a nuclide in the system at each step in the simulation and plots the results.
 
@@ -139,27 +139,38 @@ def plot_total_atoms(nuc, results_path, drum_angles, one_plot=True):
     burnups, _ = compute_burnups(
         f"{results_path}/{drum_angles[0]}", specs.full_core_power / 6
     )
+    if slice_tuple is None:
+        res_slice = slice(None)
+        fig_name_base = f"{nuc}_vs_bu.png"
+    else:
+        start = slice_tuple[0]
+        stop = slice_tuple[1]
+        res_slice = slice(start, stop)
+        fig_name_base = f"{nuc}_vs_bu_slice_idx_{start}_to_{stop}.png"
+
     if one_plot:
+        fig_name = "all_angles_" + fig_name_base
         for angle in drum_angles:
             nuc_history = retrieve_total_atoms(results_path, angle, nuc)
-            plt.plot(burnups, nuc_history, label=str(angle))
+            plt.plot(burnups[res_slice], nuc_history[res_slice], label=str(angle))
             plt.title(f"All Angles {nuc} vs Burnup")
             plt.yscale("log")
             plt.ylabel(f"{nuc} [atoms]")
             plt.xlabel("Burnup [GWday/tonne-U]")
             plt.grid()
             plt.legend(ncols=3)
-        plt.savefig(f"all_angles_{nuc}_vs_bu.png")
+        plt.savefig(fig_name)
         plt.clf()
     else:
         for angle in drum_angles:
+            fig_name = f"{angle}_rotation_" + fig_name_base
             nuc_history = retrieve_total_atoms(results_path, angle, nuc)
-            plt.plot(burnups, nuc_history)
+            plt.plot(burnups[res_slice], nuc_history[res_slice])
             plt.title(f"{angle} {nuc} vs Burnup")
             plt.ylabel(f"{nuc} [atoms]")
             plt.xlabel("Burnup [GWday/tonne-U]")
             plt.grid()
-            plt.savefig(f"{angle}_rotation_{nuc}_vs_bu.png")
+            plt.savefig(fig_name)
             plt.clf()
 
     return
