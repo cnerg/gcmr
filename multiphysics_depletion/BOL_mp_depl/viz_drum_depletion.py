@@ -7,7 +7,8 @@ import common_input as specs
 import convert_specs_to_openmc_units as units
 from typing import Literal
 
-def main(results_path):
+
+def main(results_path, angles=None):
     # plotting convenience
     plt.rcParams["font.family"] = "serif"
     plt.rcParams["font.serif"] = "Ubuntu"
@@ -18,7 +19,12 @@ def main(results_path):
     ###############################################################################
     # DRUM EIGENVALUE DATA
     ###############################################################################
-    drum_angles = [0, 30, 60, 90, 120, 150, 180]
+
+    if angles is None:
+        drum_angles = [0, 30, 60, 90, 120, 150, 180]
+    else:
+        drum_angles = [int(angle) for angle in angles]
+
     burnups, _ = compute_burnups(
         f"{results_path}/{drum_angles[0]}", specs.full_core_power / 6
     )
@@ -104,7 +110,6 @@ def populate_depletable_ID_lists(materials):
     depletable_fuel_mat_ids : list of str, the list of IDs corresponding to each fuel material in the problem
     depletable_fuel_mat_ids : list of str, the list of IDs corresponding to each poison material in the problem
     """
-    # TODO do we do more now (e.g. some kind of dictionary where the cluster,layer is a key and value is the material ID?
     if type(materials) is not type(openmc.Materials()):
         raise TypeError(
             f"You have not passed in an openmc.Material object and instead have passed in a {type(materials)}"
@@ -127,7 +132,8 @@ def populate_depletable_ID_lists(materials):
 
 def plot_total_atoms(nuc, results_path, drum_angles, slice_tuple=None, one_plot=True):
     """
-    This function computes the total atoms of a nuclide in the system at each step in the simulation and plots the results.
+    This function computes the total atoms of a nuclide in the system at each step in
+    the simulation and plots the results.
 
     Parameters
     __________
@@ -180,10 +186,25 @@ def retrieve_total_atoms(
     results_path,
     angle,
     nuc,
-    count: Literal["fuel", "poison", "both"] = "both",
+    count="both"
     timestep_units="d",
 ):
-    """ """
+    """
+    This function sums the total atoms of a nuclide over every depletable material in the system
+    at each burnup step.
+
+    Parameters
+    __________
+    results_path : str, path to directory that houses each angles' data
+    angle : str or int, the angle case to query dat from
+    nuc : str, nuclide to sum
+    count : one of ["fuel", "poison", "both"], default "both". type of material over which to sum
+    timestep_units : str, optional, default "d". the string for the timestep unit for OpenMC to use
+
+    Returns
+    ________
+    total_atoms : list of float, the list of total atoms at each time step with the user specified settings
+    """
     results = openmc.deplete.Results(
         filename=f"{results_path}/{angle}/depletion_results.h5"
     )
@@ -201,7 +222,7 @@ def retrieve_total_atoms(
     elif count == "poison":
         id_list = depletable_poison_mat_ids
     else:
-        raise TypeError(f'{count} must be "fuel", "poison", or "both".')
+        raise ValueError(f'{count} must be "fuel", "poison", or "both".')
 
     times = results.get_times(time_units="d")
     total_atoms = np.zeros(len(times))
@@ -225,10 +246,18 @@ def parse_args():
         type=str,
         help="the path to the depletion_results.h5 file",
     )
+    ap.add_argument(
+        "-a",
+        "--angles",
+        dest="angles",
+        nargs="+",
+        default=None,
+        help="The drum angles to include in the data processing. Default: [0, 30, 60, 90, 120, 150, 180]",
+    )
     return ap.parse_args()
 
 
 if __name__ == "__main__":
     args = parse_args()
     units.convert_specs_to_openmc_units()
-    main(args.results_path)
+    main(args.results_path, args.angles)
