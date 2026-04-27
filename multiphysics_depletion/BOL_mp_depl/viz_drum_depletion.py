@@ -8,7 +8,7 @@ import convert_specs_to_openmc_units as units
 from typing import Literal
 
 
-def main(results_path, angles=None):
+def main(results_path, drum_angles):
     # plotting convenience
     plt.rcParams["font.family"] = "serif"
     plt.rcParams["font.serif"] = "Ubuntu"
@@ -19,11 +19,6 @@ def main(results_path, angles=None):
     ###############################################################################
     # DRUM EIGENVALUE DATA
     ###############################################################################
-
-    if angles is None:
-        drum_angles = [0, 30, 60, 90, 120, 150, 180]
-    else:
-        drum_angles = [int(angle) for angle in angles]
 
     burnups, _ = compute_burnups(
         f"{results_path}/{drum_angles[0]}", specs.full_core_power / 6
@@ -40,6 +35,20 @@ def main(results_path, angles=None):
 
     for nuc in nuclide_list:
         plot_total_atoms(nuc, results_path, drum_angles)
+    # zoomed in poison plots
+    ylims = [[3e23, 1.3e24], [1e23, 1.3e24], [1e22, 9e23]]
+    slices = [(0, 20), (0, 25), (20, 40)]
+    for nuc in ["Gd157", "Gd155"]:
+        for ylim, slice in zip(ylims, slices):
+            plot_total_atoms(
+                nuc,
+                results_path,
+                drum_angles,
+                yscale="log",
+                ylim=ylim,
+                slice_tuple=slice,
+            )
+
 
 def plot_eigenvalue_over_drum_angles(burnups, angle_to_eigs_dict):
     """
@@ -130,7 +139,15 @@ def populate_depletable_ID_lists(materials):
     return depletable_fuel_mat_ids, depletable_poison_mat_ids
 
 
-def plot_total_atoms(nuc, results_path, drum_angles, slice_tuple=None, one_plot=True):
+def plot_total_atoms(
+    nuc,
+    results_path,
+    drum_angles,
+    yscale="linear",
+    ylim=None,
+    slice_tuple=None,
+    one_plot=True,
+):
     """
     This function computes the total atoms of a nuclide in the system at each step in
     the simulation and plots the results.
@@ -159,12 +176,15 @@ def plot_total_atoms(nuc, results_path, drum_angles, slice_tuple=None, one_plot=
         for angle in drum_angles:
             nuc_history = retrieve_total_atoms(results_path, angle, nuc)
             plt.plot(burnups[res_slice], nuc_history[res_slice], label=str(angle))
-            plt.title(f"All Angles {nuc} vs Burnup")
-            plt.yscale("log")
-            plt.ylabel(f"{nuc} [atoms]")
-            plt.xlabel("Burnup [GWday/tonne-U]")
-            plt.grid()
-            plt.legend(ncols=3)
+        plt.title(f"All Angles {nuc} vs Burnup")
+        plt.yscale(yscale)
+        if ylim is not None:
+            plt.ylim(ylim)
+        plt.ylabel(f"{nuc} [atoms]")
+        plt.xlabel("Burnup [GWday/tonne-U]")
+        plt.minorticks_on()
+        plt.grid(which="both")
+        plt.legend(ncols=3)
         plt.savefig(fig_name)
         plt.clf()
     else:
@@ -173,9 +193,13 @@ def plot_total_atoms(nuc, results_path, drum_angles, slice_tuple=None, one_plot=
             nuc_history = retrieve_total_atoms(results_path, angle, nuc)
             plt.plot(burnups[res_slice], nuc_history[res_slice])
             plt.title(f"{angle} {nuc} vs Burnup")
+            plt.yscale(yscale)
+            if ylim is not None:
+                plt.ylim(ylim)
             plt.ylabel(f"{nuc} [atoms]")
             plt.xlabel("Burnup [GWday/tonne-U]")
-            plt.grid()
+            plt.minorticks_on()
+            plt.grid(which="both")
             plt.savefig(fig_name)
             plt.clf()
 
@@ -186,7 +210,7 @@ def retrieve_total_atoms(
     results_path,
     angle,
     nuc,
-    count="both"
+    count="both",
     timestep_units="d",
 ):
     """
@@ -251,7 +275,7 @@ def parse_args():
         "--angles",
         dest="angles",
         nargs="+",
-        default=None,
+        default=[0, 30, 60, 90, 120, 150, 180],
         help="The drum angles to include in the data processing. Default: [0, 30, 60, 90, 120, 150, 180]",
     )
     return ap.parse_args()
