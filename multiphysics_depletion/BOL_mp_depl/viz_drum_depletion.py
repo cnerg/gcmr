@@ -24,7 +24,34 @@ def main(results_path, drum_angles):
         f"{results_path}/{drum_angles[0]}", specs.full_core_power / 6
     )
     angle_to_eigs_dict = populate_eigs_dict(drum_angles, results_path)
-    plot_eigenvalue_over_drum_angles(burnups, angle_to_eigs_dict)
+    plot_quantity_over_drum_angles(
+        burnups,
+        angle_to_eigs_dict,
+        ylabel="keff",
+        yticks=np.linspace(0.925, 1.05, 11),
+        title="Depleting Each Drum Angle with MP Properties",
+        figname="pass_1.png",
+    )
+    angle_to_reactivity_dict = convert_to_reactivity(angle_to_eigs_dict)
+    plot_quantity_over_drum_angles(
+        burnups,
+        angle_to_reactivity_dict,
+        ylabel=r"$\rho$",
+        yticks=np.linspace(-8000, 5000, 14),
+        title="Depletion Data in Reactivity Format",
+        figname="pass_1_rho.png",
+    )
+    angle_to_poison_reactivity_dict = isolate_poison_reactivity(
+        angle_to_reactivity_dict, burnups, regression_start_idx=40
+    )
+    plot_quantity_over_drum_angles(
+        burnups,
+        angle_to_poison_reactivity_dict,
+        ylabel=r"$\rho$",
+        yticks=np.linspace(-16000, 1000, 18),
+        title="Depletion Data in Reactivity Format",
+        figname="pass_1_rho_poison.png",
+    )
 
     ###############################################################################
     # ISOTOPE PLOTS
@@ -36,10 +63,10 @@ def main(results_path, drum_angles):
     for nuc in nuclide_list:
         plot_total_atoms(nuc, results_path, drum_angles)
     # zoomed in poison plots
-    ylims = [[3e23, 1.3e24], [1e23, 1.3e24], [1e22, 9e23]]
-    slices = [(0, 20), (0, 25), (20, 40)]
+    poison_ylims = [[3e23, 1.3e24], [1e23, 1.3e24], [1e22, 9e23]]
+    poison_slices = [(0, 20), (0, 25), (20, 40)]
     for nuc in ["Gd157", "Gd155"]:
-        for ylim, slice in zip(ylims, slices):
+        for ylim, slice in zip(poison_ylims, poison_slices):
             plot_total_atoms(
                 nuc,
                 results_path,
@@ -50,37 +77,38 @@ def main(results_path, drum_angles):
             )
 
 
-def plot_eigenvalue_over_drum_angles(burnups, angle_to_eigs_dict):
+def plot_quantity_over_drum_angles(
+    burnups, angle_to_quantity_dict, ylabel, yticks, title, figname
+):
     """
     Function to plot k vs BU over a range of control drum angles
 
     Parameters
     __________
     burnups : list of float, burnup points with data
-    angle_to_eigs_dict : dict, int -> ndarray containing k,sig_k values
+    angle_to_quantity_dict : dict, int -> ndarray containing data,uncertainty in data values at each burnup
     """
-    for angle, data in angle_to_eigs_dict.items():
-        data = angle_to_eigs_dict[angle]
-        k, sig_k = data[:, 0], data[:, 1]
+    for angle, data in angle_to_quantity_dict.items():
+        data = angle_to_quantity_dict[angle]
+        q, sig_q = data[:, 0], data[:, 1]
         plt.errorbar(
             burnups,
-            k,
+            q,
             fmt=".",
-            yerr=sig_k,
+            yerr=sig_q,
             elinewidth=1,
             capsize=2,
             capthick=1,
             label=angle,
         )
     plt.xlabel("Burnup [GWd/tonne-U]")
-    plt.ylabel("keff")
+    plt.ylabel(ylabel)
     plt.xticks(np.linspace(0, 62, 32))
-    plt.yticks(np.linspace(0.925, 1.05, 11))
-    plt.title("Depleting Each Drum Angle with MP Properties")
+    plt.yticks(yticks)
+    plt.title(title)
     plt.grid()
     plt.legend(ncols=2)
-    plt.xlabel("Burnup [GWd/tonne-U]")
-    plt.savefig("pass_1.png")
+    plt.savefig(figname, dpi=400)
     plt.clf()
 
 
@@ -105,6 +133,46 @@ def populate_eigs_dict(drum_angles, results_path):
         _, data = results.get_keff(time_units="d")
         angle_to_eigs_dict[angle] = data
     return angle_to_eigs_dict
+
+
+def convert_to_reactivity(angle_to_eigs_dict):
+    """TODO"""
+    fraction_to_pcm = 100000
+    angle_to_reactivity_dict = {}
+    for angle, data in angle_to_eigs_dict.items():
+        k, sig_k = data[:, 0], data[:, 1]
+        rho = 1 - 1 / k
+        sig_rho = sig_k / k
+        angle_to_reactivity_dict[angle] = np.column_stack(
+            (rho * fraction_to_pcm, sig_rho * fraction_to_pcm)
+        )
+    return angle_to_reactivity_dict
+
+
+def isolate_poison_reactivity(angle_to_reactivity_dict, burnups, regression_start_idx):
+    """TODO"""
+    angle_to_poison_reactivity_dict = {}
+
+    for angle, data in angle_to_reactivity_dict.items():
+        delta_rho_cd = (
+            angle_to_reactivity_dict[angle][0, 0] - angle_to_reactivity_dict[0][0, 0]
+        )
+        rho_t, sig_rho_t = data[:, 0], data[:, 1]
+        rho_minus_drum = [rho - delta_rho_cd for rho in rho_t]
+        fuel_coeffs = np.polyfit(
+            burnups[regression_start_idx:-1], rho_t[regression_start_idx:-1], 1
+        )
+        fuel_reactivity = np.poly1d(fuel_coeffs)
+        fuel_reactivities = fuel_reactivity(burnups)
+
+        rho_poison = [
+            rho - fuel_reactivity(bu) for bu, rho in zip(burnups, rho_minus_drum)
+        ]
+        angle_to_poison_reactivity_dict[angle] = np.column_stack(
+            (rho_poison, np.zeros(len(rho_poison)))
+        )
+
+    return angle_to_poison_reactivity_dict
 
 
 def populate_depletable_ID_lists(materials):
@@ -185,7 +253,7 @@ def plot_total_atoms(
         plt.minorticks_on()
         plt.grid(which="both")
         plt.legend(ncols=3)
-        plt.savefig(fig_name)
+        plt.savefig(fig_name, dpi=400)
         plt.clf()
     else:
         for angle in drum_angles:
