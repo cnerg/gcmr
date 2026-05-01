@@ -35,7 +35,7 @@ def main(results_path, drum_angles):
     plot_quantity_over_drum_angles(
         burnups,
         angle_to_reactivity_dict,
-        ylabel=r"$\rho$",
+        ylabel=r"$\rho_{total}(BU)\ [pcm]$",
         yticks=np.linspace(-8000, 5000, 14),
         title="Depletion Data in Reactivity Format",
         figname="pass_1_rho.png",
@@ -46,9 +46,9 @@ def main(results_path, drum_angles):
     plot_quantity_over_drum_angles(
         burnups,
         angle_to_poison_reactivity_dict,
-        ylabel=r"$\rho$",
+        ylabel=r"$\rho_{Gd}(BU)\ [pcm]$",
         yticks=np.linspace(-16000, 1000, 18),
-        title="Depletion Data in Reactivity Format",
+        title="Poison Reactivity",
         figname="pass_1_rho_poison.png",
     )
 
@@ -223,27 +223,27 @@ def isolate_poison_reactivity(angle_to_reactivity_dict, burnups, fit_start_idx):
             angle_to_reactivity_dict[angle][0, 0] - angle_to_reactivity_dict[0][0, 0]
         )
         rho_T, sig_rho_T = data[:, 0], data[:, 1]
-        rho_minus_drum = [rho - delta_rho_cd for rho in rho_T]
         rho_F, sig_rho_0_theta_squared, sig_m_theta_squared = (
             compute_fuel_reactivity_via_WLS(
                 burnups[fit_start_idx:-1],
                 rho_T[fit_start_idx:-1],
                 sig_rho_T[fit_start_idx:-1],
                 burnups,
-                True,
             )
         )
-        rho_poison = rho_minus_drum - rho_F
-        sig_squared_rho_poison = sig_rho_T**2
+        rho_poison = np.array([rho - delta_rho_cd for rho in rho_T]) - rho_F
+        sigma_rho_F_squared = np.array(
+            [sig_rho_0_theta_squared + sig_m_theta_squared * bu * bu for bu in burnups]
+        )
 
         # compute control drum uncertainty from BOL and add error contribution
         sig_squared_delta_rho_cd = (
             angle_to_reactivity_dict[angle][0, 1] ** 2
             + angle_to_reactivity_dict[0][0, 1] ** 2
         )
-        sig_squared_rho_poison = [
-            sig + sig_squared_delta_rho_cd for sig in sig_squared_rho_poison
-        ]
+        sig_squared_rho_poison = np.array(
+            [sig + sig_squared_delta_rho_cd for sig in sig_rho_T**2]
+        )
 
         sig_rho_poison = np.sqrt(sig_squared_rho_poison)
         angle_to_poison_reactivity_dict[angle] = np.column_stack(
