@@ -5,8 +5,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import common_input as specs
 import convert_specs_to_openmc_units as units
-from typing import Literal
-
+import statsmodels.api as sm
 
 def main(results_path, drum_angles):
     # plotting convenience
@@ -42,7 +41,7 @@ def main(results_path, drum_angles):
         figname="pass_1_rho.png",
     )
     angle_to_poison_reactivity_dict = isolate_poison_reactivity(
-        angle_to_reactivity_dict, burnups, regression_start_idx=40
+        angle_to_reactivity_dict, burnups, fit_start_idx=40
     )
     plot_quantity_over_drum_angles(
         burnups,
@@ -136,7 +135,17 @@ def populate_eigs_dict(drum_angles, results_path):
 
 
 def convert_to_reactivity(angle_to_eigs_dict):
-    """TODO"""
+    """
+    Takes an angle to keff dictionary and converts the eigenvalue data to units of reactivity (rho).
+
+    Parameters
+    __________
+    angle_to_eigs_dict : dict, int -> ndarray containing k,sig_k values
+
+    Returns
+    _______
+    angle_to_reactivity_dict : dict, int -> ndarray containing rho,sig_rho values
+    """
     fraction_to_pcm = 100000
     angle_to_reactivity_dict = {}
     for angle, data in angle_to_eigs_dict.items():
@@ -149,27 +158,96 @@ def convert_to_reactivity(angle_to_eigs_dict):
     return angle_to_reactivity_dict
 
 
-def isolate_poison_reactivity(angle_to_reactivity_dict, burnups, regression_start_idx):
-    """TODO"""
+def compute_fuel_reactivity_via_WLS(
+    burnup_data,
+    reactivity_values,
+    reactivity_uncertainty,
+    test_burnups,
+    show_regression_data=False,
+):
+    """
+    Computes a Weighted Least Square linear fit of the data. This is standard for heteroscedastic
+    line data i.e, y = m*x + b with known y uncertainties. Uses the statsmodel package.
+
+    Parameters
+    __________
+    burnup_data : numpy array, sample burnup points
+    reactivity_values :  numpy array, reactivity at each burnup
+    reactivity_uncertainty :  numpy array, reactivity uncertainty at each burnup
+    test_burnups : numpy array, list of points to evalute the fit at
+    show_regression_data : bool, default False, whether to print information about the regression and its uncertainties
+
+    Returns
+    _______
+    fuel_reactivity : numpy array, evaluated linear fit at test_burnups points
+    slope_uncertainty : float, uncertainty in the estimated slope parameter
+    intercept_uncertainty : float, uincertainty in the estimated intercept paramter
+    """
+
+    # statsmodels uses columns in the order [x, const] -> [m, b].
+    X = sm.add_constant(burnup_data, prepend=False)
+    weights = 1.0 / reactivity_uncertainty**2
+    model = sm.WLS(reactivity_values, X, weights=weights)
+    result = model.fit()
+
+    # evaluate the fit at the test_burnups and query covariance matrix for uncertainy in fit parameters
+    fuel_reactivity = result.predict(sm.add_constant(test_burnups, prepend=False))
+    slope, intercept = result.params
+    cov_mb = result.cov_params()  # contains squared
+    slope_uncertainty_squared, intercept_uncertainty_squared = np.diag(cov_mb)
+
+    if show_regression_data:
+        print("WLS predicts: y = mx + b with")
+        print(f"m = {slope:.6g} +/- {np.sqrt(slope_uncertainty_squared):.6g}")
+        print(f"b = {intercept:.6g} +/- {np.sqrt(intercept_uncertainty_squared):.6g}")
+
+    return fuel_reactivity, slope_uncertainty_squared, intercept_uncertainty_squared
+
+
+def isolate_poison_reactivity(angle_to_reactivity_dict, burnups, fit_start_idx):
+    """
+    Takes a reactivity dictionary and isolates the contribution from poison
+
+    Parameters
+    __________
+    angle_to_reactivity_dict : dict, int -> ndarray containing rho,sig_rho values
+
+    Returns
+    _______
+    angle_to_poison_reactivity_dict : dict, int -> ndarray containing rho,sig_rho values for the poison only
+    """
     angle_to_poison_reactivity_dict = {}
 
     for angle, data in angle_to_reactivity_dict.items():
         delta_rho_cd = (
             angle_to_reactivity_dict[angle][0, 0] - angle_to_reactivity_dict[0][0, 0]
         )
-        rho_t, sig_rho_t = data[:, 0], data[:, 1]
-        rho_minus_drum = [rho - delta_rho_cd for rho in rho_t]
-        fuel_coeffs = np.polyfit(
-            burnups[regression_start_idx:-1], rho_t[regression_start_idx:-1], 1
+        rho_T, sig_rho_T = data[:, 0], data[:, 1]
+        rho_minus_drum = [rho - delta_rho_cd for rho in rho_T]
+        rho_F, sig_rho_0_theta_squared, sig_m_theta_squared = (
+            compute_fuel_reactivity_via_WLS(
+                burnups[fit_start_idx:-1],
+                rho_T[fit_start_idx:-1],
+                sig_rho_T[fit_start_idx:-1],
+                burnups,
+                True,
+            )
         )
-        fuel_reactivity = np.poly1d(fuel_coeffs)
-        fuel_reactivities = fuel_reactivity(burnups)
+        rho_poison = rho_minus_drum - rho_F
+        sig_squared_rho_poison = sig_rho_T**2
 
-        rho_poison = [
-            rho - fuel_reactivity(bu) for bu, rho in zip(burnups, rho_minus_drum)
+        # compute control drum uncertainty from BOL and add error contribution
+        sig_squared_delta_rho_cd = (
+            angle_to_reactivity_dict[angle][0, 1] ** 2
+            + angle_to_reactivity_dict[0][0, 1] ** 2
+        )
+        sig_squared_rho_poison = [
+            sig + sig_squared_delta_rho_cd for sig in sig_squared_rho_poison
         ]
+
+        sig_rho_poison = np.sqrt(sig_squared_rho_poison)
         angle_to_poison_reactivity_dict[angle] = np.column_stack(
-            (rho_poison, np.zeros(len(rho_poison)))
+            (rho_poison, sig_rho_poison)
         )
 
     return angle_to_poison_reactivity_dict
