@@ -236,11 +236,13 @@ def isolate_poison_reactivity(angle_to_reactivity_dict, burnups, fit_start_idx):
                 burnups,
             )
         )
-        rho_poison = rho_T - delta_rho_cd - rho_F
         sigma_rho_F_squared = sig_rho_0_theta_squared + sig_m_theta_squared * burnups**2
 
-        # compute control drum uncertainty from BOL and add error contribution
+        rho_poison = rho_T - delta_rho_cd - rho_F
         sig_squared_rho_poison = sig_rho_T**2 + sig_squared_delta_rho_cd
+        # sig_squared_rho_poison_w_regression_error = (
+        #     sig_squared_rho_poison + sigma_rho_F_squared
+        # ) # TODO improve fuel formulation and include its error contribution https://www.kaggle.com/code/eugeniyosetrov/wls-weighted-least-squares#6.-Prediction-Intervals-Comparison
         angle_to_poison_reactivity_dict[angle] = np.column_stack(
             (rho_poison, np.sqrt(sig_squared_rho_poison))
         )
