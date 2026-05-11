@@ -108,7 +108,7 @@ def compare_eigenvalues(
             filename=f"{base_path}/{rep}/{power}/depletion_results.h5"
         )
         _, eigs = results.get_keff(time_units="d")
-        k[case_idx], sig_k_rel[case_idx] = eigs[:, 0], eigs[:, 1]
+        k[case_idx], sig_k_rel[case_idx] = eigs[:, 0], np.divide(eigs[:, 1], eigs[:, 0])
         rho[case_idx] = 1 - 1 / k[case_idx]
     if compute_pcm_diff:
         pcm_diff = rho[0] - rho[1]  # delta rho
