@@ -447,7 +447,8 @@ def write_angle_depl_schedule(times, burnups, burn_angles):
         raise ValueError(
             "The list of burnup does not have the ame length as the list of th"
         )
-    burn_steps = 0.5 * (burnups[1:] - burnups[:-1])
+    time_steps = times[1:] - times[:-1]
+    burn_steps = burnups[1:] - burnups[:-1]
     angle_step_height = 0.5 * (burn_angles[1:] + burn_angles[:-1])
     plt.plot(burnups, burn_angles, "-o", label="interpolated_theta")
     plt.stairs(angle_step_height, burnups, label="burn_step_ave_angle")
@@ -461,6 +462,7 @@ def write_angle_depl_schedule(times, burnups, burn_angles):
     plt.clf()
     data = np.c_[
         times[1:],
+        time_steps,
         burnups[1:],
         burn_steps,
         angle_step_height,
@@ -468,7 +470,7 @@ def write_angle_depl_schedule(times, burnups, burn_angles):
     np.savetxt(
         "schedule.csv",
         data,
-        header="end of step time [d],end of step bu [GWDay/tonne-I],step burn increment [GWday/tonne-U], critical angle [deg]",
+        header="end of step time [d],time step increment [d],end of step bu [GWDay/tonne-I],step burn increment [GWday/tonne-U],critical angle [deg]",
         delimiter=",",
         fmt="%.5f",
         comments="",
