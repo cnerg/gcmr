@@ -132,23 +132,16 @@ def compute_target_angles_over_burnup(
     theta_targets : list of float, angles at bu_samples that give k_target
     """
     theta_targets = []
-    k_angle_burnup_array = np.zeros((len(drum_angles), len(burnups)))
-    # get the burnup data for each angle and discard the tally uncertainty from the angle_to_eigs_dict
-    for angle_idx, angle in enumerate(drum_angles):
-        k_angle_burnup_array[angle_idx] = angle_to_eigs_dict[angle][:, 0]
-
-    # interpolate the eigenvalue data for each angle at a fine array of burnups and use that data
-    # to determine the bounding angle cases for the target
     if bu_samples is None:
         # if unspecified, just compute at the computed burn steps
         bu_samples = burnups
+    # interpolate the eigenvalue data to compute the angle that yields k_target data for all specified burnups
     for bu in bu_samples:
         # fill with each drum angle at the interpolated bu, should be monotone increasing
         k_interpolated_at_each_angle = np.zeros((len(drum_angles)))
         for angle_idx, angle in enumerate(drum_angles):
-            k_interpolated_at_each_angle[angle_idx] = np.interp(
-                bu, burnups, k_angle_burnup_array[angle_idx, :]
-            )
+            k_angle = angle_to_eigs_dict[angle][:, 0]
+            k_interpolated_at_each_angle[angle_idx] = np.interp(bu, burnups, k_angle)
         # if k_target is outside the k_interpolated_at_each_angle, np.interp returns the border drum_angle
         t = np.interp(k_target, k_interpolated_at_each_angle, drum_angles)
         theta_targets.append(t)
