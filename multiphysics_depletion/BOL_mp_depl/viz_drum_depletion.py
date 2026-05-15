@@ -22,7 +22,7 @@ def main(results_path, drum_angles):
     burnups, _ = compute_burnups(
         f"{results_path}/{drum_angles[0]}", specs.full_core_power / 6
     )
-    angle_to_eigs_dict = populate_eigs_dict(drum_angles, results_path)
+    times, angle_to_eigs_dict = populate_eigs_dict(drum_angles, results_path)
     plot_quantity_over_drum_angles(
         burnups,
         angle_to_eigs_dict,
@@ -52,6 +52,34 @@ def main(results_path, drum_angles):
         figname="pass_1_rho_poison.png",
     )
 
+    for k_target in [1.002, 1.00125, 1.001, 1.000]:
+        theta_crits = compute_target_angles_over_burnup(
+            drum_angles, burnups, angle_to_eigs_dict, k_target=k_target
+        )
+        plt.plot(burnups, theta_crits, "-o")
+        plt.title(
+            f"Predicting Control Drum Angle Over Burnup for k_target = {k_target}"
+        )
+        plt.xlim([0, 62])
+        plt.ylim([0, 180])
+        plt.xticks(np.linspace(0, 62, 32))
+        plt.yticks(np.linspace(0, 180, 19))
+        plt.xlabel("Burnup [GWday/tonne-U]")
+        plt.ylabel(r"$\theta_{k_{target}}(BU)$")
+        plt.legend()
+        plt.grid()
+        plt.savefig(f"predicted_theta_k_target_{k_target}.png", dpi=400)
+        plt.clf()
+
+    # add one more point between first two burnup steps to improve initial xenon estimate
+    time_add, bu_add = 0.5 * (times[0] + times[1]), 0.5 * (burnups[0] + burnups[1])
+    bu_sched = np.insert(burnups, 1, bu_add)
+    time_sched = np.insert(times, 1, time_add)
+    theta_crits = compute_target_angles_over_burnup(
+        drum_angles, burnups, angle_to_eigs_dict, bu_samples=bu_sched, k_target=1.0
+    )
+    write_angle_depl_schedule(time_sched, bu_sched, theta_crits)
+
     ###############################################################################
     # ISOTOPE PLOTS
     ###############################################################################
@@ -74,6 +102,50 @@ def main(results_path, drum_angles):
                 ylim=ylim,
                 slice_tuple=slice,
             )
+
+
+def compute_target_angles_over_burnup(
+    drum_angles, burnups, angle_to_eigs_dict, bu_samples=None, k_target=1.0
+):
+    """
+    This function takes depletion data at given burnup points over various drum angles
+    and predicts  angles that will give a specified k_target (default 1) at given
+    bu_samples. If no bu_samples are provided, it will predict the angle at the burnups
+    associated with the eigenvalue data. The predicted angles are stored/returned in a
+    list, theta_targets
+
+    In the case that k_target is lower than the 0-degree (drums in) configuration, a
+    value of 0.0 is appended to the theta_crit list. In the case that k_target is
+    higher than than 180-degree case (drums out) configuration, a value of 180.0
+    is appended to the theta_crit list.
+
+    Parameters
+    __________
+    drum_angles : list of int, the drum angles at which there is depletion data for
+    burnups : list of float, the burnup points at which the eigenvalue data exists at
+    angle_to_eigs_dict : dict, int -> ndarray containing k,sig_k values
+    bu_samples list of float, default None, a list of bunrups to compute target angles, if None, use the existing burnups data
+    k_target : float, default 1, the target eigenvalue at which each computed theta_target should result in
+
+    Returns
+    _______
+    theta_targets : list of float, angles at bu_samples that give k_target
+    """
+    theta_targets = []
+    if bu_samples is None:
+        # if unspecified, just compute at the computed burn steps
+        bu_samples = burnups
+    # interpolate the eigenvalue data to compute the angle that yields k_target data for all specified burnups
+    for bu in bu_samples:
+        # fill with each drum angle at the interpolated bu, should be monotone increasing
+        k_interpolated_at_each_angle = np.zeros((len(drum_angles)))
+        for angle_idx, angle in enumerate(drum_angles):
+            k_angle = angle_to_eigs_dict[angle][:, 0]
+            k_interpolated_at_each_angle[angle_idx] = np.interp(bu, burnups, k_angle)
+        # if k_target is outside the k_interpolated_at_each_angle, np.interp returns the border drum_angle
+        t = np.interp(k_target, k_interpolated_at_each_angle, drum_angles)
+        theta_targets.append(t)
+    return np.array(theta_targets)
 
 
 def plot_quantity_over_drum_angles(
@@ -129,9 +201,9 @@ def populate_eigs_dict(drum_angles, results_path):
         results = openmc.deplete.Results(
             filename=f"{results_path}/{angle}/depletion_results.h5"
         )
-        _, data = results.get_keff(time_units="d")
+        times, data = results.get_keff(time_units="d")
         angle_to_eigs_dict[angle] = data
-    return angle_to_eigs_dict
+    return times, angle_to_eigs_dict
 
 
 def convert_to_reactivity(angle_to_eigs_dict):
@@ -343,10 +415,59 @@ def plot_total_atoms(
             plt.xlabel("Burnup [GWday/tonne-U]")
             plt.minorticks_on()
             plt.grid(which="both")
-            plt.savefig(fig_name)
+            plt.savefig(fig_name, dpi=400)
             plt.clf()
 
     return
+
+
+def write_angle_depl_schedule(times, burnups, burn_angles):
+    """
+    This function takes burnups and burn_angles at those burnups
+    to produce a depletion schedule. The resulting schedule is a
+    histogram of angles to run over each burn step. The value at
+    each burn step is the average of the beginning and end of step
+    drum_angle specified. It saves a png and csv version of the
+    schedule.
+
+    Parameters
+    __________
+    times : list of float, the time points units of [days]
+    burnups : list of float, the burnup points
+    burn_angles : list of float, angles computed at each burnup point
+    """
+    if len(burnups) != len(burn_angles):
+        raise ValueError(
+            "The list of burnup does not have the ame length as the list of th"
+        )
+    time_steps = times[1:] - times[:-1]
+    burn_steps = burnups[1:] - burnups[:-1]
+    angle_step_height = 0.5 * (burn_angles[1:] + burn_angles[:-1])
+    plt.plot(burnups, burn_angles, "-o", label="interpolated_theta")
+    plt.stairs(angle_step_height, burnups, label="burn_step_ave_angle")
+    plt.title("Critical Angle Schedule")
+    plt.legend()
+    plt.xlim([0, 62])
+    plt.ylim([-1, 181])
+    plt.xticks(np.linspace(0, 62, 32))
+    plt.yticks(np.linspace(0, 180, 19))
+    plt.savefig("schedule.png", dpi=400)
+    plt.clf()
+    data = np.c_[
+        times[1:],
+        time_steps,
+        burnups[1:],
+        burn_steps,
+        angle_step_height,
+    ]
+    np.savetxt(
+        "schedule.csv",
+        data,
+        header="end of step time [d],time step increment [d],end of step bu [GWDay/tonne-I],step burn increment [GWday/tonne-U],critical angle [deg]",
+        delimiter=",",
+        fmt="%.5f",
+        comments="",
+    )
 
 
 def retrieve_total_atoms(
