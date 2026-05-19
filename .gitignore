@@ -11,3 +11,5 @@ __pycache__
 coolant_channel_generator.i
 *_*_pattern.i
 depl.*.*
+*.err.*
+*.txt.*

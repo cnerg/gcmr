@@ -20,4 +20,6 @@ export APPTAINERENV_OPENMC_CROSS_SECTIONS=~/cross_sections/endfb-viii.0-hdf5/cro
 echo "using a Cardinal from source build with this commit hash"
 cd ~/cardinal && git rev-parse --short HEAD && cd -
 
+echo "Running a multiphysics search for keff with a search tolerance on critical drum angle of ${TOL_ARRAY[$SLURM_ARRAY_TASK_ID]} degrees"
+
 mpiexec -np ${SLURM_NNODES} ~/cardinal/cardinal-opt -i multiphysics_crit_search.i tol=${TOL_ARRAY[$SLURM_ARRAY_TASK_ID]} --n-threads=${SLURM_CPUS_PER_TASK}
