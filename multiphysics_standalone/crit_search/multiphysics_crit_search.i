@@ -18,6 +18,8 @@ tol=0.1
     minimum = '0.0'
     maximum = '180.0'
     tolerance = '${tol}'
+    tally_during_search = false
+    run_critical_state = true
   []
 []
 
