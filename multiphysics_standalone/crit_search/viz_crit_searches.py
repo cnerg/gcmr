@@ -48,7 +48,7 @@ def main():
         heat_source_rel_norm_convergence_dict,
         "Convergence of the Heat Source",
         "Drum Angle Tolerance",
-        "Heat Source Rel Norm From Last Step",
+        "Heat Source Rel Norm From Previous Iteration",
         [0, 0.1, 0.2, 0.3],
         "heat_source_rel_norm_conv_over_tols",
     )
@@ -56,7 +56,7 @@ def main():
         heat_source_rel_norm_convergence_dict,
         "Convergence of the Heat Source",
         "Drum Angle Tolerance",
-        "Heat Source Rel Norm From Last Step",
+        "Heat Source Rel Norm From Previous Iteration",
         [0, 1e-3, 1e-2, 1e-1],
         "heat_source_rel_norm_conv_over_tols_log",
         "o",
