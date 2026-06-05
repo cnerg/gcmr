@@ -1,5 +1,7 @@
 !include ../sixth_core/openmc.i
 tol=0.1
+full_core_power :=20000000 # W
+sixth_core_power :=  ${fparse full_core_power/6}
 
 [Problem]
   export_properties := false
