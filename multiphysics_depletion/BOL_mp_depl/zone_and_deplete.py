@@ -7,8 +7,6 @@ from pathlib import Path
 from argparse import ArgumentParser
 import numpy as np
 from collections import Counter
-import colorcet as cc
-from PIL import ImageColor as IC
 
 
 comm = MPI.COMM_WORLD
@@ -38,7 +36,8 @@ def main(
     fuel_clustering : list of int, each integer corresponds to a cluster that denotes which fuel compacts are depleted together
     inputs_path: path to the model XML/properties.h5 if it lives somewhere besides the drum angle directory
     """
-    print(f"loading XML and properties.h5 from {inputs_path}")
+    if rank == 0:
+        print(f"loading XML and properties.h5 from {inputs_path}") # TODO mpi_print
     model = openmc.Model.from_xml(
         geometry=f"{inputs_path}/geometry.xml",
         materials=f"{inputs_path}/materials.xml",
@@ -70,6 +69,9 @@ def main(
     # in order to prevent the visualized model and normal model from interfering with one another
     # only allow one at a time to be run, since they both derive from the same geometry object
     if viz_clusters:
+        import colorcet as cc
+        from PIL import ImageColor as IC
+
         visualize_clustering_and_export_simplified_XML(
             model.geometry,
             n_core_layers,
