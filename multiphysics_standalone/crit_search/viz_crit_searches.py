@@ -6,8 +6,8 @@ from argparse import ArgumentParser
 def main(tols, powers):
     """
     This funciton processes the results of multiphysics criticality searches
-    given some list of tolerances and powers. 
-    
+    given some list of tolerances and powers.
+
     It assumes that there are POW_MW and POW_MW_500000_ppb directories
     for each power, with subdirectories for each tolerance containing a CSV
     output from the Cardinal multiphysics search simulation. Currently, there
@@ -106,7 +106,15 @@ def create_final_crit_drum_angle_dict_and_plot_results(
             )
             crit_drum_angle_convergence_dict[tol] = critical_value
             heat_source_rel_norm_convergence_dict[tol] = heat_source_rel_norm
-        final_crit_drum_angle_dict[power] = final_crit_drum_angles
+
+        plot_drum_angle_heat_source_walk_over_tols(
+            tols,
+            color_scheme,
+            crit_drum_angle_convergence_dict,
+            heat_source_rel_norm_convergence_dict,
+            f"{power}_{post_power_dir_name} Walk Plot",
+            f"{power}_{post_power_dir_name}_angle_tol_walk",
+        )
 
         plot_postprocessor_convergence(
             crit_drum_angle_convergence_dict,
@@ -115,6 +123,7 @@ def create_final_crit_drum_angle_dict_and_plot_results(
             "Critical Drum Angle",
             [90, 100, 110, 120, 130, 140],
             f"drum_angle_conv_over_tols_line_{power}_{post_power_dir_name}",
+            color_scheme,
         )
         plot_postprocessor_convergence(
             crit_drum_angle_convergence_dict,
@@ -123,6 +132,7 @@ def create_final_crit_drum_angle_dict_and_plot_results(
             "Critical Drum Angle",
             [90, 100, 110, 120, 130, 140],
             f"drum_angle_conv_over_tols_{power}_{post_power_dir_name}",
+            color_scheme,
             "o",
         )
         plot_postprocessor_convergence(
@@ -132,6 +142,7 @@ def create_final_crit_drum_angle_dict_and_plot_results(
             "Heat Source Rel Norm From Previous Iteration",
             [0, 0.1, 0.2, 0.3],
             f"heat_source_rel_norm_conv_over_tols_{power}_{post_power_dir_name}",
+            color_scheme,
         )
         plot_postprocessor_convergence(
             heat_source_rel_norm_convergence_dict,
@@ -140,10 +151,52 @@ def create_final_crit_drum_angle_dict_and_plot_results(
             "Heat Source Rel Norm From Previous Iteration",
             [0, 1e-3, 1e-2, 1e-1],
             f"heat_source_rel_norm_conv_over_tols_log_{power}_{post_power_dir_name}",
+            color_scheme,
             "o",
             ylog=True,
         )
+        final_crit_drum_angle_dict[power] = final_crit_drum_angles
+
     return final_crit_drum_angle_dict
+
+
+def plot_drum_angle_heat_source_walk_over_tols(
+    tols,
+    color_scheme,
+    crit_drum_angle_convergence_dict,
+    heat_source_rel_norm_convergence_dict,
+    title,
+    filebase,
+):
+    """
+    Parameters
+    ----------
+    tols : list of float, the absolute tolerances on drum angle used in each convergence study
+    color_scheme : list of color strings for matplotlib.pyplot
+    crit_drum_angle_convergence_dict : dict float->list of float, tol key to list of critical drum angles on each multiphysics iteration
+    heat_source_rel_norm_convergence_dict : dict float-> list of float, tol key to list of heat_source_rel_norm on each multiphysics iteration
+    title : str, plot title
+    filebase : str , the base name of the file to save (appends PNG)
+    """
+    for tol, color in zip(tols, color_scheme):
+        plt.plot(
+            crit_drum_angle_convergence_dict[tol],
+            heat_source_rel_norm_convergence_dict[tol],
+            "-o",
+            color=color,
+            label=tol,
+        )
+    plt.ylabel("Heat Source Rel Norm From Previous Iteration")
+    plt.yscale("log")
+    plt.yticks([1e-3, 1e-2, 1e-1, 1])
+    plt.xlim([100, 140])
+    plt.xlabel("Drum Angle Current Iteration")
+    plt.xticks([100, 110, 120, 130, 140])
+    plt.title(title)
+    plt.legend(title="Search Tolerance")
+    plt.grid()
+    plt.savefig(f"{filebase}.png")
+    plt.clf()
 
 
 def plot_drum_angle_converge_with_tol_band(crit_value_PP, power, tol, c, filebase):
@@ -180,7 +233,15 @@ def plot_drum_angle_converge_with_tol_band(crit_value_PP, power, tol, c, filebas
 
 
 def plot_postprocessor_convergence(
-    PP_dict, title, legend_title, ylabel, yticks, filebase, marker="-o", ylog=False
+    PP_dict,
+    title,
+    legend_title,
+    ylabel,
+    yticks,
+    filebase,
+    colors,
+    marker="-o",
+    ylog=False,
 ):
     """
     Plots convergence of some postprocessor value as a function of multiphysics outer
@@ -198,9 +259,16 @@ def plot_postprocessor_convergence(
     ylog : bool, whether to make the y-axis log scale, default = False
     """
 
-    for tol, PP_vals in PP_dict.items():
+    for idx, (tol, PP_vals) in enumerate(PP_dict.items()):
         it_count = np.arange(len(PP_vals))
-        plt.plot(it_count[1:], PP_vals[1:], marker, markersize=3, label=tol)
+        plt.plot(
+            it_count[1:],
+            PP_vals[1:],
+            marker,
+            color=colors[idx],
+            markersize=3,
+            label=tol,
+        )
     plt.title(title)
     plt.xlabel("Multiphysics Iteration")
     plt.xticks(it_count[1:])
