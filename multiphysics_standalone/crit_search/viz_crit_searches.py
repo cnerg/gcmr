@@ -6,9 +6,13 @@ from argparse import ArgumentParser
 def main(tols, powers):
     """
     This funciton processes the results of multiphysics criticality searches
-    given some list of powers. It assumes that there is a POW_MW directory
+    given some list of tolerances and powers. 
+    
+    It assumes that there are POW_MW and POW_MW_500000_ppb directories
     for each power, with subdirectories for each tolerance containing a CSV
-    output from the Cardinal multiphysics search simulation.
+    output from the Cardinal multiphysics search simulation. Currently, there
+    is data for the `_reflective` searches with plans to include `_periodic`
+    results in the future. TODO
 
     Parameters
     ----------
@@ -20,69 +24,21 @@ def main(tols, powers):
         10: [193, 173, 157, 145, 132, 124, 122, 119, 119],
         20: [208, 192, 173, 161, 152, 137, 136, 130, 120],
     }  # data collected from SLURM output log file
-    final_crit_drum_angle_dict = {}
 
-    for power in powers:
-        final_crit_drum_angles = []
-        crit_drum_angle_convergence_dict = {}
-        heat_source_rel_norm_convergence_dict = {}
-        colors = ["C0", "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"]
-        for tol, color in zip(tols, colors):
-            critical_value, heat_source_rel_norm = np.loadtxt(
-                f"{power}_MW/{tol}_reflective/openmc.csv",
-                skiprows=1,
-                delimiter=",",
-                usecols=(1, 10),
-                unpack=True,
-            )
-            final_crit_drum_angles.append(critical_value[-1])
-            plot_drum_angle_converge_with_tol_band(
-                critical_value,
-                power,
-                tol,
-                color,
-                f"{tol}_drum_angle_convergence_{power}_MW",
-            )
-            crit_drum_angle_convergence_dict[tol] = critical_value
-            heat_source_rel_norm_convergence_dict[tol] = heat_source_rel_norm
-        final_crit_drum_angle_dict[power] = final_crit_drum_angles
-
-        plot_postprocessor_convergence(
-            crit_drum_angle_convergence_dict,
-            f"{power} MW Convergence of the Drum Angle",
-            "Drum Angle Tolerance",
-            "Critical Drum Angle",
-            [90, 100, 110, 120, 130, 140],
-            f"drum_angle_conv_over_tols_line_{power}_MW",
-        )
-        plot_postprocessor_convergence(
-            crit_drum_angle_convergence_dict,
-            f"{power} MW Convergence of the Drum Angle",
-            "Drum Angle Tolerance",
-            "Critical Drum Angle",
-            [90, 100, 110, 120, 130, 140],
-            f"drum_angle_conv_over_tols_{power}_MW",
-            "o",
-        )
-        plot_postprocessor_convergence(
-            heat_source_rel_norm_convergence_dict,
-            f"{power} MW Convergence of the Heat Source",
-            "Drum Angle Tolerance",
-            "Heat Source Rel Norm From Previous Iteration",
-            [0, 0.1, 0.2, 0.3],
-            f"heat_source_rel_norm_conv_over_tols_{power}_MW",
-        )
-        plot_postprocessor_convergence(
-            heat_source_rel_norm_convergence_dict,
-            f"{power} MW Convergence of the Heat Source",
-            "Drum Angle Tolerance",
-            "Heat Source Rel Norm From Previous Iteration",
-            [0, 1e-3, 1e-2, 1e-1],
-            f"heat_source_rel_norm_conv_over_tols_log_{power}_MW",
-            "o",
-            ylog=True,
-        )
-
+    color_scheme = ["C0", "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"]
+    final_crit_drum_angle_dict = create_final_crit_drum_angle_dict_and_plot_results(
+        tols, powers, color_scheme, "MW", "reflective"
+    )
+    x10_tol_start_idx = 3
+    x10_tol_stop_idx = 6
+    _ = create_final_crit_drum_angle_dict_and_plot_results(
+        tols[x10_tol_start_idx:x10_tol_stop_idx],
+        powers,
+        color_scheme[x10_tol_start_idx:x10_tol_stop_idx],
+        "MW_500000_ppb",
+        "reflective",
+    )
+    # only plot crit answers vs tol for dictionary containing all tolerances
     plot_tol_vs_metric(
         tols,
         final_crit_drum_angle_dict,
@@ -94,7 +50,6 @@ def main(tols, powers):
         "tol_vs_final_drum_angle",
         xlog=False,
     )
-
     plot_tol_vs_metric(
         tols,
         its_dict,
@@ -105,6 +60,90 @@ def main(tols, powers):
         ["b", "g"],
         "tol_vs_total_its",
     )
+
+
+def create_final_crit_drum_angle_dict_and_plot_results(
+    tols,
+    powers,
+    color_scheme,
+    post_power_dir_name,
+    post_tol_dir_name,
+):
+    """
+    Parameters
+    ----------
+    tols : list of float, the absolute tolerances on drum angle used in each convergence study
+    powers : list of int, the powers [MW] of each convergence study
+    color_scheme : list of color strings for matplotlib.pyplot
+    post_power_dir_name : str, the suffix to append to the numeric power specified to locate the CSV files' directory
+    post_tol_dir_name : str, the suffix to append to the tolerance to locate the CSV file locations
+
+    Returns
+    -------
+    final_crit_drum_angle_dict : dict int->list of float, power key to list of critical drum angles for each tolerance
+    """
+    final_crit_drum_angle_dict = {}
+
+    for power in powers:
+        final_crit_drum_angles = []
+        crit_drum_angle_convergence_dict = {}
+        heat_source_rel_norm_convergence_dict = {}
+        for tol, color in zip(tols, color_scheme):
+            critical_value, heat_source_rel_norm = np.loadtxt(
+                f"{power}_{post_power_dir_name}/{tol}_{post_tol_dir_name}/openmc.csv",
+                skiprows=1,
+                delimiter=",",
+                usecols=(1, 10),
+                unpack=True,
+            )
+            final_crit_drum_angles.append(critical_value[-1])
+            plot_drum_angle_converge_with_tol_band(
+                critical_value,
+                power,
+                tol,
+                color,
+                f"{tol}_drum_angle_convergence_{power}_{post_power_dir_name}",
+            )
+            crit_drum_angle_convergence_dict[tol] = critical_value
+            heat_source_rel_norm_convergence_dict[tol] = heat_source_rel_norm
+        final_crit_drum_angle_dict[power] = final_crit_drum_angles
+
+        plot_postprocessor_convergence(
+            crit_drum_angle_convergence_dict,
+            f"{power} MW Convergence of the Drum Angle",
+            "Drum Angle Tolerance",
+            "Critical Drum Angle",
+            [90, 100, 110, 120, 130, 140],
+            f"drum_angle_conv_over_tols_line_{power}_{post_power_dir_name}",
+        )
+        plot_postprocessor_convergence(
+            crit_drum_angle_convergence_dict,
+            f"{power} MW Convergence of the Drum Angle",
+            "Drum Angle Tolerance",
+            "Critical Drum Angle",
+            [90, 100, 110, 120, 130, 140],
+            f"drum_angle_conv_over_tols_{power}_{post_power_dir_name}",
+            "o",
+        )
+        plot_postprocessor_convergence(
+            heat_source_rel_norm_convergence_dict,
+            f"{power} MW Convergence of the Heat Source",
+            "Drum Angle Tolerance",
+            "Heat Source Rel Norm From Previous Iteration",
+            [0, 0.1, 0.2, 0.3],
+            f"heat_source_rel_norm_conv_over_tols_{power}_{post_power_dir_name}",
+        )
+        plot_postprocessor_convergence(
+            heat_source_rel_norm_convergence_dict,
+            f"{power} MW Convergence of the Heat Source",
+            "Drum Angle Tolerance",
+            "Heat Source Rel Norm From Previous Iteration",
+            [0, 1e-3, 1e-2, 1e-1],
+            f"heat_source_rel_norm_conv_over_tols_log_{power}_{post_power_dir_name}",
+            "o",
+            ylog=True,
+        )
+    return final_crit_drum_angle_dict
 
 
 def plot_drum_angle_converge_with_tol_band(crit_value_PP, power, tol, c, filebase):
