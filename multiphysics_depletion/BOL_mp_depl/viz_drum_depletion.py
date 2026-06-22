@@ -84,7 +84,7 @@ def main(results_path, drum_angles):
     # ISOTOPE PLOTS
     ###############################################################################
     reactor_physics_isotopes = ["U235", "U238", "Pu239", "Pu240", "Pu241"]
-    poisons = ["Gd157", "Gd155", "Xe135"]
+    poisons = ["Gd157", "Gd155", "Xe135", "Sm149"]
     nuclide_list = list(set(reactor_physics_isotopes + poisons))
 
     for nuc in nuclide_list:
@@ -102,6 +102,61 @@ def main(results_path, drum_angles):
                 ylim=ylim,
                 slice_tuple=slice,
             )
+
+    plot_pass_2(results_path, nuclide_list)
+
+
+def plot_pass_2(results_path, nuclide_list):
+    # load the pass 2 schedule and eigenvalue data
+    _, _, pass_2_burnups, _, critical_angles = np.loadtxt(
+        "schedule.csv", skiprows=1, delimiter=",", unpack=True
+    )
+    pass_2_results = openmc.deplete.Results(
+        f"{results_path}/theta_crit_depl/depletion_results.h5"
+    )
+    times_2, eigdata_pass2 = pass_2_results.get_keff(time_units="d")
+    k_pass_2, sig_k_pass_2 = eigdata_pass2[:, 0], eigdata_pass2[:, 1]
+    bu = np.insert(
+        pass_2_burnups, 0, 0
+    )  # add zero for BOL k since schedule does not contain it
+    fig, ax1 = plt.subplots()
+    ax1.errorbar(
+        bu,
+        k_pass_2,
+        fmt=".",
+        yerr=sig_k_pass_2,
+        elinewidth=1,
+        capsize=2,
+        capthick=1,
+        label="pass_2_keff",
+    )
+    ax2 = ax1.twinx()
+    ax1.set_xlabel("Burnup [GWd/tonne-U]")
+    ax1.set_ylim([0.989, 1.0022])
+    ax1.set_xticks(np.linspace(0, 62, 32))
+    ax1.set_xlim([-1, 62])
+    ax1.set_yticks(np.linspace(0.989, 1.0022, 19))
+    ax1.set_ylabel("keff")
+    ax1.grid(axis="y")
+    ax2.grid(axis="y")
+    ax2.stairs(critical_angles, bu, color="green", linewidth=1, baseline=None)
+    ax2.set_yticks([0, 30, 60, 90, 120, 150, 180])
+    ax2.set_ylabel("Critical Angle")
+    ax2.set_ylim([0, 180])
+    plt.title("Depletion Following the Predicted Critical Schedule")
+    plt.savefig("pass_2.png")
+    plt.clf()
+
+    for nuc in nuclide_list:
+        nuc_history = retrieve_total_atoms(results_path, "theta_crit_depl", nuc)
+        plt.plot(bu, nuc_history)
+        plt.title(f"Theta Crit {nuc} Total Atoms vs Burnup")
+        plt.ylabel(f"{nuc} [atoms]")
+        plt.xlabel("Burnup [GWday/tonne-U]")
+        plt.xticks(np.linspace(0, 62, 32))
+        plt.grid()
+        plt.savefig(f"theta_crit_{nuc}.png", dpi=400)
+        plt.clf()
 
 
 def compute_target_angles_over_burnup(
@@ -438,7 +493,7 @@ def write_angle_depl_schedule(times, burnups, burn_angles):
     """
     if len(burnups) != len(burn_angles):
         raise ValueError(
-            "The list of burnup does not have the ame length as the list of th"
+            "The list of burnups does not have the ame length as the list of burn_angles."
         )
     time_steps = times[1:] - times[:-1]
     burn_steps = burnups[1:] - burnups[:-1]
