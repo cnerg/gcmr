@@ -107,18 +107,20 @@ def main(results_path, drum_angles):
 
 
 def plot_pass_2(results_path, nuclide_list):
-    # load the pass 2 schedule and eigenvalue data
+    # load the schedule provided as input to pass 2
     _, _, pass_2_burnups, _, critical_angles = np.loadtxt(
         "schedule.csv", skiprows=1, delimiter=",", unpack=True
     )
+    bu = np.insert(
+        pass_2_burnups, 0, 0
+    )  # add zero for BOL k since schedule does not contain it
+    
+    # load the eigenvalue results from pass 2
     pass_2_results = openmc.deplete.Results(
         f"{results_path}/theta_crit_depl/depletion_results.h5"
     )
     times_2, eigdata_pass2 = pass_2_results.get_keff(time_units="d")
     k_pass_2, sig_k_pass_2 = eigdata_pass2[:, 0], eigdata_pass2[:, 1]
-    bu = np.insert(
-        pass_2_burnups, 0, 0
-    )  # add zero for BOL k since schedule does not contain it
     fig, ax1 = plt.subplots()
     ax1.errorbar(
         bu,
