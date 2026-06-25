@@ -102,6 +102,9 @@ def main(
             assembly_fuel_compacts,
             fuel_clustering,
         )
+        np.save(
+            "fuel_fill_list.npy", TRISO_fuel_cell.fill
+        )  # save npy version of this list for quick reading
 
         # surface 125846 is the sphere for the Gd2O3 cell corresponding to cell 125867, there is only one sphere in the model filled with gadolinium oxide
         poison_cell_id = 125867
@@ -119,6 +122,9 @@ def main(
             assembly_poison_compacts,
             poison_clustering,
         )
+        np.save(
+            "poison_fill_list.npy", poison_cell.fill
+        )  # save npy version of this list for quick reading
 
         model.materials = list(geometry.get_all_materials().values())
         model.settings.properties_file = f"{inputs_path}/properties.h5"
