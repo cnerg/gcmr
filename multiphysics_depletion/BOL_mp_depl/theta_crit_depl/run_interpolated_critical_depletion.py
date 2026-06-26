@@ -74,15 +74,7 @@ def build_rotated_model(base_path, theta_crit):
     poison_cell = cell_dict[poison_cell_id]
     poison_cell.fill = np.load("poison_fill_list.npy", allow_pickle=True)
 
-    # get the latest materials and update XML for the multiphysics model next iteration
-    if os.path.isfile("depletion_results.h5"):
-        mpi_print("Loading depleted materials from the previous step.")
-        result_mats = openmc.deplete.Results(
-            f"{base_path}/theta_crit_depl/depletion_results.h5"
-        ).export_to_materials(burnup_index=-1)
-        m.materials = result_mats
-
-    return m  # model has correct drum rotation
+    return m  # model has correct drum rotation and material compositions
 
 
 def find_closest_prop(theta_crit):
@@ -139,7 +131,7 @@ def continue_single_depletion_step(dts, powers, curr_model):
     )
     openmc.deplete.CECMIntegrator(
         op, dts, powers, timestep_units="d", continue_timesteps=ct
-    ).integrate(final_step=False)
+    ).integrate(final_step=True)
 
 
 def main(base_path, num_procs):
@@ -170,7 +162,7 @@ def main(base_path, num_procs):
         # build model for the current critical angle and then run a single depletion step
         # using the continue_timesteps feature and the new time_steps_in_progress
         mpi_print(
-            f"Building new model for depletion with {dt} [d] and drum rotated to {angle} degrees"
+            f"Building new model for depletion with the drums rotated to {angle} degrees for a {dt} [d] step"
         )
         critical_model = build_rotated_model(base_path, angle)
         mpi_print("Running the next depletion step")
