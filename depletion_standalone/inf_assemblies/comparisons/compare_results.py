@@ -259,7 +259,15 @@ def plot_total_atoms_isotope_ratio_comparison(
 
 
 def plot_total_atoms_isotope_ratio_comparison_all_powers(
-    nuc, burnups, base_path, rep_0, rep_1, powers, fig_base, timestep_units="d"
+    nuc,
+    burnups,
+    base_path,
+    rep_0,
+    rep_1,
+    powers,
+    yticks,
+    fig_base,
+    timestep_units="d",
 ):
     """
     plots the ratio of total atoms in the reactor for two fuel representations as a function of burnup for the powers passed on one plot
@@ -286,10 +294,7 @@ def plot_total_atoms_isotope_ratio_comparison_all_powers(
         plt.plot(burnups[1:], ratio, "o", label=power)
     plt.grid()
     plt.xticks(np.linspace(0, 48, 25))
-    if nuc == "Gd155" or nuc == "Gd157":
-        plt.yticks(np.linspace(0.8, 1.0, 3))
-    else:
-        plt.yticks(np.linspace(0.9, 1.0, 3))
+    plt.yticks(yticks)
     plt.legend(ncols=3)
     plt.xlabel("Burnup [GWd/tonne-U]")
     plt.ylabel(f"Ratio of {nuc} atoms")
@@ -457,7 +462,7 @@ def main(base_path, full_power, idx, save_averages=None):
     # ISOTOPE PLOTS
     ###############################################################################
     reactor_physics_isotopes = ["U235", "U238", "Pu239", "Pu240", "Pu241"]
-    poisons = ["Gd157", "Gd155", "Xe135"]
+    poisons = ["Gd157", "Gd155", "Xe135", "Sm149"]
     nuclide_list = list(set(reactor_physics_isotopes + poisons))
 
     for power in powers:
@@ -479,6 +484,7 @@ def main(base_path, full_power, idx, save_averages=None):
         "Gd157",
         "Gd155",
         "Xe135",
+        "Sm149",
     ]
     for power in powers:
         for interesting_isotope in interesting_isotopes:
@@ -493,6 +499,10 @@ def main(base_path, full_power, idx, save_averages=None):
             )
 
     for interesting_isotope in interesting_isotopes:
+        if "Gd" in interesting_isotope:
+            yticks = np.linspace(0.8, 1.0, 3)
+        else:
+            yticks = np.linspace(0.9, 1.0, 3)
         plot_total_atoms_isotope_ratio_comparison_all_powers(
             interesting_isotope,
             burnups,
@@ -500,7 +510,20 @@ def main(base_path, full_power, idx, save_averages=None):
             "explicit",
             "full_homog",
             powers,
+            yticks,
             f"exp_to_homog_{interesting_isotope}_ratios",
+        )
+
+    for interesting_isotope in interesting_isotopes:
+        plot_total_atoms_isotope_ratio_comparison_all_powers(
+            interesting_isotope,
+            burnups,
+            base_path,
+            "two_layer",
+            "kernel_only",
+            powers,
+            np.linspace(0.9, 1.1, 3),
+            f"two_to_kern_{interesting_isotope}_ratios",
         )
 
 
