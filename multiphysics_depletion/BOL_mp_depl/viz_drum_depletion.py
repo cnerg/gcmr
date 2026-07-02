@@ -52,7 +52,7 @@ def main(results_path, drum_angles):
         figname="pass_1_rho_poison.png",
     )
 
-    for k_target in [1.002, 1.00125, 1.001, 1.000]:
+    for k_target in [1.005, 1.002, 1.00125, 1.001, 1.000]:
         theta_crits = compute_target_angles_over_burnup(
             drum_angles, burnups, angle_to_eigs_dict, k_target=k_target
         )
@@ -78,8 +78,14 @@ def main(results_path, drum_angles):
     theta_crits = compute_target_angles_over_burnup(
         drum_angles, burnups, angle_to_eigs_dict, bu_samples=bu_sched, k_target=1.0
     )
+    theta_500_pcm_higher = compute_target_angles_over_burnup(
+        drum_angles, burnups, angle_to_eigs_dict, bu_samples=bu_sched, k_target=1.005
+    )
     write_angle_depl_schedule(time_sched, bu_sched, theta_crits)
-
+    theta_crit_modified = np.append(theta_crits[0:23], theta_500_pcm_higher[23:])
+    write_angle_depl_schedule(
+        time_sched, bu_sched, theta_crit_modified, "modified_schedule"
+    )
     ###############################################################################
     # ISOTOPE PLOTS
     ###############################################################################
@@ -114,7 +120,7 @@ def plot_pass_2(results_path, nuclide_list):
     bu = np.insert(
         pass_2_burnups, 0, 0
     )  # add zero for BOL k since schedule does not contain it
-    
+
     # load the eigenvalue results from pass 2
     pass_2_results = openmc.deplete.Results(
         f"{results_path}/theta_crit_depl/depletion_results.h5"
@@ -123,21 +129,18 @@ def plot_pass_2(results_path, nuclide_list):
     k_pass_2, sig_k_pass_2 = eigdata_pass2[:, 0], eigdata_pass2[:, 1]
     fig, ax1 = plt.subplots()
     ax1.errorbar(
-        bu,
-        k_pass_2,
-        fmt=".",
-        yerr=sig_k_pass_2,
-        elinewidth=1,
-        capsize=2,
-        capthick=1,
-        label="pass_2_keff",
+        bu, k_pass_2, fmt=".", yerr=sig_k_pass_2, elinewidth=1, capsize=2, capthick=1
     )
+    # plot boundaries for 100, 200 pcm off critical
+    k_lines = [0.998,0.999,1.000,1.001,1.002]
+    for k in k_lines:
+        ax1.plot(np.linspace(-1, 62, 620), k * np.ones(620), "-k", alpha=0.5)
     ax2 = ax1.twinx()
     ax1.set_xlabel("Burnup [GWd/tonne-U]")
     ax1.set_ylim([0.989, 1.0022])
     ax1.set_xticks(np.linspace(0, 62, 32))
     ax1.set_xlim([-1, 62])
-    ax1.set_yticks(np.linspace(0.989, 1.0022, 19))
+    ax1.set_yticks(np.linspace(0.989, 1.0022, 25))
     ax1.set_ylabel("keff")
     ax1.grid(axis="y")
     ax2.grid(axis="y")
@@ -145,6 +148,18 @@ def plot_pass_2(results_path, nuclide_list):
     ax2.set_yticks([0, 30, 60, 90, 120, 150, 180])
     ax2.set_ylabel("Critical Angle")
     ax2.set_ylim([0, 180])
+    bounds = [
+        (0, 15),
+        (15, 45),
+        (45, 75),
+        (75, 105),
+        (105, 135),
+        (135, 165),
+        (165, 180),
+    ]
+    colors = ["C0", "C1", "C2", "C3", "C4", "C5", "C6"]
+    for bound, color in zip(bounds, colors):
+        ax2.axhspan(bound[0], bound[1], color=color, alpha=0.2)
     plt.title("Depletion Following the Predicted Critical Schedule")
     plt.savefig("pass_2.png")
     plt.clf()
@@ -478,7 +493,7 @@ def plot_total_atoms(
     return
 
 
-def write_angle_depl_schedule(times, burnups, burn_angles):
+def write_angle_depl_schedule(times, burnups, burn_angles, filename="schedule"):
     """
     This function takes burnups and burn_angles at those burnups
     to produce a depletion schedule. The resulting schedule is a
@@ -508,7 +523,8 @@ def write_angle_depl_schedule(times, burnups, burn_angles):
     plt.ylim([-1, 181])
     plt.xticks(np.linspace(0, 62, 32))
     plt.yticks(np.linspace(0, 180, 19))
-    plt.savefig("schedule.png", dpi=400)
+    plt.grid()
+    plt.savefig(f"{filename}.png", dpi=400)
     plt.clf()
     data = np.c_[
         times[1:],
@@ -518,7 +534,7 @@ def write_angle_depl_schedule(times, burnups, burn_angles):
         angle_step_height,
     ]
     np.savetxt(
-        "schedule.csv",
+        f"{filename}.csv",
         data,
         header="end of step time [d],time step increment [d],end of step bu [GWDay/tonne-I],step burn increment [GWday/tonne-U],critical angle [deg]",
         delimiter=",",
