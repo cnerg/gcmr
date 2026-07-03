@@ -13,3 +13,4 @@ coolant_channel_generator.i
 depl.*.*
 *.err.*
 *.txt.*
+*.png

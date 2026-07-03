@@ -186,7 +186,7 @@ if __name__ == "__main__":
         "--base_path",
         dest="base_path",
         type=str,
-        help="the path to the ",  # TODO
+        help="the path to the directory containing all the angle directories with XML and properties",
     )
     ap.add_argument(
         "-np",
