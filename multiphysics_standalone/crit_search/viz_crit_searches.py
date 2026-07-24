@@ -45,9 +45,10 @@ def main(tols, powers):
         powers,
         "Final Drum Angle vs Drum Angle Convergence Tolerance",
         "Final Drum Angle",
-        [115, 120, 125, 130, 135],
+        np.linspace(112, 136, 13),
         ["b", "g"],
         "tol_vs_final_drum_angle",
+        show_av=True,
         xlog=False,
     )
     plot_tol_vs_metric(
@@ -283,7 +284,16 @@ def plot_postprocessor_convergence(
 
 
 def plot_tol_vs_metric(
-    tols, metric_dict, powers, title, ylabel, yticks, cs, filebase, xlog=True
+    tols,
+    metric_dict,
+    powers,
+    title,
+    ylabel,
+    yticks,
+    cs,
+    filebase,
+    show_av=False,
+    xlog=True,
 ):
     """
     Plots metric evaluated at each tolerance for a given power.
@@ -301,19 +311,26 @@ def plot_tol_vs_metric(
     ylog : bool, whether to make the x-axis log scale, default = True
     """
 
+    fig, ax = plt.subplots()
     for power_idx, power in enumerate(powers):
-        plt.plot(tols, metric_dict[power], f"{cs[power_idx]}o", label=f"{power} MW")
-    plt.title(title)
-    plt.xlabel("Absolute Tolerance on Drum Angle")
+        ax.plot(tols, metric_dict[power], f"{cs[power_idx]}o", label=f"{power} MW")
+        if show_av:
+            av_val = np.average(metric_dict[power])
+            ax.axhline(y=av_val, color=cs[power_idx])
+    ax.set_title(title)
+    ax.set_xlabel("Absolute Tolerance on Drum Angle")
     if xlog:
-        plt.xscale("log")
-        plt.xticks(tols)
-    plt.yticks(yticks)
-    plt.ylabel(ylabel)
-    plt.grid()
-    plt.legend()
-    plt.savefig(f"{filebase}.png", dpi=400)
-    plt.clf()
+        ax.set_xscale("log")
+        ax.set_xticks([0.1, 1, 10])
+    else:
+        ax.set_xticks(np.linspace(0, 10, 6))
+    ax.set_xticks(tols, minor=True)
+    ax.set_yticks(yticks)
+    ax.set_ylabel(ylabel)
+    ax.grid(which="both")
+    ax.legend()
+    fig.savefig(f"{filebase}.png", dpi=400)
+    fig.clf()
 
 
 def parse_args():
