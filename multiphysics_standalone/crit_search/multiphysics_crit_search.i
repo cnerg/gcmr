@@ -5,7 +5,7 @@ sixth_core_power :=  ${fparse full_core_power/6}
 
 [Problem]
   export_properties := false
-  xml_directory := '.' # use local XML (homogenized TRISO)
+  xml_directory := '..' # use local XML, which is one level up from the power directory (homogenized TRISO)
 
   # neutronics parameters we might want to change 
   particles := '50000'
@@ -19,7 +19,7 @@ sixth_core_power :=  ${fparse full_core_power/6}
     rotation_axis = 'z' # need to update drum cell rotation z-component since drums are rotated later to be physically y-aligned
     minimum = '0.0'
     maximum = '180.0'
-    tolerance = '${tol}'
+    root_tol = '${tol}'
     tally_during_search = false
     run_critical_state = true
   []
