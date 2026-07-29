@@ -129,7 +129,7 @@ sixth_core_power =  ${fparse full_core_power/6}
   [fuel_compacts]
     type = HeatConductionMaterial
     thermal_conductivity_temperature_function = k_fuel_compact
-    temp = T
+    temperature = T
     block = 'fuel fuel_tri'
   []
   [fuel_dens]
@@ -140,7 +140,7 @@ sixth_core_power =  ${fparse full_core_power/6}
   []
   [poison]
     type = HeatConductionMaterial
-    temp = T
+    temperature = T
     thermal_conductivity_temperature_function = k_poison_compact
     block = 'poison poison_tri'
   []
@@ -152,7 +152,7 @@ sixth_core_power =  ${fparse full_core_power/6}
   []
   [moderator]
     type = HeatConductionMaterial
-    temp = T
+    temperature = T
     thermal_conductivity = '${k_YH2}'
     block = 'moderator moderator_tri'
   []
@@ -164,7 +164,7 @@ sixth_core_power =  ${fparse full_core_power/6}
   []
   [chromium]
     type = HeatConductionMaterial
-    temp = T
+    temperature = T
     thermal_conductivity = '${k_Cr}'
     block = 'cr'
   []
@@ -176,7 +176,7 @@ sixth_core_power =  ${fparse full_core_power/6}
   []
   [fecral]
     type = HeatConductionMaterial
-    temp = T
+    temperature = T
     thermal_conductivity = '${k_FeCrAl}'
     block = 'fecral'
   []
@@ -188,7 +188,7 @@ sixth_core_power =  ${fparse full_core_power/6}
   []
   [reflector]
     type = HeatConductionMaterial
-    temp = T
+    temperature = T
     thermal_conductivity = '${k_BeO}'
     block = 'BeO drum_BeO BeO_tri'
   []
@@ -200,7 +200,7 @@ sixth_core_power =  ${fparse full_core_power/6}
   []
   [solid_He]
     type = HeatConductionMaterial
-    temp = T
+    temperature = T
     thermal_conductivity = '${k_He_stagnant}'
     block = 'rod_He rod_He_tri drum_He'
   []
@@ -212,7 +212,7 @@ sixth_core_power =  ${fparse full_core_power/6}
   []
   [control_rod]
     type = HeatConductionMaterial
-    temp = T
+    temperature = T
     thermal_conductivity = '${k_B4C}'
     block = 'B4C B4C_tri'
   []
@@ -270,7 +270,7 @@ sixth_core_power =  ${fparse full_core_power/6}
 []
 
 [Outputs]
-  exodus = true
+  exodus = false # important data is stored in the main app exodus file, save time/memory by not writing
   csv = true
 []
 

@@ -151,7 +151,7 @@ total_height =  ${fparse 2*refl_height + active_height}
 []
 
 [Outputs]
-  exodus = true
+  exodus = false # important data is stored in the main app exodus file, save time/memory by not writing
   csv = true
   print_linear_residuals = false
 
