@@ -17,11 +17,11 @@ export OMP_DYNAMIC=FALSE
 export OMP_PROC_BIND=true
 export OMP_PLACES=cores
 export OMPI_MCA_osc=rdma # necessary for OpenMPI 5.X or MOOSE will hang
-export OPENMC_CROSS_SECTIONS=~/cross_sections/endfb-viii.0-hdf5/cross_sections.xml
+export OPENMC_CROSS_SECTIONS=/scratch/groslewi/cross_sections/endfb-viii.0-hdf5/cross_sections.xml
 
 let N_MPI=${SLURM_NNODES}*${SLURM_NTASKS_PER_NODE}
 
-time_steps=(0.5 0.5 2 2 5 10 15 30 30 30 30 30 30 30 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60z 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60)
+time_steps=(0.5 0.5 2 2 5 10 15 30 30 30 30 30 30 30 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60)
 search_tol=2
 echo "Starting a coupled multiphyscs + depletion simulation with MP Search tol=${search_tol}. Looping over the folowing (units of days) time_steps=${time_steps[@]}"
 step=${1:-0} # 0 if no first command line argument is specified
@@ -42,7 +42,7 @@ cp mp_crit*.e "step_${step}_dt_${dt}"
 # do single depletion step
 module purge
 module load container-mpich
-srun apptainer exec /home/groslewi/py-openmc_a533fcd_HDF5v1.10.8_1.sif python update_model_and_run_single_depletion_step.py --base_path=${SLURM_SUBMIT_DIR} --n_procs=${N_MPI} --curr_step="${step}" -ts "${time_steps[@]}" 
+srun apptainer exec /scratch/groslewi/py-openmc_a533fcd_HDF5v1.10.8_1.sif python update_model_and_run_single_depletion_step.py --base_path=${SLURM_SUBMIT_DIR} --n_procs=${N_MPI} --curr_step="${step}" -ts "${time_steps[@]}" 
 # the updated materials.xml should be backed up in the step folder but should persist for the next Cardinal solve to update nuclide densities. the other depl outputs should all be grouped in the output directory specified by the python file
 cp materials.xml "step_${step}_dt_${dt}"
 ((step++))
