@@ -21,14 +21,25 @@ def main(tols, powers):
     """
 
     its_dict = {
+        10: [190, 181, 162, 151, 135, 124, 121, 119, 117],
+        20: [207, 187, 172, 161, 148, 134, 132, 130, 119],
+    }  # data collected from SLURM output log file
+    refl_its_dict = {
         10: [193, 173, 157, 145, 132, 124, 122, 119, 119],
         20: [208, 192, 173, 161, 152, 137, 136, 130, 120],
     }  # data collected from SLURM output log file
 
     color_scheme = ["C0", "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"]
     final_crit_drum_angle_dict = create_final_crit_drum_angle_dict_and_plot_results(
-        tols, powers, color_scheme, "MW", "reflective"
+        tols, powers, color_scheme, "MW", ""
     )
+    refl_final_crit_drum_angle_dict = (
+        create_final_crit_drum_angle_dict_and_plot_results(
+            tols, powers, color_scheme, "MW", "_reflective"
+        )
+    )
+
+    # do not need to store the x10 version of the dictionary
     x10_tol_start_idx = 3
     x10_tol_stop_idx = 6
     _ = create_final_crit_drum_angle_dict_and_plot_results(
@@ -36,9 +47,18 @@ def main(tols, powers):
         powers,
         color_scheme[x10_tol_start_idx:x10_tol_stop_idx],
         "MW_500000_ppb",
-        "reflective",
+        "",
     )
-    # only plot crit answers vs tol for dictionary containing all tolerances
+    _ = create_final_crit_drum_angle_dict_and_plot_results(
+        tols[x10_tol_start_idx:x10_tol_stop_idx],
+        powers,
+        color_scheme[x10_tol_start_idx:x10_tol_stop_idx],
+        "MW_500000_ppb",
+        "_reflective",
+    )
+
+    # only plot crit answers vs tol for dictionary containing all tolerances, omitting x10 cases
+    # periodic viz
     plot_tol_vs_metric(
         tols,
         final_crit_drum_angle_dict,
@@ -62,6 +82,29 @@ def main(tols, powers):
         "tol_vs_total_its",
     )
 
+    # reflective viz
+    plot_tol_vs_metric(
+        tols,
+        refl_its_dict,
+        powers,
+        "Total Iterations vs Drum Angle Convergence Tolerance",
+        "Total Monte Carlo Search Iterations",
+        [100, 125, 150, 175, 200, 225],
+        ["b", "g"],
+        "refl_tol_vs_total_its",
+    )
+    plot_tol_vs_metric(
+        tols,
+        refl_final_crit_drum_angle_dict,
+        powers,
+        "Final Drum Angle vs Drum Angle Convergence Tolerance",
+        "Final Drum Angle",
+        np.linspace(112, 136, 13),
+        ["b", "g"],
+        "refl_tol_vs_final_drum_angle",
+        show_av=True,
+        xlog=False,
+    )
 
 def create_final_crit_drum_angle_dict_and_plot_results(
     tols,
@@ -91,7 +134,7 @@ def create_final_crit_drum_angle_dict_and_plot_results(
         heat_source_rel_norm_convergence_dict = {}
         for tol, color in zip(tols, color_scheme):
             critical_value, heat_source_rel_norm = np.loadtxt(
-                f"{power}_{post_power_dir_name}/{tol}_{post_tol_dir_name}/openmc.csv",
+                f"{power}_{post_power_dir_name}/{tol}{post_tol_dir_name}/openmc.csv",
                 skiprows=1,
                 delimiter=",",
                 usecols=(1, 10),
@@ -155,6 +198,7 @@ def create_final_crit_drum_angle_dict_and_plot_results(
             color_scheme,
             "o",
             ylog=True,
+            ylim=[2e-4, 4e-1],
         )
         final_crit_drum_angle_dict[power] = final_crit_drum_angles
 
@@ -243,6 +287,7 @@ def plot_postprocessor_convergence(
     colors,
     marker="-o",
     ylog=False,
+    ylim=None,
 ):
     """
     Plots convergence of some postprocessor value as a function of multiphysics outer
@@ -277,6 +322,8 @@ def plot_postprocessor_convergence(
     plt.ylabel(ylabel)
     if ylog:
         plt.yscale("log")
+    if ylim is not None:
+        plt.ylim(ylim)
     plt.legend(ncols=2, title=legend_title)
     plt.grid()
     plt.savefig(f"{filebase}.png", dpi=400)
