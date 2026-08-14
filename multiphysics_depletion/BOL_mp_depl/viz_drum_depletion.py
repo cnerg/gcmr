@@ -81,10 +81,16 @@ def main(results_path, drum_angles):
     theta_500_pcm_higher = compute_target_angles_over_burnup(
         drum_angles, burnups, angle_to_eigs_dict, bu_samples=bu_sched, k_target=1.005
     )
+    # average BOS and EOS predicted angle for schedule
     write_angle_depl_schedule(time_sched, bu_sched, theta_crits)
+    # BOS schedule
+    write_angle_depl_schedule(
+        time_sched, bu_sched, theta_crits, av_step=False, filebase="BOS_schedule"
+    )
+    # try shifting k_target up for later subcritical state
     theta_crit_modified = np.append(theta_crits[0:23], theta_500_pcm_higher[23:])
     write_angle_depl_schedule(
-        time_sched, bu_sched, theta_crit_modified, "modified_schedule"
+        time_sched, bu_sched, theta_crit_modified, filebase="modified_schedule"
     )
     ###############################################################################
     # ISOTOPE PLOTS
@@ -493,7 +499,9 @@ def plot_total_atoms(
     return
 
 
-def write_angle_depl_schedule(times, burnups, burn_angles, filename="schedule"):
+def write_angle_depl_schedule(
+    times, burnups, burn_angles, av_step=True, filebase="schedule"
+):
     """
     This function takes burnups and burn_angles at those burnups
     to produce a depletion schedule. The resulting schedule is a
@@ -507,34 +515,49 @@ def write_angle_depl_schedule(times, burnups, burn_angles, filename="schedule"):
     times : list of float, the time points units of [days]
     burnups : list of float, the burnup points
     burn_angles : list of float, angles computed at each burnup point
+    av_step : bool, whether or not to average burn_angles BOS and EOS when producing the stair plot
+    filebase : the name of the file to save, adds png
     """
+
     if len(burnups) != len(burn_angles):
         raise ValueError(
-            "The list of burnups does not have the ame length as the list of burn_angles."
+            "The list of burnups does not have the same length as the list of burn_angles."
         )
     time_steps = times[1:] - times[:-1]
     burn_steps = burnups[1:] - burnups[:-1]
-    angle_step_height = 0.5 * (burn_angles[1:] + burn_angles[:-1])
     plt.plot(burnups, burn_angles, "-o", label="interpolated_theta")
-    plt.stairs(angle_step_height, burnups, label="burn_step_ave_angle")
-    plt.title("Critical Angle Schedule")
+    if av_step:
+        stair_data = 0.5 * (burn_angles[1:] + burn_angles[:-1])
+        label = "burn_step_av_angle"
+        title = "Step Averaged Critical Angle Schedule"
+    else:
+        # just plot the step graph using the beginning of step value
+        # this means the final angle will not be simulated but that
+        # is fine because it's simply a prediction of k at the end of
+        # pass 1 for each drum angle
+        stair_data = burn_angles[:-1]
+        label = "BOS_critical_angle"
+        title = "BOS Critical Angle Schedule"
+    plt.stairs(stair_data, burnups, label=label)
+    plt.title("BOS Critical Angle Schedule")
+    plt.title(title)
     plt.legend()
     plt.xlim([0, 62])
     plt.ylim([-1, 181])
     plt.xticks(np.linspace(0, 62, 32))
     plt.yticks(np.linspace(0, 180, 19))
     plt.grid()
-    plt.savefig(f"{filename}.png", dpi=400)
+    plt.savefig(f"{filebase}.png", dpi=400)
     plt.clf()
     data = np.c_[
         times[1:],
         time_steps,
         burnups[1:],
         burn_steps,
-        angle_step_height,
+        stair_data,
     ]
     np.savetxt(
-        f"{filename}.csv",
+        f"{filebase}.csv",
         data,
         header="end of step time [d],time step increment [d],end of step bu [GWDay/tonne-I],step burn increment [GWday/tonne-U],critical angle [deg]",
         delimiter=",",
@@ -605,7 +628,7 @@ def parse_args():
         "--results_path",
         dest="results_path",
         type=str,
-        help="the path to the depletion_results.h5 file",
+        help="The path to the directory containing the angle subdirectories and their data.",
     )
     ap.add_argument(
         "-a",
