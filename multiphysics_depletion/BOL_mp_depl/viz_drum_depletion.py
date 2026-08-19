@@ -410,8 +410,9 @@ def populate_depletable_ID_lists(materials):
     Returns
     _______
     depletable_fuel_mat_ids : list of str, the list of IDs corresponding to each fuel material in the problem
-    depletable_fuel_mat_ids : list of str, the list of IDs corresponding to each poison material in the problem
+    depletable_poison_mat_ids : list of str, the list of IDs corresponding to each poison material in the problem
     """
+
     if type(materials) is not type(openmc.Materials()):
         raise TypeError(
             f"You have not passed in an openmc.Material object and instead have passed in a {type(materials)}"
