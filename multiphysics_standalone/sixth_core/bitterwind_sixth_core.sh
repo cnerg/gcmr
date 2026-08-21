@@ -12,11 +12,11 @@
 
 
 module purge
-module load use.moose cardinal-openmpi
+module load use.moose cardinal
 # The multiapp simluation files are located at SIM_FILES_DIR while the actual mesh and XML inputs are located at INPUTS_DIR
 SIM_FILES_DIR=/scratch/groslewi/cnerg/gcmr/multiphysics_standalone/sixth_core
 INPUTS_DIR=${PWD}
-export APPTAINERENV_OPENMC_CROSS_SECTIONS=~/cross_sections/endfb-viii.0-hdf5/cross_sections.xml
+export APPTAINERENV_OPENMC_CROSS_SECTIONS=/scratch/groslewi/cross_sections/endfb-viii.0-hdf5/cross_sections.xml
 
 echo "running simulation with XML and mesh inputs from ${INPUTS_DIR} while simulation files are located at ${SIM_FILES_DIR}"
 
