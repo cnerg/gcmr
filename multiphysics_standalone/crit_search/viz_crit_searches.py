@@ -140,6 +140,7 @@ def create_final_crit_drum_angle_dict_and_plot_results(
             [90, 100, 110, 120, 130, 140],
             f"drum_angle_conv_over_tols_line_{power}_{post_power_dir_name}{post_tol_dir_name}",
             color_scheme,
+            alpha=0.5,
         )
         plot_postprocessor_convergence(
             crit_drum_angle_convergence_dict,
@@ -182,6 +183,7 @@ def create_final_crit_drum_angle_dict_and_plot_results(
             color_scheme,
             ylog=True,
             ylim=[2e-4, 4e-1],
+            alpha=0.5,
         )
         final_crit_drum_angle_dict[power] = final_crit_drum_angles
 
@@ -271,6 +273,7 @@ def plot_postprocessor_convergence(
     marker="-o",
     ylog=False,
     ylim=None,
+    alpha=1.0,
 ):
     """
     Plots convergence of some postprocessor value as a function of multiphysics outer
@@ -297,6 +300,7 @@ def plot_postprocessor_convergence(
             color=colors[idx],
             markersize=3,
             label=tol,
+            alpha=alpha,
         )
     plt.title(title)
     plt.xlabel("Multiphysics Iteration")
@@ -346,8 +350,7 @@ def plot_tol_vs_metric(
         ax.plot(tols, metric_dict[power], f"{cs[power_idx]}o", label=f"{power} MW")
         if show_av:
             av_val = np.average(metric_dict[power])
-            print(f"power={power} metric dict")
-            print(f"filebase={filebase}")
+            print(f"power={power} metric dict for filebase={filebase} has av_val={av_val}")
             print(metric_dict[power])
             ax.axhline(y=av_val, color=cs[power_idx])
     ax.set_title(title)
