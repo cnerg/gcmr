@@ -262,7 +262,7 @@ inputs_dir='.'
 
   # performance
   relaxation = robbins_monro
-  check_identical_cell_fills = true
+  # the below was verified via check_identical_cell_fills = true, leave this off for performance
   identical_cell_fills = '2 502' # fuel blocks filled with identical cells (TRISO lattice)
 
   export_properties = true
@@ -306,11 +306,7 @@ inputs_dir='.'
   file_base = '${inputs_dir}/openmc' # output files to the same directory as the input meshes / XML
   csv = true
   hide = 'y norm_diff_heat_source norm_heat_source'
-  [out]
-    type = Checkpoint
-    time_step_interval = 5
-    num_files = 2
-  []
+  checkpoint = false
 []
 
 [Postprocessors]

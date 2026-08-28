@@ -1,10 +1,24 @@
 # GCMR multiphysics and depletion simulations
-This directory houses all simulations that run depletion with some degree of multiphysics involved. The `BOL_mp_depl` directory contains simulations in which an OpenMC/MOOSE/THM simulation is conducted at the beginning of life (BOL) followed by a depletion simulation which uses those multiphysics temperature and density solutions for transport. Within the `BOL_mp_depl` directory, there is a `theta_crit_depl` directory where the critical depletion simulation with control drum angle proscribed by interpolating the individual simulations in the angle subdirectories of the `BOL_mp_depl`. 
+This directory houses all simulations that run depletion with some degree of multiphysics involved. The `BOL_mp_depl` directory contains simulations in which an OpenMC/MOOSE/THM simulation is conducted at the beginning of life (BOL) followed by a depletion simulation which uses those multiphysics temperature and density solutions for transport. Within the `BOL_mp_depl` directory, there is a `theta_crit_depl` directory that depletes with control drum angle proscribed by interpolating the individual simulations in the angle subdirectories of the `BOL_mp_depl` at  $k_{eff}=1$ . The `coupled_MP_depl` directory contains simulations in which a mutliphysics search-for-keff is conducted before every depletion step.
 
- The `mp_crit_search_depl` directory contains simulations in which a mutliphysics search-for-keff is conducted before every depletion step.
+## Beginning of Life Multiphysics + Depletion
+Each subdirectory contains a drum angle for a BOL muiltiphysics simulation. There is a script `create_XML_and_mesh_inputs_at_each_drum_angle.sh` to set up the directories and inputs this on INL HPC that can be adapted to do so off cluster. For each drum angle, the depletion simulation loads the temperature and density (`properties.h5`) file. The collection of those outputs form an interpolation table of eigenvalue versus drum angle over burnup. This table can then be used to predict a critical-drum angle versus burnup history to estimate a near-critical depleiton strategy.
 
-## BOL_mp_depl
-Each subdirectory contains a drum angle for a BOL muiltiphysics simulations. Then, the multiphysics solutions inform a depletion simulation at each drum angles to create an interpolation table of eigenvalue versus drum angle over burnup. This table can then be used to predict a critical-drum angle versus burnup history to estimate a near-critical depleiton strategy.
+## Interpolated Critical Depletion
+In order to get this simulation to run, there must be a `fuel_fill_list.npy` and `poison_fill_list.npy` file that is produced from `zone_and_deplete.py`, as well as the individual properties files that were produced from the multiphysics simulations at BOL. These files inform the model how to do the zoning in a memory efficient way. The drum angle rotates before every depletion step to the critical interpolation value and loads properties to that of the nearest drum angle (within 15 degrees).
 
-## BOL_mp_depl/theta_crit_depl
-In order to get this simulation to run, there must be a `fuel_fill_list.npy` and `poison_fill_list.npy` file that is produced from `zone_and_deplete.py`, as well as the individual properties files that were produced from the multiphysics simulations at BOL.
+## Multiphysics Criticality Search to Deplete with Critical Control Drum Position at Each Step
+This simulation runs the full criticality search before each depletion step. It will produce a properties file after each run that is used for the next depletion step. After OpenMC computes new nuclides, it exports a new `materials.xml` file that Cardinal will load on the next step. This simulation requires a few input files from various places in this project to be in specific locations due to a few current software limitations:
+* needs `*npy` (zoning OpenMC depletion) and `*h5` (to inform Cardinal of the zoning when running transport) in the same directory as the main simulation outputs 
+* generally useful to have a directory `original_xml` that contains 
+  * the un-zoned `geometry.xml` which is equired because the zoned `geometry.xml` contains a line too big for OpenMC's python API to read.
+  * zoned `materials.xml` including two dummy materials (one fuel, one poison) that correspond to those filled in the un-zoned geometry which should be `material id=3,11`
+  * settings.xml without a properties file, which will be updated later by `update_model_and_run_single_depletion_step.py `. 
+
+Once running, every individual step will create a `step_N_dt_T` directory that contains the `properties.h5` file result from the current step multiphysics search and the new `materials.xml` produced form the current depletion run that will be used in the next step. All depletion related outputs will be stored in a directory called `depl_outputs` that OpenMC populates automatically. Every step will output new XML here, which is something OpenMC depletion does when it inits  `CoupledOperator`. The `geometry.xml` here is zoned and can be seen by the very long line corresponding to which material goes into every TRISO instance. This file is a bit useless but it should be around 2.1GB and there's no way to get OpenMC to not create it -- hence why its quarantined here and a different copy lives in `original_xml`. The `depletion_results.h5` file will live here and be updated using restarts on every step as well as all each `openmc_simulation_nN.h5` 
+
+Some settings that must be correct for performance. 
+* Make sure that in `openmc.i` the settings `check_identical_cell_fills = false` (which is the default. using `true` is good for debugging at first)
+* Turn off outputting sub-app exodus files. The most important data will be in the main app exodus file.
+* Turn off checkpoints, they slow down the simulation and create large output files frequently.
+* Keep `verbose = False` (default) which Cardinal from calling the `subdomainsToMaterials()` routing. This routine should be used during debugging to make sure the each OpenMC material in the problem maps to the expected MOOSE subdomain IDs/block names.

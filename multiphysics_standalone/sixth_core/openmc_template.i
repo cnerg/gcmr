@@ -261,7 +261,7 @@ inputs_dir='.'
 
   # performance
   relaxation = robbins_monro
-  check_identical_cell_fills = true
+  # the below was verified via check_identical_cell_fills = true, leave this off for performance
   identical_cell_fills = '2 502' # fuel blocks filled with identical cells (TRISO lattice)
 
   export_properties = true

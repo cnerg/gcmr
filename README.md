@@ -1,11 +1,11 @@
 # Gas-Cooled Microreactor
 This repository contains models of the [Virtual Test Bed GCMR](https://mooseframework.inl.gov/virtual_test_bed/microreactors/gcmr/) using Open Source Software. The directories are organized by simulation type, i.e. which physics are modeled.
 
-## Standalone Depletion
-Contains an OpenMC depletion model of the GCMR for both the infinite assembly and full core. The assembly simulations have subdirectories that all model the GCMR with different representation of the TRISO fuel: fully explicit, two-layer TRISO, kernel-only, and full volume homogenization
+## `depletion_standalone`
+Contains an OpenMC depletion model of the GCMR for an infinite assembly. The assembly simulations have subdirectories that all model the GCMR with different representation of the TRISO fuel: fully explicit, two-layer TRISO, kernel-only, and full volume homogenization.
 
-## Standalone Multiphysics
-Contains a Cardinal multiphysics model (OpenMC-MOOSE-THM coupling) for both the infinite assembly and full core.
+## `multiphysics_standalone`
+Contains a Cardinal multiphysics model (OpenMC-MOOSE-THM coupling) for both the infinite assembly and one-sixth core. The `crit_search` subdirectory uses Cardinal's [RotationSearch](https://cardinal.cels.anl.gov/source/criticalitysearch/RotationSearch.html) `CriticalitySearch` method to combine the existing multiphysics models with MOOSE's `BrentsMethod` root finder to search for critical control drum angle with multiphysics feedback. Those models used fully homogenized fuel and poison for speed to test the algorithm and convergence metrics. The effect of homogenization essentially moves the critical drum angle outwards due to loss of reactivity from homogenization but does not affect the convergence metrics.
 
-## Coupled Multiphysics + Depletion
-Contains a Cardinal model with coupled multiphysics-depletion modeling for both infinite assembly and full core.
+## `multiphysics_depletion`
+Contains all simulations that use both multiphysics and depletion. All simulations here use the same TRISO lattice in each fuel cylinder. The depletion simulations use a radial zoning scheme that is the same in each axial layer. The materials in each layer are independently tracked to allow for axial reaction rate variation There are 21 fuel zones per layer determined grouped by heating tally over the drum angle space (see `zone_and_deplete.py`) and the poison compacts are zoned by assembly. The control drums are not depleted. There's a simulation with multiphysics temperature prediction at beginning of life (BOL)  which is then used for the entire depletion simulation in `BOL_mp_depl`. There are seven such simulations in 30 degree drum angle incremenets. The data from these simulations is used as an interpolation table to predict the critical control drum angle as a function of burnup. The `BOL_mp_depl/theta_crit_depl` runs a simulation that interpolates the seven depletion curves by changing control drum position and properties before every depletion step. The fully coupled multiphysics search for keff + depletion lives in `coupled_MP_depl`.
