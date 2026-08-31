@@ -185,7 +185,7 @@ def retrieve_total_atoms(
 
 
 def plot_search_and_deplete(
-    burnups, cardinal_mp_search_results_dict, depleted_keff, N_sigma=3
+    burnups, cardinal_mp_search_results_dict, depleted_keff, N_sigma=2
 ):
     """
     Plot the BOS eigenvalues and drum data from Cardinal on the same plot
@@ -206,7 +206,7 @@ def plot_search_and_deplete(
         [val[1] for val in cardinal_mp_search_results_dict.values()]
     )
 
-    fig, ax1 = plt.subplots()
+    fig, (ax1,ax2) = plt.subplots(2,1)
     ax1.errorbar(
         burnups[1:],
         depleted_keff[1:, 0],
@@ -229,13 +229,8 @@ def plot_search_and_deplete(
         label="BOS",
     )
     ax1.axhline(y=1.0, color="black")
-    ax1.set_xticks(np.linspace(0,62,32))
-    ax1.set_yticks(np.linspace(0.996, 1.002, 7))
-    ax1.set_xlabel("Burnup [GWday/tonne-U]")
+    ax1.set_yticks(np.linspace(0.995, 1.005, 11))
     ax1.set_ylabel("keff")
-    ax1.legend()
-    ax1.grid()
-    ax2 = ax1.twinx()
     ax2.stairs(
         crit_angles,
         burnups,
@@ -244,66 +239,18 @@ def plot_search_and_deplete(
         baseline=None,
         label=r"$\theta_{crit}$",
     )
-    ax2.set_yticks(np.linspace(60, 180, 7))
-    lines, labels = ax1.get_legend_handles_labels()
-    lines2, labels2 = ax2.get_legend_handles_labels()
-    ax1.legend().set_visible(False)
-    ax2.legend(lines + lines2, labels + labels2)
-    plt.title(
+    ax2.set_xlabel("Burnup [GWday/tonne-U]")
+    ax2.set_ylabel("Control Drum Angle [degrees]")
+    ax2.set_yticks(np.linspace(0, 180, 7))
+    for ax in [ax1,ax2]:
+        ax.set_xticks(np.linspace(0,62,32))
+        ax.legend()
+        ax.grid()
+    plt.suptitle(
         f"Multiphysics Criticality Search + Depletion ({N_sigma}"
         + r"$\sigma$ error bars)"
     )
     plt.savefig(f"sawtooth_{N_sigma}sigma.png")
-    plt.clf()
-
-    fig, ax1 = plt.subplots()
-    ax1.errorbar(
-        burnups[1:],
-        depleted_keff[1:, 0],
-        fmt="o",
-        yerr=N_sigma * depleted_keff[1:, 1],
-        elinewidth=1,
-        capsize=2,
-        capthick=1,
-        label="EOS",
-    )
-    # use BOL k from depletion, there will be no mp_search k,theta at the final burnup
-    ax1.errorbar(
-        burnups[:-1],
-        mp_search_keff_data[:, 0],
-        fmt="o",
-        yerr=N_sigma * mp_search_keff_data[:, 1],
-        elinewidth=1,
-        capsize=2,
-        capthick=1,
-        label="BOS",
-    )
-    ax1.axhline(y=1.0, color="black")
-    ax1.set_xlim([0, 0.3])
-    ax1.set_xticks(np.linspace(0, 0.3, 7))
-    ax1.set_yticks(np.linspace(0.996, 1.002, 7))
-    ax1.set_xlabel("Burnup [GWday/tonne-U]")
-    ax1.set_ylabel("keff")
-    ax1.grid()
-    ax2 = ax1.twinx()
-    ax2.stairs(
-        crit_angles,
-        burnups,
-        color="green",
-        linewidth=1,
-        baseline=None,
-        label=r"$\theta_{crit}$",
-    )
-    ax2.set_yticks(np.linspace(60, 180, 7))
-    lines, labels = ax1.get_legend_handles_labels()
-    lines2, labels2 = ax2.get_legend_handles_labels()
-    ax1.legend().set_visible(False)
-    ax2.legend(lines + lines2, labels + labels2)
-    plt.title(
-        f"Multiphysics Criticality Search + Depletion [Zoomed] ({N_sigma}"
-        + r"$\sigma$ error bars)"
-    )
-    plt.savefig(f"sawtooth_zoom_{N_sigma}sigma.png")
     plt.clf()
 
 
