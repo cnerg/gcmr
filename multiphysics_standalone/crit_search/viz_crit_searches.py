@@ -34,14 +34,16 @@ def main(tols, powers):
 
     results_dict = {}
     color_scheme = ["C0", "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"]
-    for bc_type, bc_string in [("periodic", ""), ("reflective", "_reflective")]:
+    bc_dict = {"periodic": "", "reflective": "_reflective"} # bc_type key to bc_string value
+
+    for bc_type in bc_dict.keys():
         # because all the file systems do not append _periodic, use an empty string for bc_string
         results_dict[bc_type] = create_final_crit_drum_angle_dict_and_plot_results(
-            tols, powers, color_scheme, "MW", bc_string
+            tols, powers, color_scheme, "MW", bc_dict[bc_type]
         )
 
     # only plot final crit answers vs tol for dictionary containing all tolerances, omitting x10 cases
-    for bc_type, bc_string in [("periodic", ""), ("reflective", "_reflective")]:
+    for bc_type in bc_dict.keys():
         plot_tol_vs_metric(
             tols,
             results_dict[bc_type],
@@ -50,7 +52,7 @@ def main(tols, powers):
             "Final Drum Angle",
             np.linspace(112, 136, 13),
             ["b", "g"],
-            f"tol_vs_final_drum_angle{bc_string}",
+            f"tol_vs_final_drum_angle{bc_dict[bc_type]}",
             show_av=True,
             xlog=False,
         )
@@ -62,20 +64,20 @@ def main(tols, powers):
             "Total Monte Carlo Search Iterations",
             [100, 125, 150, 175, 200, 225],
             ["b", "g"],
-            f"tol_vs_total_its{bc_string}",
+            f"tol_vs_total_its{bc_dict[bc_type]}",
         )
 
     # process and plot the 10x cases, which only use a subset of the colors for tol=1,2,3
     x10_tol_start_idx = 3
     x10_tol_stop_idx = 6
-    for bc_string in ["", "_reflective"]:
+    for bc_type in bc_dict.keys():
         # do not need to store the x10 version of the dictionary
         _ = create_final_crit_drum_angle_dict_and_plot_results(
             tols[x10_tol_start_idx:x10_tol_stop_idx],
             powers,
             color_scheme[x10_tol_start_idx:x10_tol_stop_idx],
             "MW_500000_ppb",
-            bc_string,
+            bc_dict[bc_type],
         )
 
 def create_final_crit_drum_angle_dict_and_plot_results(
