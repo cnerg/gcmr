@@ -32,7 +32,7 @@ sixth_core_power =  ${fparse full_core_power/6}
   [power_density_IC]
     type = ConstantIC
     variable = power_density
-    value = '${fparse sixth_core_power/(n_fuel_compacts * pi * fuel_compact_radius * fuel_compact_radius * active_height * 6 )}' # one sixth full core power density
+    value = '${fparse sixth_core_power/(n_fuel_compacts * pi * fuel_compact_radius * fuel_compact_radius * active_height)}' # one sixth full core power density
     block = 'fuel fuel_tri'
   []
   [temp_IC]
@@ -282,6 +282,11 @@ sixth_core_power =  ${fparse full_core_power/6}
     variable = T
     boundary = 'fluid_solid_interface'
     execute_on = 'transfer timestep_end'
+  []
+  [Tavg_fuel]
+    type = ElementAverageValue
+    variable = T
+    block = 'fuel fuel_tri'
   []
   [Tmax_fuel]
     type = ElementExtremeValue
