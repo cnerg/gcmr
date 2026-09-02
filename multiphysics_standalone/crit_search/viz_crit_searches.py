@@ -37,6 +37,7 @@ def main(tols, powers):
     bc_dict = {"periodic": "", "reflective": "_reflective"} # bc_type key to bc_string value
 
     for bc_type in bc_dict.keys():
+        print(f"{bc_type} boundary condition")
         # because all the file systems do not append _periodic, use an empty string for bc_string
         results_dict[bc_type] = create_final_crit_drum_angle_dict_and_plot_results(
             tols, powers, color_scheme, "MW", bc_dict[bc_type]
@@ -71,6 +72,7 @@ def main(tols, powers):
     x10_tol_start_idx = 3
     x10_tol_stop_idx = 6
     for bc_type in bc_dict.keys():
+        print(f"{bc_type} boundary condition")
         # do not need to store the x10 version of the dictionary
         _ = create_final_crit_drum_angle_dict_and_plot_results(
             tols[x10_tol_start_idx:x10_tol_stop_idx],
@@ -124,6 +126,7 @@ def create_final_crit_drum_angle_dict_and_plot_results(
             )
             crit_drum_angle_convergence_dict[tol] = critical_value
             heat_source_rel_norm_convergence_dict[tol] = heat_source_rel_norm
+            print(f"At {power} MW, tol={tol} deg has minimum rn of {np.min(heat_source_rel_norm[1:]):.3E}")
 
         plot_drum_angle_heat_source_walk_over_tols(
             tols,
@@ -188,7 +191,7 @@ def create_final_crit_drum_angle_dict_and_plot_results(
             alpha=0.5,
         )
         final_crit_drum_angle_dict[power] = final_crit_drum_angles
-
+    print("")
     return final_crit_drum_angle_dict
 
 
