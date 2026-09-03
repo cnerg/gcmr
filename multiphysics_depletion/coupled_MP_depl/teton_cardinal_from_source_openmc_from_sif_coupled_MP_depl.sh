@@ -33,18 +33,18 @@ else
 # if not, grab the average fuel temperature from csv
 module purge
 module load container-mpich
-T_IC=$(srun -n 1 apptainer exec /home/groslewi/py-openmc_a533fcd_HDF5v1.10.8_1.sif python grab_Tavg_fuel.py)
+T_prev_av_fuel=$(srun -n 1 apptainer exec /home/groslewi/py-openmc_a533fcd_HDF5v1.10.8_1.sif python grab_Tavg_fuel.py)
 fi
 
 # loop over depletion steps starting from the step index
 for dt in "${time_steps[@]:step}"
 do
-echo "Staring outer loop step=${step} with T_IC=${T_IC}"
+echo "Staring outer loop step=${step} with T_prev_av_fuel=${T_prev_av_fuel}"
 # do multiphysics search
 mkdir -p "step_${step}_dt_${dt}"
 module purge
 module load openmpi/5.0.9-gcc13-3nks 
-srun --mpi=pmix -n ${N_MPI} /scratch/groslewi/teton_cardinal/cardinal-opt -i multiphysics_crit_search.i T_IC=${T_IC} tol=${search_tol} --n-threads=${SLURM_CPUS_PER_TASK}
+srun --mpi=pmix -n ${N_MPI} /scratch/groslewi/teton_cardinal/cardinal-opt -i multiphysics_crit_search.i T_prev_av_fuel=${T_prev_av_fuel} tol=${search_tol} --n-threads=${SLURM_CPUS_PER_TASK}
 # copy properties file to backup, needed for depletion step
 cp properties.h5 "step_${step}_dt_${dt}"
 # move all MP simulation outputs to backup, not needed for depletion step
