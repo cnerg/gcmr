@@ -10,9 +10,11 @@ def main(tols, powers):
 
     It assumes that there are POW_MW and POW_MW_500000_ppb directories
     for each power, with subdirectories for each tolerance containing a CSV
-    output from the Cardinal multiphysics search simulation. Currently, there
-    is data for the `_reflective` searches with plans to include `_periodic`
-    results in the future. TODO
+    output from the Cardinal multiphysics search simulation. Note that there
+    is an appended _reflective for all directories that were simulated with
+    reflective boundary conditions. The default boundary condition is periodic
+    but due to a past bug in OpenMC, all the simulations were first run with
+    reflective boundary conditions, which is why both sets of data exist.
 
     Parameters
     ----------
@@ -20,48 +22,65 @@ def main(tols, powers):
     powers : list of int, the powers [MW] of each convergence study
     """
 
-    its_dict = {
+    its_dict = {}
+    its_dict["periodic"] = {
+        10: [190, 181, 162, 151, 135, 124, 121, 119, 117],
+        20: [207, 187, 172, 161, 148, 134, 132, 130, 119],
+    }  # data collected from SLURM output log file
+    its_dict["reflective"] = {
         10: [193, 173, 157, 145, 132, 124, 122, 119, 119],
         20: [208, 192, 173, 161, 152, 137, 136, 130, 120],
     }  # data collected from SLURM output log file
 
+    results_dict = {}
     color_scheme = ["C0", "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"]
-    final_crit_drum_angle_dict = create_final_crit_drum_angle_dict_and_plot_results(
-        tols, powers, color_scheme, "MW", "reflective"
-    )
+    bc_dict = {"periodic": "", "reflective": "_reflective"} # bc_type key to bc_string value
+
+    for bc_type in bc_dict.keys():
+        print(f"{bc_type} boundary condition")
+        # because all the file systems do not append _periodic, use an empty string for bc_string
+        results_dict[bc_type] = create_final_crit_drum_angle_dict_and_plot_results(
+            tols, powers, color_scheme, "MW", bc_dict[bc_type]
+        )
+
+    # only plot final crit answers vs tol for dictionary containing all tolerances, omitting x10 cases
+    for bc_type in bc_dict.keys():
+        plot_tol_vs_metric(
+            tols,
+            results_dict[bc_type],
+            powers,
+            "Final Drum Angle vs Drum Angle Convergence Tolerance",
+            "Final Drum Angle",
+            np.linspace(112, 136, 13),
+            ["b", "g"],
+            f"tol_vs_final_drum_angle{bc_dict[bc_type]}",
+            show_av=True,
+            xlog=False,
+        )
+        plot_tol_vs_metric(
+            tols,
+            its_dict[bc_type],
+            powers,
+            "Total Iterations vs Drum Angle Convergence Tolerance",
+            "Total Monte Carlo Search Iterations",
+            [100, 125, 150, 175, 200, 225],
+            ["b", "g"],
+            f"tol_vs_total_its{bc_dict[bc_type]}",
+        )
+
+    # process and plot the 10x cases, which only use a subset of the colors for tol=1,2,3
     x10_tol_start_idx = 3
     x10_tol_stop_idx = 6
-    _ = create_final_crit_drum_angle_dict_and_plot_results(
-        tols[x10_tol_start_idx:x10_tol_stop_idx],
-        powers,
-        color_scheme[x10_tol_start_idx:x10_tol_stop_idx],
-        "MW_500000_ppb",
-        "reflective",
-    )
-    # only plot crit answers vs tol for dictionary containing all tolerances
-    plot_tol_vs_metric(
-        tols,
-        final_crit_drum_angle_dict,
-        powers,
-        "Final Drum Angle vs Drum Angle Convergence Tolerance",
-        "Final Drum Angle",
-        np.linspace(112, 136, 13),
-        ["b", "g"],
-        "tol_vs_final_drum_angle",
-        show_av=True,
-        xlog=False,
-    )
-    plot_tol_vs_metric(
-        tols,
-        its_dict,
-        powers,
-        "Total Iterations vs Drum Angle Convergence Tolerance",
-        "Total Monte Carlo Search Iterations",
-        [100, 125, 150, 175, 200, 225],
-        ["b", "g"],
-        "tol_vs_total_its",
-    )
-
+    for bc_type in bc_dict.keys():
+        print(f"{bc_type} boundary condition")
+        # do not need to store the x10 version of the dictionary
+        _ = create_final_crit_drum_angle_dict_and_plot_results(
+            tols[x10_tol_start_idx:x10_tol_stop_idx],
+            powers,
+            color_scheme[x10_tol_start_idx:x10_tol_stop_idx],
+            "MW_500000_ppb",
+            bc_dict[bc_type],
+        )
 
 def create_final_crit_drum_angle_dict_and_plot_results(
     tols,
@@ -91,7 +110,7 @@ def create_final_crit_drum_angle_dict_and_plot_results(
         heat_source_rel_norm_convergence_dict = {}
         for tol, color in zip(tols, color_scheme):
             critical_value, heat_source_rel_norm = np.loadtxt(
-                f"{power}_{post_power_dir_name}/{tol}_{post_tol_dir_name}/openmc.csv",
+                f"{power}_{post_power_dir_name}/{tol}{post_tol_dir_name}/openmc.csv",
                 skiprows=1,
                 delimiter=",",
                 usecols=(1, 10),
@@ -103,10 +122,11 @@ def create_final_crit_drum_angle_dict_and_plot_results(
                 power,
                 tol,
                 color,
-                f"{tol}_drum_angle_convergence_{power}_{post_power_dir_name}",
+                f"{tol}_drum_angle_convergence_{power}_{post_power_dir_name}{post_tol_dir_name}",
             )
             crit_drum_angle_convergence_dict[tol] = critical_value
             heat_source_rel_norm_convergence_dict[tol] = heat_source_rel_norm
+            print(f"At {power} MW, tol={tol} deg has minimum rn of {np.min(heat_source_rel_norm[1:]):.3E}")
 
         plot_drum_angle_heat_source_walk_over_tols(
             tols,
@@ -114,7 +134,7 @@ def create_final_crit_drum_angle_dict_and_plot_results(
             crit_drum_angle_convergence_dict,
             heat_source_rel_norm_convergence_dict,
             f"{power}_{post_power_dir_name} Walk Plot",
-            f"{power}_{post_power_dir_name}_angle_tol_walk",
+            f"{power}_{post_power_dir_name}{post_tol_dir_name}_angle_tol_walk",
         )
 
         plot_postprocessor_convergence(
@@ -123,8 +143,9 @@ def create_final_crit_drum_angle_dict_and_plot_results(
             "Drum Angle Tolerance",
             "Critical Drum Angle",
             [90, 100, 110, 120, 130, 140],
-            f"drum_angle_conv_over_tols_line_{power}_{post_power_dir_name}",
+            f"drum_angle_conv_over_tols_line_{power}_{post_power_dir_name}{post_tol_dir_name}",
             color_scheme,
+            alpha=0.5,
         )
         plot_postprocessor_convergence(
             crit_drum_angle_convergence_dict,
@@ -132,7 +153,7 @@ def create_final_crit_drum_angle_dict_and_plot_results(
             "Drum Angle Tolerance",
             "Critical Drum Angle",
             [90, 100, 110, 120, 130, 140],
-            f"drum_angle_conv_over_tols_{power}_{post_power_dir_name}",
+            f"drum_angle_conv_over_tols_{power}_{post_power_dir_name}{post_tol_dir_name}",
             color_scheme,
             "o",
         )
@@ -142,7 +163,7 @@ def create_final_crit_drum_angle_dict_and_plot_results(
             "Drum Angle Tolerance",
             "Heat Source Rel Norm From Previous Iteration",
             [0, 0.1, 0.2, 0.3],
-            f"heat_source_rel_norm_conv_over_tols_{power}_{post_power_dir_name}",
+            f"heat_source_rel_norm_conv_over_tols_{power}_{post_power_dir_name}{post_tol_dir_name}",
             color_scheme,
         )
         plot_postprocessor_convergence(
@@ -151,13 +172,26 @@ def create_final_crit_drum_angle_dict_and_plot_results(
             "Drum Angle Tolerance",
             "Heat Source Rel Norm From Previous Iteration",
             [0, 1e-3, 1e-2, 1e-1],
-            f"heat_source_rel_norm_conv_over_tols_log_{power}_{post_power_dir_name}",
+            f"heat_source_rel_norm_conv_over_tols_log_{power}_{post_power_dir_name}{post_tol_dir_name}",
             color_scheme,
             "o",
             ylog=True,
+            ylim=[2e-4, 4e-1],
+        )
+        plot_postprocessor_convergence(
+            heat_source_rel_norm_convergence_dict,
+            f"{power} MW Convergence of the Heat Source",
+            "Drum Angle Tolerance",
+            "Heat Source Rel Norm From Previous Iteration",
+            [0, 1e-3, 1e-2, 1e-1],
+            f"heat_source_rel_norm_conv_over_tols_log_line_{power}_{post_power_dir_name}{post_tol_dir_name}",
+            color_scheme,
+            ylog=True,
+            ylim=[2e-4, 4e-1],
+            alpha=0.5,
         )
         final_crit_drum_angle_dict[power] = final_crit_drum_angles
-
+    print("")
     return final_crit_drum_angle_dict
 
 
@@ -243,6 +277,8 @@ def plot_postprocessor_convergence(
     colors,
     marker="-o",
     ylog=False,
+    ylim=None,
+    alpha=1.0,
 ):
     """
     Plots convergence of some postprocessor value as a function of multiphysics outer
@@ -269,6 +305,7 @@ def plot_postprocessor_convergence(
             color=colors[idx],
             markersize=3,
             label=tol,
+            alpha=alpha,
         )
     plt.title(title)
     plt.xlabel("Multiphysics Iteration")
@@ -277,6 +314,8 @@ def plot_postprocessor_convergence(
     plt.ylabel(ylabel)
     if ylog:
         plt.yscale("log")
+    if ylim is not None:
+        plt.ylim(ylim)
     plt.legend(ncols=2, title=legend_title)
     plt.grid()
     plt.savefig(f"{filebase}.png", dpi=400)
@@ -316,6 +355,8 @@ def plot_tol_vs_metric(
         ax.plot(tols, metric_dict[power], f"{cs[power_idx]}o", label=f"{power} MW")
         if show_av:
             av_val = np.average(metric_dict[power])
+            print(f"power={power} metric dict for filebase={filebase} has av_val={av_val}")
+            print(metric_dict[power])
             ax.axhline(y=av_val, color=cs[power_idx])
     ax.set_title(title)
     ax.set_xlabel("Absolute Tolerance on Drum Angle")
