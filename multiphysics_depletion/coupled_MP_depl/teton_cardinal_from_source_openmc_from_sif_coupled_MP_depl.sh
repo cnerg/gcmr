@@ -8,6 +8,7 @@
 #SBATCH --wckey=edu_res               # project code
 #SBATCH --mem=0                       # full memory of node
 #SBATCH --exclusive                   # only allow this job on the node
+#SBATCH --no-requeue                  # do not allow the job to be restarted if there is a node issue
 #SBATCH --error=mp_search_tol_2_depl.err.%J   # job error file
 #SBATCH --output=mp_search_tol_2_depl.txt.%J  # job output file
 
@@ -55,8 +56,12 @@ cp mp_crit*.e "step_${step}_dt_${dt}"
 module purge
 module load container-mpich
 srun apptainer exec /scratch/groslewi/py-openmc_a533fcd_HDF5v1.10.8_1.sif python update_model_and_run_single_depletion_step.py --base_path=${SLURM_SUBMIT_DIR} --n_procs=${N_MPI} --curr_step="${step}" -ts "${time_steps[@]}" 
-# the updated materials.xml should be backed up in the step folder but should persist for the next Cardinal solve to update nuclide densities. the other depl outputs should all be grouped in the output directory specified by the python file
+# the updated materials.xml and current depletion_results.h5 should be backed up in the step folder
+# but should persist for the next Cardinal solve to update nuclide densities. 
+# the other depl outputs should all be grouped in the output directory specified by the python file, 
+# but we back it up on the step for posterity
 cp materials.xml "step_${step}_dt_${dt}"
+cp depl_outputs/depletion_results.h5 "step_${step}_dt_${dt}"
 
 # now that it's been computed (and container-mpich is loaded), look up T_IC for the next iteration
 T_IC=$(srun -n 1 apptainer exec /home/groslewi/py-openmc_a533fcd_HDF5v1.10.8_1.sif python grab_Tavg_fuel.py)
