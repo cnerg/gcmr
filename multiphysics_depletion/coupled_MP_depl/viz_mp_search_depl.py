@@ -2,6 +2,7 @@ import openmc, openmc.deplete
 from argparse import ArgumentParser
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.collections import LineCollection
 import common_input as specs
 import convert_specs_to_openmc_units as units
 
@@ -183,6 +184,24 @@ def retrieve_total_atoms(
         total_atoms += atoms
     return total_atoms
 
+def create_lc(ordered_points, colors, linestyles):
+    """
+    Given a list of points, group them into pairs to draw lines between each pair
+
+    Parameters
+    ---------
+    ordered_points : list of tuples of points to connect, assumed that the first two points are connected, the second two are connected, and so on
+    colors : str, color to use in each line
+    linestyles: str, the type of line to use in the figure
+
+    Returns
+    -------
+    matplotlib.collections.Linecollection for specified parameters
+    """
+    # take the ordered poitns and zip them into groups of two so that LineCollection draws a line between the two points in each tuple
+    list_of_segment_pairs = list(zip(ordered_points[1::2],ordered_points[::2]))
+    return LineCollection(list_of_segment_pairs, colors=colors, linestyles=linestyles, linewidths=1, zorder=2)
+
 
 def plot_search_and_deplete(
     burnups, cardinal_mp_search_results_dict, depleted_keff, N_sigma=2
@@ -207,16 +226,6 @@ def plot_search_and_deplete(
     )
 
     fig, (ax1,ax2) = plt.subplots(2,1)
-    ax1.errorbar(
-        burnups[1:],
-        depleted_keff[1:, 0],
-        fmt="o",
-        yerr=N_sigma * depleted_keff[1:, 1],
-        elinewidth=1,
-        capsize=2,
-        capthick=1,
-        label="EOS",
-    )
     # use BOL k from depletion, there will be no mp_search k,theta at the final burnup
     ax1.errorbar(
         burnups[:-1],
@@ -228,8 +237,19 @@ def plot_search_and_deplete(
         capthick=1,
         label="BOS",
     )
+    # we use the BOL k from the mp search, so skip that entry from the depletion_results.h5 data
+    ax1.errorbar(
+        burnups[1:],
+        depleted_keff[1:, 0],
+        fmt="o",
+        yerr=N_sigma * depleted_keff[1:, 1],
+        elinewidth=1,
+        capsize=2,
+        capthick=1,
+        label="EOS",
+    )
     ax1.axhline(y=1.0, color="black")
-    ax1.set_yticks(np.linspace(0.995, 1.005, 11))
+    ax1.set_yticks(np.linspace(0.996, 1.004, 9))
     ax1.set_ylabel("keff")
     ax2.stairs(
         crit_angles,
@@ -239,6 +259,28 @@ def plot_search_and_deplete(
         baseline=None,
         label=r"$\theta_{crit}$",
     )
+
+    # group BOS keff and EOS keff with their burnups
+    BOS_tup_list = list(zip(burnups[:-1],mp_search_keff_data[:, 0]))
+    EOS_tup_list = list(zip(burnups[1:],depleted_keff[1:, 0]))
+    depl_diag_point_pair_list = [] 
+    jump_up_point_pair_list = []
+
+
+    # the diag lines from BOS to EOS has one more line to draw
+    # if we append the first BOS_tup before and append the last EOS_tup after,
+    # we can loop over both lists together
+    depl_diag_point_pair_list.append(BOS_tup_list[0])
+    for bos_tup,eos_tup in zip(BOS_tup_list[1:],EOS_tup_list[:-1]):
+        depl_diag_point_pair_list.extend([eos_tup,bos_tup])
+        jump_up_point_pair_list.extend([eos_tup,bos_tup])
+    depl_diag_point_pair_list.append(EOS_tup_list[-1])
+
+    lc_new_angle_jump_up = create_lc(jump_up_point_pair_list, colors="C0", linestyles="solid")
+    lc_depl_diag = create_lc(depl_diag_point_pair_list, colors="C1", linestyles="solid")
+    ax1.add_collection(lc_new_angle_jump_up)
+    ax1.add_collection(lc_depl_diag)
+
     ax2.set_xlabel("Burnup [GWday/tonne-U]")
     ax2.set_ylabel("Control Drum Angle [degrees]")
     ax2.set_yticks(np.linspace(0, 180, 7))
@@ -250,9 +292,9 @@ def plot_search_and_deplete(
         f"Multiphysics Criticality Search + Depletion ({N_sigma}"
         + r"$\sigma$ error bars)"
     )
-    plt.savefig(f"sawtooth_{N_sigma}sigma.png")
+    fig.tight_layout()
+    plt.savefig(f"sawtooth_{N_sigma}sigma.png", dpi=400)
     plt.clf()
-
 
 def compute_burnups(results, materials, times, power):
     """
