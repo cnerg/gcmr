@@ -7,6 +7,8 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
 sixth_core_power =  ${fparse full_core_power/6}
 
 inputs_dir='.'
+T_prev_av_fuel=${T_inlet} # if nothing specified, use inlet
+T_IC=${fparse T_prev_av_fuel + 100} # add 100 K to T_prev_av_fuel to help initial bracket have subcritical drums in
 
 [Mesh]
   # mesh mirror for sending and receiving data from other apps
@@ -106,7 +108,7 @@ inputs_dir='.'
     type = ConstantIC
     variable = 'solid_temp'
     block = '1 2 502 3 503 4 504 5 6 7 507 8 508 9 509 107 108' # see solid_mesh.i for names of block numbers
-    value = ${inlet_T}
+    value = ${T_IC}
   []
   [set_thm_temp_to_inlet]
     type = ConstantIC
@@ -298,7 +300,7 @@ inputs_dir='.'
 [Executioner]
   type = Transient
   dt = 0.1
-  num_steps = 20 # 20 iterations gives essentially steady-state convergence with steady_state_tolerance=0.001 on the heat_source AuxVar
+  num_steps = 20 # 20 iterations giving sufficient rel_norm_ratio
 []
 
 [Outputs]
