@@ -1,13 +1,13 @@
-# Command prompt to run:
-# python parse_and_extract_brentsearch.py -f <input_file>
+#command prompt to run:
+#python parse_and_extract_brentsearch.py -f <input_file>
 
 from argparse import ArgumentParser
 
-
-# Read Brent search table
-# Read first separator line
-# Read header line
-# Read second separator line
+#function to read ALL (valid and nonvalid) tables
+#read brent search table
+#read first separator line
+#read header line
+#read second separator line
 def read_table(fh, first_separator):
     table = []
     table.append(first_separator)
@@ -18,7 +18,7 @@ def read_table(fh, first_separator):
     separator = next(fh)
     table.append(separator)
 
-    # Keep reading table until closing separator
+    #keep reading table until closing separator
     for line in fh:
         table.append(line)
 
@@ -28,9 +28,10 @@ def read_table(fh, first_separator):
     return table
 
 
-# Check if Brent search has finished:
-# "Running the critical state calculation" indicates that
-# the Brent search has finished and the table is valid
+#function to test if table is valid or not
+#check if brent search is finished 
+#"Running the critical state calculation" = finsihed, valid table
+#"OpenMC will run with next guess" = not finished, invalid table
 def check_table(fh, table):
     next_line = next(fh)
 
@@ -54,31 +55,31 @@ def main(filename):
     with open(filename) as fh:
         for line in fh:
 
-            # Update outer depletion step
+            #note outer depletion step
             if "Staring outer loop step=" in line:
                 outer_step = int(line.split("step=")[1].split()[0])
 
-            # Update multiphysics step
+            #note multiphysics step
             if line.startswith("Time Step"):
                 multiphysics_step = int(line.split()[2].strip(","))
 
-            # Locate Leakage Fraction to find beginning of table
+            #locate leakage fraction to find beginning of table
             if not found_table and "Leakage Fraction" in line:
                 next_line = next(fh)
 
-                # Confirm following blank line separator
+                #confirm following blank line separator
                 if next_line.strip() == "":
                     next_line = next(fh)
 
-                    # Confirm dashed table separator line
+                    #confirm dashed table separator line
                     if next_line.strip().startswith("----------"):
                         found_table = True
 
-                        # Read complete table
+                        #read complete table
                         table = read_table(fh, next_line)
 
-                        # Store only complete Brent search tables
-                        # with associated outer and multiphysics steps
+                        #store only valid tables
+                        #with associated outer and multiphysics steps
                         if check_table(fh, table):
                             tables.append({
                                 "outer_step": outer_step,
@@ -88,11 +89,11 @@ def main(filename):
 
                         found_table = False
 
-    # write each parsed table into one CSV file
+    #write each parsed table into one CSV file
     with open("brentsearch_tables.cvs", "w") as output:
         for result in tables:
 
-            # identify which simulation steps this table came from
+            #note  which simulation steps this table came from
             output.write(
                 f"Outer Step: {result['outer_step']}\n"
             )
@@ -100,10 +101,10 @@ def main(filename):
                 f"Multiphysics Step: {result['multiphysics_step']}\n"
             )
 
-            #write table exactly as it appeared
+            #write table in csv exactly as it appeared in output file
             output.write("".join(result["table"]))
             
-            # blank line between tables
+            #blank line between tables
             output.write("\n")
 
 
