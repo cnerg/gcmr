@@ -230,7 +230,9 @@ def plot_search_and_deplete(
     ax1.errorbar(
         burnups[:-1],
         mp_search_keff_data[:, 0],
-        fmt="o",
+        marker="o",
+        linestyle="None",
+        markerfacecolor='None',
         yerr=N_sigma * mp_search_keff_data[:, 1],
         elinewidth=1,
         capsize=2,
@@ -259,27 +261,18 @@ def plot_search_and_deplete(
         baseline=None,
         label=r"$\theta_{crit}$",
     )
+    ax2.set_axisbelow(True)
 
     # group BOS keff and EOS keff with their burnups
     BOS_tup_list = list(zip(burnups[:-1],mp_search_keff_data[:, 0]))
     EOS_tup_list = list(zip(burnups[1:],depleted_keff[1:, 0]))
-    depl_diag_point_pair_list = [] 
-    jump_up_point_pair_list = []
-
-
-    # the diag lines from BOS to EOS has one more line to draw
-    # if we append the first BOS_tup before and append the last EOS_tup after,
-    # we can loop over both lists together
+    depl_diag_point_pair_list = []
+    # loop over the tuple lists and add pairs of points to be connected
     depl_diag_point_pair_list.append(BOS_tup_list[0])
     for bos_tup,eos_tup in zip(BOS_tup_list[1:],EOS_tup_list[:-1]):
         depl_diag_point_pair_list.extend([eos_tup,bos_tup])
-        jump_up_point_pair_list.extend([eos_tup,bos_tup])
     depl_diag_point_pair_list.append(EOS_tup_list[-1])
-
-    lc_new_angle_jump_up = create_lc(jump_up_point_pair_list, colors="C0", linestyles="solid")
-    lc_depl_diag = create_lc(depl_diag_point_pair_list, colors="C1", linestyles="solid")
-    ax1.add_collection(lc_new_angle_jump_up)
-    ax1.add_collection(lc_depl_diag)
+    ax1.add_collection(create_lc(depl_diag_point_pair_list, colors="C1", linestyles="solid"))
 
     ax2.set_xlabel("Burnup [GWday/tonne-U]")
     ax2.set_ylabel("Control Drum Angle [degrees]")
