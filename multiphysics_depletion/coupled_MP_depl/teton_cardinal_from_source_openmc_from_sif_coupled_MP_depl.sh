@@ -29,43 +29,49 @@ step=${1:-0} # 0 if no first command line argument is specified
 
 # check if a T_IC is specified as the second command line argument
 if [ -n "$2" ]; then
-T_IC="$2"
+    T_IC="$2"
 else 
-# if not, grab the average fuel temperature from csv
-module purge
-module load container-mpich
-T_prev_av_fuel=$(srun -n 1 apptainer exec /home/groslewi/py-openmc_a533fcd_HDF5v1.10.8_1.sif python grab_Tavg_fuel.py)
+    # if not, grab the average fuel temperature from csv
+    module purge
+    module load container-mpich
+    T_prev_av_fuel=$(srun -n 1 apptainer exec /scratch/groslewi/py-openmc_a533fcd_HDF5v1.10.8_1.sif python grab_Tavg_fuel.py)
+    T_IC=$((T_prev_av_fuel + 100)) # if reading av fuel temp from csv, add 100K for burnout region
 fi
 
 # loop over depletion steps starting from the step index
 for dt in "${time_steps[@]:step}"
 do
-echo "Staring outer loop step=${step} with T_prev_av_fuel=${T_prev_av_fuel}"
-# do multiphysics search
-mkdir -p "step_${step}_dt_${dt}"
-module purge
-module load openmpi/5.0.9-gcc13-3nks 
-srun --mpi=pmix -n ${N_MPI} /scratch/groslewi/teton_cardinal/cardinal-opt -i multiphysics_crit_search.i T_prev_av_fuel=${T_prev_av_fuel} tol=${search_tol} --n-threads=${SLURM_CPUS_PER_TASK}
-# copy properties file to backup, needed for depletion step
-cp properties.h5 "step_${step}_dt_${dt}"
-# move all MP simulation outputs to backup, not needed for depletion step
-cp *.csv "step_${step}_dt_${dt}"
-cp mp_crit*.e "step_${step}_dt_${dt}"
+    echo "Staring outer loop step=${step} with T_IC=${T_IC}"
+    # do multiphysics search
+    mkdir -p "step_${step}_dt_${dt}"
+    module purge
+    module load openmpi/5.0.9-gcc13-3nks 
+    srun --mpi=pmix -n ${N_MPI} /scratch/groslewi/teton_cardinal/cardinal-opt -i multiphysics_crit_search.i T_IC=${T_IC} tol=${search_tol} --n-threads=${SLURM_CPUS_PER_TASK}
+    # copy properties file to backup, needed for depletion step
+    cp properties.h5 "step_${step}_dt_${dt}"
+    # move all MP simulation outputs to backup, not needed for depletion step
+    cp *.csv "step_${step}_dt_${dt}"
+    cp mp_crit*.e "step_${step}_dt_${dt}"
 
-# do single depletion step
-module purge
-module load container-mpich
-srun apptainer exec /scratch/groslewi/py-openmc_a533fcd_HDF5v1.10.8_1.sif python update_model_and_run_single_depletion_step.py --base_path=${SLURM_SUBMIT_DIR} --n_procs=${N_MPI} --curr_step="${step}" -ts "${time_steps[@]}" 
-# the updated materials.xml and current depletion_results.h5 should be backed up in the step folder
-# but should persist for the next Cardinal solve to update nuclide densities. 
-# the other depl outputs should all be grouped in the output directory specified by the python file, 
-# but we back it up on the step for posterity
-cp materials.xml "step_${step}_dt_${dt}"
-cp depl_outputs/depletion_results.h5 "step_${step}_dt_${dt}"
+    # do single depletion step
+    module purge
+    module load container-mpich
+    srun apptainer exec /scratch/groslewi/py-openmc_a533fcd_HDF5v1.10.8_1.sif python update_model_and_run_single_depletion_step.py --base_path=${SLURM_SUBMIT_DIR} --n_procs=${N_MPI} --curr_step="${step}" -ts "${time_steps[@]}" 
+    # the updated materials.xml and current depletion_results.h5 should be backed up in the step folder
+    # but should persist for the next Cardinal solve to update nuclide densities. 
+    # the other depl outputs should all be grouped in the output directory specified by the python file, 
+    # but we back it up on the step for posterity
+    cp materials.xml "step_${step}_dt_${dt}"
+    cp depl_outputs/depletion_results.h5 "step_${step}_dt_${dt}"
 
-# now that it's been computed (and container-mpich is loaded), look up T_IC for the next iteration
-T_IC=$(srun -n 1 apptainer exec /home/groslewi/py-openmc_a533fcd_HDF5v1.10.8_1.sif python grab_Tavg_fuel.py)
-((step++))
+    # look up T_IC for the next iteration if no IC is specified on the command line
+    if [ -n "$2" ]; then 
+        :
+    else 
+        T_prev_av_fuel=$(srun -n 1 apptainer exec /scratch/groslewi/py-openmc_a533fcd_HDF5v1.10.8_1.sif python grab_Tavg_fuel.py)
+        T_IC=$((T_prev_av_fuel + 100)) # if reading av fuel temp from csv, add 100K for burnout region
+    fi
+    ((step++))
 done
 
 echo "Congratulations! You've completed the simulation :)"
