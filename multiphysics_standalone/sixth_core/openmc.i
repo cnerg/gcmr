@@ -7,9 +7,7 @@ n_fuel_compacts = 661 # 42 * (1/6+3) + 48 * (6 + 5)
 sixth_core_power =  ${fparse full_core_power/6}
 
 inputs_dir='.'
-T_prev_av_fuel=${T_inlet} # if nothing specified, use inlet
-T_IC=${fparse T_prev_av_fuel + 100} # add 100 K to T_prev_av_fuel to help initial bracket have subcritical drums in
-
+T_IC=${inlet_T} # if nothing specified, use inlet
 [Mesh]
   # mesh mirror for sending and receiving data from other apps
   [solid]
