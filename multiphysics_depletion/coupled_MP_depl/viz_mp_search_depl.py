@@ -277,7 +277,7 @@ def plot_search_and_deplete(
     for bos_tup,eos_tup in zip(BOS_tup_list[1:],EOS_tup_list[:-1]):
         depl_diag_point_pair_list.extend([eos_tup,bos_tup])
     depl_diag_point_pair_list.append(EOS_tup_list[-1])
-    ax1.add_collection(create_lc(depl_diag_point_pair_list, colors="C1", linestyles="solid"))
+    ax1.add_collection(create_lc(depl_diag_point_pair_list, colors="gray", linestyles="solid"))
 
     ax2.set_xlabel("Burnup [GWday/tonne-U]")
     ax2.set_ylabel("Control Drum Angle [degrees]")
