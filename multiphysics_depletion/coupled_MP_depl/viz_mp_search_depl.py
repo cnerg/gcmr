@@ -31,7 +31,7 @@ def main(path, original_xml):
     # DRUM AND EIGENVALUE RESULTS
     ###############################################################################
 
-    time_steps = [0.5, 0.5, 2, 2, 5, 10, 15] + [30] * 7 + [60] * 40
+    time_steps = [0.5, 0.5, 2, 2, 5, 10, 15] + [30] * 7 + [60] * 37
 
     # go through all directories and get the critical drum angle and end of mp search eigenvalue
     cardinal_mp_search_results_dict = get_critical_search_results(time_steps)
@@ -42,6 +42,7 @@ def main(path, original_xml):
     )
 
     plot_search_and_deplete(burnups, cardinal_mp_search_results_dict, depleted_keff)
+    plot_search_and_deplete(burnups, cardinal_mp_search_results_dict, depleted_keff, N_sigma=3)
 
     ###############################################################################
     # ISOTOPE PLOTS
@@ -243,13 +244,17 @@ def plot_search_and_deplete(
     ax1.errorbar(
         burnups[1:],
         depleted_keff[1:, 0],
-        fmt="o",
+        marker="s",
+        linestyle="None",
         yerr=N_sigma * depleted_keff[1:, 1],
         elinewidth=1,
         capsize=2,
         capthick=1,
         label="EOS",
     )
+    for bu_idx, (bu, mps_k, dep_k, crit_angle) in enumerate(zip(burnups[1:],mp_search_keff_data[:,0],depleted_keff[1:, 0], crit_angles)):
+        print(f"step {bu_idx:2} (angle={crit_angle:0.5f} with k={mps_k:0.5f}) ends at bu={bu:9.5f} with depleted k={dep_k:0.5f}")
+
     ax1.axhline(y=1.0, color="black")
     ax1.set_yticks(np.linspace(0.996, 1.004, 9))
     ax1.set_ylabel("keff")
