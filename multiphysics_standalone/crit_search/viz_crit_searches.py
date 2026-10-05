@@ -1,6 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from argparse import ArgumentParser
+from collections import defaultdict
 
 
 def main(tols, powers):
@@ -33,14 +34,24 @@ def main(tols, powers):
     }  # data collected from SLURM output log file
 
     results_dict = {}
-    color_scheme = ["C0", "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"]
+    color_blind_scheme = [
+        "#CC6677",
+        "#332288",
+        "#DDCC77",
+        "#117733",
+        "#88CCEE",
+        "#882255",
+        "#44AA99",
+        "#999933",
+        "#AA4499",
+    ]
     bc_dict = {"periodic": "", "reflective": "_reflective"} # bc_type key to bc_string value
 
     for bc_type in bc_dict.keys():
         print(f"{bc_type} boundary condition")
         # because all the file systems do not append _periodic, use an empty string for bc_string
         results_dict[bc_type] = create_final_crit_drum_angle_dict_and_plot_results(
-            tols, powers, color_scheme, "MW", bc_dict[bc_type]
+            tols, powers, color_blind_scheme, "MW", bc_dict[bc_type]
         )
 
     # only plot final crit answers vs tol for dictionary containing all tolerances, omitting x10 cases
@@ -77,7 +88,7 @@ def main(tols, powers):
         _ = create_final_crit_drum_angle_dict_and_plot_results(
             tols[x10_tol_start_idx:x10_tol_stop_idx],
             powers,
-            color_scheme[x10_tol_start_idx:x10_tol_stop_idx],
+            color_blind_scheme[x10_tol_start_idx:x10_tol_stop_idx],
             "MW_500000_ppb",
             bc_dict[bc_type],
         )
@@ -103,7 +114,7 @@ def create_final_crit_drum_angle_dict_and_plot_results(
     final_crit_drum_angle_dict : dict int->list of float, power key to list of critical drum angles for each tolerance
     """
     final_crit_drum_angle_dict = {}
-
+    all_powers_crit_drum_angle_convergence_dict = defaultdict(dict)
     for power in powers:
         final_crit_drum_angles = []
         crit_drum_angle_convergence_dict = {}
@@ -126,6 +137,7 @@ def create_final_crit_drum_angle_dict_and_plot_results(
             )
             crit_drum_angle_convergence_dict[tol] = critical_value
             heat_source_rel_norm_convergence_dict[tol] = heat_source_rel_norm
+            all_powers_crit_drum_angle_convergence_dict[tol][power] = critical_value
             print(f"At {power} MW, tol={tol} deg has minimum rn of {np.min(heat_source_rel_norm[1:]):.3E}")
 
         plot_drum_angle_heat_source_walk_over_tols(
@@ -145,7 +157,7 @@ def create_final_crit_drum_angle_dict_and_plot_results(
             [90, 100, 110, 120, 130, 140],
             f"drum_angle_conv_over_tols_line_{power}_{post_power_dir_name}{post_tol_dir_name}",
             color_scheme,
-            alpha=0.5,
+            alpha=0.75,
         )
         plot_postprocessor_convergence(
             crit_drum_angle_convergence_dict,
@@ -171,27 +183,34 @@ def create_final_crit_drum_angle_dict_and_plot_results(
             f"{power} MW Convergence of the Heat Source",
             "Drum Angle Tolerance",
             "Heat Source Rel Norm From Previous Iteration",
-            [0, 1e-3, 1e-2, 1e-1],
+            [0, 1e-4, 1e-3, 1e-2, 1e-1],
             f"heat_source_rel_norm_conv_over_tols_log_{power}_{post_power_dir_name}{post_tol_dir_name}",
             color_scheme,
             "o",
             ylog=True,
-            ylim=[2e-4, 4e-1],
+            ylim=[1e-4, 1],
         )
         plot_postprocessor_convergence(
             heat_source_rel_norm_convergence_dict,
             f"{power} MW Convergence of the Heat Source",
             "Drum Angle Tolerance",
             "Heat Source Rel Norm From Previous Iteration",
-            [0, 1e-3, 1e-2, 1e-1],
+            [0, 1e-4, 1e-3, 1e-2, 1e-1],
             f"heat_source_rel_norm_conv_over_tols_log_line_{power}_{post_power_dir_name}{post_tol_dir_name}",
             color_scheme,
             ylog=True,
-            ylim=[2e-4, 4e-1],
-            alpha=0.5,
+            ylim=[1e-4, 1],
+            alpha=0.65,
         )
         final_crit_drum_angle_dict[power] = final_crit_drum_angles
     print("")
+
+    plot_all_powers_for_each_tol(
+        all_powers_crit_drum_angle_convergence_dict,
+        color_scheme,
+        post_power_dir_name,
+        post_tol_dir_name,
+    )
     return final_crit_drum_angle_dict
 
 
@@ -255,7 +274,14 @@ def plot_drum_angle_converge_with_tol_band(crit_value_PP, power, tol, c, filebas
     """
 
     it_count = np.arange(len(crit_value_PP))
-    plt.plot(it_count[1:], crit_value_PP[1:], f"-{c}o", markersize=3)
+    plt.plot(
+        it_count[1:],
+        crit_value_PP[1:],
+        color=c,
+        marker="o",
+        linestyle="solid",
+        markersize=3,
+    )
     plt.axhspan(crit_value_PP[-1] - tol, crit_value_PP[-1] + tol, color=c, alpha=0.2)
     plt.title(f"{power} MW Drum Angle Convergence for Tolerance={tol}")
     plt.xlabel("Multiphysics Iteration")
@@ -265,6 +291,60 @@ def plot_drum_angle_converge_with_tol_band(crit_value_PP, power, tol, c, filebas
     plt.grid()
     plt.savefig(f"{filebase}.png", dpi=400)
     plt.clf()
+
+
+def plot_all_powers_for_each_tol(
+    all_powers_crit_drum_angle_convergence_dict,
+    color_scheme,
+    post_power_dir_name,
+    post_tol_dir_name,
+):
+    """
+    Takes a dictionary containing drum angle convergence data for each tolerance and power
+    and plots the convergence plots for both powers on one graph for each tolerance
+
+    Parameters
+    ----------
+    all_powers_crit_drum_angle_convergence_dict : nested dictionary storing all drum angle convergence data. outer key tol, inner key power
+    color_scheme : list of color strings for matplotlib.pyplot
+    post_power_dir_name : str, the suffix to append to the numeric power specified to locate the CSV files' directory
+    post_tol_dir_name : str, the suffix to append to the tolerance to locate the CSV file locations
+    """
+
+    # grab the outer and inner keys
+    tols = all_powers_crit_drum_angle_convergence_dict.keys()
+    powers = next(iter(all_powers_crit_drum_angle_convergence_dict.values())).keys()
+    markers = ["o", "s"]
+    # for each tolerance, plot both powers on one graph
+    for tol, c in zip(tols, color_scheme):
+        for power, m in zip(powers, markers):
+            critical_value = all_powers_crit_drum_angle_convergence_dict[tol][power]
+            it_count = np.arange(len(critical_value))
+            plt.plot(
+                it_count[1:],
+                critical_value[1:],
+                color=c,
+                marker=m,
+                linestyle="solid",
+                markersize=4,
+                label=f"{power} MW",
+            )
+            plt.axhspan(
+                critical_value[-1] - tol, critical_value[-1] + tol, color=c, alpha=0.2
+            )
+        plt.xlabel("Multiphysics Iteration")
+        plt.xticks(it_count[1:])
+        plt.yticks([100, 110, 120, 130, 140])
+        plt.ylabel("Critical Drum Angle [degrees]")
+        plt.legend(loc="lower right")
+        plt.title(f"Drum Angle Convergence, Tolerance={tol} [degrees]")
+        plt.grid()
+        plt.tight_layout()
+        plt.savefig(
+            f"all_powers_{tol}_drum_angle_convergence_{post_power_dir_name}{post_tol_dir_name}.png",
+            dpi=400,
+        )
+        plt.clf()
 
 
 def plot_postprocessor_convergence(
