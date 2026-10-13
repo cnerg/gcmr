@@ -2,6 +2,7 @@ import openmc, openmc.deplete
 from argparse import ArgumentParser
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.collections import LineCollection
 import common_input as specs
 import convert_specs_to_openmc_units as units
 
@@ -30,7 +31,7 @@ def main(path, original_xml):
     # DRUM AND EIGENVALUE RESULTS
     ###############################################################################
 
-    time_steps = [0.5, 0.5, 2, 2, 5, 10, 15] + [30] * 7 + [60] * 40
+    time_steps = [0.5, 0.5, 2, 2, 5, 10, 15] + [30] * 7 + [60] * 37
 
     # go through all directories and get the critical drum angle and end of mp search eigenvalue
     cardinal_mp_search_results_dict = get_critical_search_results(time_steps)
@@ -41,6 +42,7 @@ def main(path, original_xml):
     )
 
     plot_search_and_deplete(burnups, cardinal_mp_search_results_dict, depleted_keff)
+    plot_search_and_deplete(burnups, cardinal_mp_search_results_dict, depleted_keff, N_sigma=3)
 
     ###############################################################################
     # ISOTOPE PLOTS
@@ -183,6 +185,24 @@ def retrieve_total_atoms(
         total_atoms += atoms
     return total_atoms
 
+def create_lc(ordered_points, colors, linestyles):
+    """
+    Given a list of points, group them into pairs to draw lines between each pair
+
+    Parameters
+    ---------
+    ordered_points : list of tuples of points to connect, assumed that the first two points are connected, the second two are connected, and so on
+    colors : str, color to use in each line
+    linestyles: str, the type of line to use in the figure
+
+    Returns
+    -------
+    matplotlib.collections.Linecollection for specified parameters
+    """
+    # take the ordered poitns and zip them into groups of two so that LineCollection draws a line between the two points in each tuple
+    list_of_segment_pairs = list(zip(ordered_points[1::2],ordered_points[::2]))
+    return LineCollection(list_of_segment_pairs, colors=colors, linestyles=linestyles, linewidths=1, zorder=2)
+
 
 def plot_search_and_deplete(
     burnups, cardinal_mp_search_results_dict, depleted_keff, N_sigma=2
@@ -207,29 +227,36 @@ def plot_search_and_deplete(
     )
 
     fig, (ax1,ax2) = plt.subplots(2,1)
-    ax1.errorbar(
-        burnups[1:],
-        depleted_keff[1:, 0],
-        fmt="o",
-        yerr=N_sigma * depleted_keff[1:, 1],
-        elinewidth=1,
-        capsize=2,
-        capthick=1,
-        label="EOS",
-    )
     # use BOL k from depletion, there will be no mp_search k,theta at the final burnup
     ax1.errorbar(
         burnups[:-1],
         mp_search_keff_data[:, 0],
-        fmt="o",
+        marker="o",
+        linestyle="None",
+        markerfacecolor='None',
         yerr=N_sigma * mp_search_keff_data[:, 1],
         elinewidth=1,
         capsize=2,
         capthick=1,
         label="BOS",
     )
+    # we use the BOL k from the mp search, so skip that entry from the depletion_results.h5 data
+    ax1.errorbar(
+        burnups[1:],
+        depleted_keff[1:, 0],
+        marker="s",
+        linestyle="None",
+        yerr=N_sigma * depleted_keff[1:, 1],
+        elinewidth=1,
+        capsize=2,
+        capthick=1,
+        label="EOS",
+    )
+    for bu_idx, (bu, mps_k, dep_k, crit_angle) in enumerate(zip(burnups[1:],mp_search_keff_data[:,0],depleted_keff[1:, 0], crit_angles)):
+        print(f"step {bu_idx:2} (angle={crit_angle:0.5f} with k={mps_k:0.5f}) ends at bu={bu:9.5f} with depleted k={dep_k:0.5f}")
+
     ax1.axhline(y=1.0, color="black")
-    ax1.set_yticks(np.linspace(0.995, 1.005, 11))
+    ax1.set_yticks(np.linspace(0.996, 1.004, 9))
     ax1.set_ylabel("keff")
     ax2.stairs(
         crit_angles,
@@ -239,6 +266,19 @@ def plot_search_and_deplete(
         baseline=None,
         label=r"$\theta_{crit}$",
     )
+    ax2.set_axisbelow(True)
+
+    # group BOS keff and EOS keff with their burnups
+    BOS_tup_list = list(zip(burnups[:-1],mp_search_keff_data[:, 0]))
+    EOS_tup_list = list(zip(burnups[1:],depleted_keff[1:, 0]))
+    depl_diag_point_pair_list = []
+    # loop over the tuple lists and add pairs of points to be connected
+    depl_diag_point_pair_list.append(BOS_tup_list[0])
+    for bos_tup,eos_tup in zip(BOS_tup_list[1:],EOS_tup_list[:-1]):
+        depl_diag_point_pair_list.extend([eos_tup,bos_tup])
+    depl_diag_point_pair_list.append(EOS_tup_list[-1])
+    ax1.add_collection(create_lc(depl_diag_point_pair_list, colors="gray", linestyles="solid"))
+
     ax2.set_xlabel("Burnup [GWday/tonne-U]")
     ax2.set_ylabel("Control Drum Angle [degrees]")
     ax2.set_yticks(np.linspace(0, 180, 7))
@@ -250,9 +290,9 @@ def plot_search_and_deplete(
         f"Multiphysics Criticality Search + Depletion ({N_sigma}"
         + r"$\sigma$ error bars)"
     )
-    plt.savefig(f"sawtooth_{N_sigma}sigma.png")
+    fig.tight_layout()
+    plt.savefig(f"sawtooth_{N_sigma}sigma.png", dpi=400)
     plt.clf()
-
 
 def compute_burnups(results, materials, times, power):
     """
