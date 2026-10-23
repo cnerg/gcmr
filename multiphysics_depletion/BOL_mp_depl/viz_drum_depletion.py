@@ -101,6 +101,8 @@ def main(results_path, drum_angles):
 
     for nuc in nuclide_list:
         plot_total_atoms(nuc, results_path, drum_angles)
+    for nuc in nuclide_list:
+        plot_total_atoms(nuc, results_path, drum_angles, yscale="log")
     # zoomed in poison plots
     poison_ylims = [[3e23, 1.3e24], [1e23, 1.3e24], [1e22, 9e23]]
     poison_slices = [(0, 20), (0, 25), (20, 40)]
@@ -137,10 +139,6 @@ def plot_pass_2(results_path, nuclide_list):
     ax1.errorbar(
         bu, k_pass_2, fmt=".", yerr=sig_k_pass_2, elinewidth=1, capsize=2, capthick=1
     )
-    # plot boundaries for 100, 200 pcm off critical
-    k_lines = [0.998,0.999,1.000,1.001,1.002]
-    for k in k_lines:
-        ax1.plot(np.linspace(-1, 62, 620), k * np.ones(620), "-k", alpha=0.5)
     ax2 = ax1.twinx()
     ax1.set_xlabel("Burnup [GWd/tonne-U]")
     ax1.set_ylim([0.989, 1.0022])
@@ -165,9 +163,9 @@ def plot_pass_2(results_path, nuclide_list):
     ]
     colors = ["C0", "C1", "C2", "C3", "C4", "C5", "C6"]
     for bound, color in zip(bounds, colors):
-        ax2.axhspan(bound[0], bound[1], color=color, alpha=0.2)
+        ax2.axhspan(bound[0], bound[1], color=color, alpha=0.3)
     plt.title("Depletion Following the Predicted Critical Schedule")
-    plt.savefig("pass_2.png")
+    plt.savefig("pass_2.png",dpi=400)
     plt.clf()
 
     for nuc in nuclide_list:
@@ -198,7 +196,7 @@ def compute_target_angles_over_burnup(
     is appended to the theta_crit list.
 
     Parameters
-    __________
+    ----------
     drum_angles : list of int, the drum angles at which there is depletion data for
     burnups : list of float, the burnup points at which the eigenvalue data exists at
     angle_to_eigs_dict : dict, int -> ndarray containing k,sig_k values
@@ -206,9 +204,10 @@ def compute_target_angles_over_burnup(
     k_target : float, default 1, the target eigenvalue at which each computed theta_target should result in
 
     Returns
-    _______
+    -------
     theta_targets : list of float, angles at bu_samples that give k_target
     """
+
     theta_targets = []
     if bu_samples is None:
         # if unspecified, just compute at the computed burn steps
@@ -230,13 +229,15 @@ def plot_quantity_over_drum_angles(
     burnups, angle_to_quantity_dict, ylabel, yticks, title, figname
 ):
     """
-    Function to plot k vs BU over a range of control drum angles
+    Function to plot k vs BU over a range of control drum angles. The quantity is expected to be
+    an ndarray with two columns of data.
 
     Parameters
-    __________
+    ----------
     burnups : list of float, burnup points with data
     angle_to_quantity_dict : dict, int -> ndarray containing data,uncertainty in data values at each burnup
     """
+
     for angle, data in angle_to_quantity_dict.items():
         data = angle_to_quantity_dict[angle]
         q, sig_q = data[:, 0], data[:, 1]
@@ -266,14 +267,15 @@ def populate_eigs_dict(drum_angles, results_path):
     Populates a dictionary of depletion data over a range of control drum angles
 
     Parameters
-    __________
+    ----------
     drum_angles : list of int, angles over which there is data
     results_path : str, path to directory that houses each angles' data
 
     Returns
-    _______
+    -------
     angle_to_eigs_dict : dict, int -> ndarray containing k,sig_k values
     """
+
     angle_to_eigs_dict = {}
     for angle in drum_angles:
         results = openmc.deplete.Results(
@@ -289,13 +291,14 @@ def convert_to_reactivity(angle_to_eigs_dict):
     Takes an angle to keff dictionary and converts the eigenvalue data to units of reactivity (rho).
 
     Parameters
-    __________
+    ----------
     angle_to_eigs_dict : dict, int -> ndarray containing k,sig_k values
 
     Returns
-    _______
+    -------
     angle_to_reactivity_dict : dict, int -> ndarray containing rho,sig_rho values
     """
+
     fraction_to_pcm = 100000
     angle_to_reactivity_dict = {}
     for angle, data in angle_to_eigs_dict.items():
@@ -320,7 +323,7 @@ def compute_fuel_reactivity_via_WLS(
     line data i.e, y = m*x + b with known y uncertainties. Uses the statsmodel package.
 
     Parameters
-    __________
+    ----------
     burnup_data : numpy array, sample burnup points
     reactivity_values :  numpy array, reactivity at each burnup
     reactivity_uncertainty :  numpy array, reactivity uncertainty at each burnup
@@ -328,7 +331,7 @@ def compute_fuel_reactivity_via_WLS(
     show_regression_data : bool, default False, whether to print information about the regression and its uncertainties
 
     Returns
-    _______
+    -------
     fuel_reactivity : numpy array, evaluated linear fit at test_burnups points
     slope_uncertainty : float, uncertainty in the estimated slope parameter
     intercept_uncertainty : float, uincertainty in the estimated intercept paramter
@@ -359,13 +362,14 @@ def isolate_poison_reactivity(angle_to_reactivity_dict, burnups, fit_start_idx):
     Takes a reactivity dictionary and isolates the contribution from poison
 
     Parameters
-    __________
+    ----------
     angle_to_reactivity_dict : dict, int -> ndarray containing rho,sig_rho values
 
     Returns
-    _______
+    -------
     angle_to_poison_reactivity_dict : dict, int -> ndarray containing rho,sig_rho values for the poison only
     """
+
     angle_to_poison_reactivity_dict = {}
 
     for angle, data in angle_to_reactivity_dict.items():
@@ -404,11 +408,11 @@ def populate_depletable_ID_lists(materials):
     """
     find's all the depletable fuel and poison IDs for a given openmc.Material object
     Parameters
-    _________
+    ----------
     materials : openmc.Materials object from which to collect depletable material IDs
 
     Returns
-    _______
+    -------
     depletable_fuel_mat_ids : list of str, the list of IDs corresponding to each fuel material in the problem
     depletable_poison_mat_ids : list of str, the list of IDs corresponding to each poison material in the problem
     """
@@ -447,23 +451,24 @@ def plot_total_atoms(
     the simulation and plots the results.
 
     Parameters
-    __________
+    ----------
     nuc : the nuclide to sum and plot at each step
     results_path : str, path to directory that houses each angles' data
     drum_angles : list of int, angles over which there is data
     one_plot : bool, default True, whether to plot the results from each drum angle on one plot or not
     """
+
     burnups, _ = compute_burnups(
         f"{results_path}/{drum_angles[0]}", specs.full_core_power / 6
     )
     if slice_tuple is None:
         res_slice = slice(None)
-        fig_name_base = f"{nuc}_vs_bu.png"
+        fig_name_base = f"{nuc}_vs_bu"
     else:
         start = slice_tuple[0]
         stop = slice_tuple[1]
         res_slice = slice(start, stop)
-        fig_name_base = f"{nuc}_vs_bu_slice_idx_{start}_to_{stop}.png"
+        fig_name_base = f"{nuc}_vs_bu_slice_idx_{start}_to_{stop}"
 
     if one_plot:
         fig_name = "all_angles_" + fig_name_base
@@ -472,6 +477,8 @@ def plot_total_atoms(
             plt.plot(burnups[res_slice], nuc_history[res_slice], label=str(angle))
         plt.title(f"All Angles {nuc} vs Burnup")
         plt.yscale(yscale)
+        if yscale == "log":
+            fig_name += "_log"
         if ylim is not None:
             plt.ylim(ylim)
         plt.ylabel(f"{nuc} [atoms]")
@@ -479,7 +486,7 @@ def plot_total_atoms(
         plt.minorticks_on()
         plt.grid(which="both")
         plt.legend(ncols=3)
-        plt.savefig(fig_name, dpi=400)
+        plt.savefig(f"{fig_name}.png", dpi=400)
         plt.clf()
     else:
         for angle in drum_angles:
@@ -488,13 +495,15 @@ def plot_total_atoms(
             plt.plot(burnups[res_slice], nuc_history[res_slice])
             plt.title(f"{angle} {nuc} vs Burnup")
             plt.yscale(yscale)
+            if yscale == "log":
+                fig_name += "_log"
             if ylim is not None:
                 plt.ylim(ylim)
             plt.ylabel(f"{nuc} [atoms]")
             plt.xlabel("Burnup [GWday/tonne-U]")
             plt.minorticks_on()
             plt.grid(which="both")
-            plt.savefig(fig_name, dpi=400)
+            plt.savefig(f"{fig_name}.png", dpi=400)
             plt.clf()
 
     return
@@ -512,7 +521,7 @@ def write_angle_depl_schedule(
     schedule.
 
     Parameters
-    __________
+    ----------
     times : list of float, the time points units of [days]
     burnups : list of float, the burnup points
     burn_angles : list of float, angles computed at each burnup point
@@ -526,10 +535,10 @@ def write_angle_depl_schedule(
         )
     time_steps = times[1:] - times[:-1]
     burn_steps = burnups[1:] - burnups[:-1]
-    plt.plot(burnups, burn_angles, "-o", label="interpolated_theta")
+    plt.plot(burnups, burn_angles, "-o", label="step interpolated angle")
     if av_step:
         stair_data = 0.5 * (burn_angles[1:] + burn_angles[:-1])
-        label = "burn_step_av_angle"
+        label = "step average angle"
         title = "Step Averaged Critical Angle Schedule"
     else:
         # just plot the step graph using the beginning of step value
@@ -537,7 +546,7 @@ def write_angle_depl_schedule(
         # is fine because it's simply a prediction of k at the end of
         # pass 1 for each drum angle
         stair_data = burn_angles[:-1]
-        label = "BOS_critical_angle"
+        label = "BOS critical angle"
         title = "BOS Critical Angle Schedule"
     plt.stairs(stair_data, burnups, label=label)
     plt.title("BOS Critical Angle Schedule")
@@ -579,7 +588,7 @@ def retrieve_total_atoms(
     at each burnup step.
 
     Parameters
-    __________
+    ----------
     results_path : str, path to directory that houses each angles' data
     angle : str or int, the angle case to query dat from
     nuc : str, nuclide to sum
@@ -587,9 +596,10 @@ def retrieve_total_atoms(
     timestep_units : str, optional, default "d". the string for the timestep unit for OpenMC to use
 
     Returns
-    ________
+    -------
     total_atoms : list of float, the list of total atoms at each time step with the user specified settings
     """
+
     results = openmc.deplete.Results(
         filename=f"{results_path}/{angle}/depletion_results.h5"
     )
