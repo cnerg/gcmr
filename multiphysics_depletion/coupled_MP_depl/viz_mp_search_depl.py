@@ -7,17 +7,19 @@ import common_input as specs
 import convert_specs_to_openmc_units as units
 
 # gcmr script imports
-from viz_drum_depletion import populate_depletable_ID_lists
+import viz_drum_depletion
 from compare_results import compute_initial_mass_isotope
 
 
-def main(path, original_xml):
+def main(path, two_stage_schedule_path, two_stage_path, original_xml):
     """
     Given a path to simulation and a relative path to the original XML, plot the mp search + depl results
 
     Parameters
     ----------
     path : str, path to the simulation inputs
+    two_stage_schedule_path : str, path to schedule.csv for the two tage method
+    two_stage_path : str, path to the two_stage results, angle and theta_crit_depl directories.
     original_xml : str, location of original XML input relative to `path`
     """
     # plotting convenience
@@ -42,7 +44,22 @@ def main(path, original_xml):
     )
 
     plot_search_and_deplete(burnups, cardinal_mp_search_results_dict, depleted_keff)
-    plot_search_and_deplete(burnups, cardinal_mp_search_results_dict, depleted_keff, N_sigma=3)
+    plot_search_and_deplete(
+        burnups, cardinal_mp_search_results_dict, depleted_keff, N_sigma=3
+    )
+
+    # compare two stage and mp_search critical angle predictions
+    _, _, two_stage_EOS_burnups, _, two_stage_critical_angles = np.loadtxt(
+        two_stage_schedule_path, skiprows=1, delimiter=",", unpack=True
+    )
+    # add 0 to beginning since it's omitted in CSV
+    two_stage_burnups = np.insert(two_stage_EOS_burnups, 0, 0)
+    compare_crit_angles(
+        two_stage_burnups,
+        two_stage_critical_angles,
+        burnups,
+        [float(val[0]) for val in cardinal_mp_search_results_dict.values()],
+    )
 
     ###############################################################################
     # ISOTOPE PLOTS
@@ -53,6 +70,114 @@ def main(path, original_xml):
 
     for nuc in nuclide_list:
         plot_total_atoms(nuc, results, materials, burnups)
+        compare_total_atoms(
+            nuc, (burnups, results, materials), two_stage_path, two_stage_burnups
+        )
+
+
+def compare_total_atoms(nuc, MPCS_tuple, two_stage_path, two_stage_bu):
+    """
+    Plot isotopic totals as a function of burnup for two stage and MPCS on one plot,
+    both as totals and a ratio.
+
+    Parameters
+    ----------
+    nuc : str, the nuclide to compare
+    MPCS_tuple : tuple of MPCS data needed for plotting
+    two_stage_path : str, path to the two_stage results, angle and theta_crit_depl directories
+    two_stage_bu : np.array, burnup points over which there is data
+    """
+
+    # break tuple into individual variables for clarity and reuse
+    MPCS_bu = MPCS_tuple[0]
+    MPCS_results = MPCS_tuple[1]
+    MPCS_mats = MPCS_tuple[2]
+
+    MPCS_total_atoms = retrieve_total_atoms(nuc, MPCS_results, MPCS_mats)
+    two_stage_total_atoms = viz_drum_depletion.retrieve_total_atoms(
+        two_stage_path, "theta_crit_depl", nuc
+    )
+    plt.plot(
+        two_stage_bu, two_stage_total_atoms, "o", color="#EE7733", label="Two Stage"
+    )
+    plt.plot(MPCS_bu, MPCS_total_atoms, "o", color="#0077BB", label="MPCS")
+    plt.xlim([0, 62])
+    plt.xticks(np.linspace(0, 62, 32))
+    plt.xlabel("Burnup [GWday/tonne-U]")
+    plt.yscale("log")
+    plt.ylabel(f"{nuc} [atoms]")
+    plt.legend()
+    plt.grid(linewidth=0.7)
+    plt.savefig(f"{nuc}_vs_bu_comparison.png", dpi=400)
+    plt.clf()
+
+    ratio = []
+    for bu_idx in range(len(MPCS_bu)):
+        if MPCS_total_atoms[bu_idx] == 0:
+            if bu_idx == 0:
+                ratio.append(1.0)
+            else:
+                print(
+                    "WARNING: The MPCS total atoms was zero for a step that was not the first step"
+                )
+        else:
+            ratio.append(two_stage_total_atoms[bu_idx] / MPCS_total_atoms[bu_idx])
+
+    plt.plot(MPCS_bu, ratio, "o", color="#EE3377")
+    plt.ylim([0.85, 1.15])
+    plt.xlim([0, 62])
+    plt.xticks(np.linspace(0, 62, 32))
+    plt.xlabel("Burnup [GWday/tonne-U]")
+    plt.ylabel(f"{nuc} Ratio Total Atoms Two Stage to MPCS")
+    plt.grid(linewidth=0.7)
+    plt.tight_layout()
+    plt.savefig(f"{nuc}_vs_bu_ratio_two_stage_to_MPCS.png", dpi=400)
+    plt.clf()
+
+    return
+
+
+def compare_crit_angles(
+    two_stage_burnups, two_stage_critical_angles, MPCS_burnups, MPCS_crit_angles
+):
+    """
+    Plot two stage angles and MPCS angles on one plot.
+
+    Parameters
+    ----------
+    two_stage_burnups : np.array, burnups for the two stage method
+    two_stage_critical_angles : np.array, critical angles for each burnup in two_stage_burnups
+    MPCS_burnups : burnups for the multiphysics search points
+    MPCS_crit_angles : list of multiphysics criticality search angles for each burnup in MPCS_burnups
+
+    """
+    plt.stairs(
+        two_stage_critical_angles,
+        two_stage_burnups,
+        color="#EE7733",
+        linewidth=1,
+        baseline=None,
+        label="Two Stage",
+    )
+    plt.stairs(
+        MPCS_crit_angles,
+        MPCS_burnups,
+        color="#0077BB",
+        linewidth=2,
+        baseline=None,
+        label="MPCS",
+    )
+    plt.xlim([0, 62])
+    plt.ylim([0, 180])
+    plt.xticks(np.linspace(0, 62, 32))
+    plt.yticks(np.linspace(0, 180, 7))
+    plt.xlabel("Burnup [GWday/tonne-U]")
+    plt.ylabel("Control Drum Angle [degrees]")
+    plt.title(r"$\theta_{crit}$ Predictions for Low and High Fidelity Models")
+    plt.legend()
+    plt.grid(linewidth=0.7)
+    plt.savefig("crit_angle_comparison.png", dpi=400)
+    plt.clf()
 
 
 def get_critical_search_results(time_steps):
@@ -121,7 +246,7 @@ def plot_total_atoms(
     ----------
     nuc : str, nuclide to plot
     results : openmc.deplete.Results object containing data for each step
-    materials : openmc.Materials object containing all the materials in the problem 
+    materials : openmc.Materials object containing all the materials in the problem
     burnups : numpy array, burnup at each simulation point
     count : str, default "both". which depletable materials to include when totaling. other options are fuel and poison.
     yscale : str, default "linear"
@@ -155,14 +280,14 @@ def retrieve_total_atoms(
     ---------
     nuc : str, nuclide to total
     results : openmc.deplete.Results object containing data for each step
-    materials : openmc.Materials object containing all the materials in the problem 
+    materials : openmc.Materials object containing all the materials in the problem
     count : str, default "both". which depletable materials to include when totaling. other options are fuel and poison.
     timestep_units: str, default "d"
     Returns
     -------
     """
-    depletable_fuel_mat_ids, depletable_poison_mat_ids = populate_depletable_ID_lists(
-        materials
+    depletable_fuel_mat_ids, depletable_poison_mat_ids = (
+        viz_drum_depletion.populate_depletable_ID_lists(materials)
     )
     if count == "both":
         id_list = depletable_fuel_mat_ids + depletable_poison_mat_ids
@@ -185,6 +310,7 @@ def retrieve_total_atoms(
         total_atoms += atoms
     return total_atoms
 
+
 def create_lc(ordered_points, colors, linestyles):
     """
     Given a list of points, group them into pairs to draw lines between each pair
@@ -200,12 +326,22 @@ def create_lc(ordered_points, colors, linestyles):
     matplotlib.collections.Linecollection for specified parameters
     """
     # take the ordered poitns and zip them into groups of two so that LineCollection draws a line between the two points in each tuple
-    list_of_segment_pairs = list(zip(ordered_points[1::2],ordered_points[::2]))
-    return LineCollection(list_of_segment_pairs, colors=colors, linestyles=linestyles, linewidths=1, zorder=2)
+    list_of_segment_pairs = list(zip(ordered_points[1::2], ordered_points[::2]))
+    return LineCollection(
+        list_of_segment_pairs,
+        colors=colors,
+        linestyles=linestyles,
+        linewidths=1,
+        zorder=2,
+    )
 
 
 def plot_search_and_deplete(
-    burnups, cardinal_mp_search_results_dict, depleted_keff, N_sigma=2
+    burnups,
+    cardinal_mp_search_results_dict,
+    depleted_keff,
+    N_sigma=2,
+    add_numbering=False,
 ):
     """
     Plot the BOS eigenvalues and drum data from Cardinal on the same plot
@@ -226,14 +362,14 @@ def plot_search_and_deplete(
         [val[1] for val in cardinal_mp_search_results_dict.values()]
     )
 
-    fig, (ax1,ax2) = plt.subplots(2,1)
+    fig, (ax1, ax2) = plt.subplots(2, 1)
     # use BOL k from depletion, there will be no mp_search k,theta at the final burnup
     ax1.errorbar(
         burnups[:-1],
         mp_search_keff_data[:, 0],
         marker="o",
         linestyle="None",
-        markerfacecolor='None',
+        markerfacecolor="None",
         yerr=N_sigma * mp_search_keff_data[:, 1],
         elinewidth=1,
         capsize=2,
@@ -252,8 +388,26 @@ def plot_search_and_deplete(
         capthick=1,
         label="EOS",
     )
-    for bu_idx, (bu, mps_k, dep_k, crit_angle) in enumerate(zip(burnups[1:],mp_search_keff_data[:,0],depleted_keff[1:, 0], crit_angles)):
-        print(f"step {bu_idx:2} (angle={crit_angle:0.5f} with k={mps_k:0.5f}) ends at bu={bu:9.5f} with depleted k={dep_k:0.5f}")
+    if add_numbering is True:
+        for step, (bu, mps_k) in enumerate(
+            zip(burnups[:-1], mp_search_keff_data[:, 0])
+        ):
+            ax1.annotate(
+                step,
+                xy=(bu, mps_k),
+                textcoords="offset points",
+                xytext=(0, 22),
+                ha="center",
+                va="bottom",
+                fontsize=6,
+            )
+
+    for bu_idx, (bu, mps_k, dep_k, crit_angle) in enumerate(
+        zip(burnups[1:], mp_search_keff_data[:, 0], depleted_keff[1:, 0], crit_angles)
+    ):
+        print(
+            f"step {bu_idx:2} (angle={crit_angle:0.5f} with k={mps_k:0.5f}) ends at bu={bu:9.5f} with depleted k={dep_k:0.5f}"
+        )
 
     ax1.axhline(y=1.0, color="black")
     ax1.set_yticks(np.linspace(0.996, 1.004, 9))
@@ -269,21 +423,23 @@ def plot_search_and_deplete(
     ax2.set_axisbelow(True)
 
     # group BOS keff and EOS keff with their burnups
-    BOS_tup_list = list(zip(burnups[:-1],mp_search_keff_data[:, 0]))
-    EOS_tup_list = list(zip(burnups[1:],depleted_keff[1:, 0]))
+    BOS_tup_list = list(zip(burnups[:-1], mp_search_keff_data[:, 0]))
+    EOS_tup_list = list(zip(burnups[1:], depleted_keff[1:, 0]))
     depl_diag_point_pair_list = []
     # loop over the tuple lists and add pairs of points to be connected
     depl_diag_point_pair_list.append(BOS_tup_list[0])
-    for bos_tup,eos_tup in zip(BOS_tup_list[1:],EOS_tup_list[:-1]):
-        depl_diag_point_pair_list.extend([eos_tup,bos_tup])
+    for bos_tup, eos_tup in zip(BOS_tup_list[1:], EOS_tup_list[:-1]):
+        depl_diag_point_pair_list.extend([eos_tup, bos_tup])
     depl_diag_point_pair_list.append(EOS_tup_list[-1])
-    ax1.add_collection(create_lc(depl_diag_point_pair_list, colors="gray", linestyles="solid"))
+    ax1.add_collection(
+        create_lc(depl_diag_point_pair_list, colors="gray", linestyles="solid")
+    )
 
     ax2.set_xlabel("Burnup [GWday/tonne-U]")
     ax2.set_ylabel("Control Drum Angle [degrees]")
     ax2.set_yticks(np.linspace(0, 180, 7))
-    for ax in [ax1,ax2]:
-        ax.set_xticks(np.linspace(0,62,32))
+    for ax in [ax1, ax2]:
+        ax.set_xticks(np.linspace(0, 62, 32))
         ax.legend()
         ax.grid()
     plt.suptitle(
@@ -293,6 +449,7 @@ def plot_search_and_deplete(
     fig.tight_layout()
     plt.savefig(f"sawtooth_{N_sigma}sigma.png", dpi=400)
     plt.clf()
+
 
 def compute_burnups(results, materials, times, power):
     """
@@ -310,7 +467,7 @@ def compute_burnups(results, materials, times, power):
     burnups: numpy array of computed burnups
     """
     # list to store OpenMC fuel material IDs ordered by material index
-    depletable_fuel_mat_ids, _ = populate_depletable_ID_lists(
+    depletable_fuel_mat_ids, _ = viz_drum_depletion.populate_depletable_ID_lists(
         materials
     )  # does not require poison IDs for initial fuel loading
 
@@ -338,7 +495,22 @@ def parse_args():
         "--path",
         dest="path",
         type=str,
-        help="The path to the simulation inputs, which contains multiphysics and depletion results in sub-directories",
+        help="The path to the MPCS simulation inputs, which contains multiphysics and depletion results in sub-directories",
+    )
+    ap.add_argument(
+        "-tssp",
+        "--two_stage_schedule_path",
+        dest="two_stage_schedule_path",
+        type=str,
+        default="/home/lgross/cnerg/gcmr/multiphysics_depletion/BOL_mp_depl/schedule.csv",
+        help="The path to the schedule.csv file",
+    )
+    ap.add_argument(
+        "-tsp",
+        "--two_stage_path",
+        dest="two_stage_path",
+        type=str,
+        help="The path to the two_stage results, angle and theta_crit_depl directories.",
     )
     ap.add_argument(
         "-oxml",
@@ -354,4 +526,6 @@ def parse_args():
 if __name__ == "__main__":
     args = parse_args()
     units.convert_specs_to_openmc_units()
-    main(args.path, args.original_xml)
+    main(
+        args.path, args.two_stage_schedule_path, args.two_stage_path, args.original_xml
+    )
