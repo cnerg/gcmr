@@ -63,7 +63,7 @@ def main(tols, powers):
             "Final Drum Angle vs Drum Angle Convergence Tolerance",
             "Final Drum Angle",
             np.linspace(112, 136, 13),
-            ["b", "g"],
+            ["r", "k"],
             f"tol_vs_final_drum_angle{bc_dict[bc_type]}",
             show_av=True,
             xlog=False,
@@ -75,7 +75,7 @@ def main(tols, powers):
             "Total Iterations vs Drum Angle Convergence Tolerance",
             "Total Monte Carlo Search Iterations",
             [100, 125, 150, 175, 200, 225],
-            ["b", "g"],
+            ["r", "k"],
             f"tol_vs_total_its{bc_dict[bc_type]}",
         )
 
@@ -92,6 +92,16 @@ def main(tols, powers):
             "MW_500000_ppb",
             bc_dict[bc_type],
         )
+
+    metrics = ["diff_u_to_u","diff_u_to_sigma"]
+    abs_plot_bounds = [0.006,0.9]
+    colors = ["r","g"]
+    post_power_dir_names = ["MW","MW_500000_ppb"]
+    for power in powers:
+        for post_power_dir_name in post_power_dir_names:
+            for metric, abs_plot_bound,color in zip(metrics,abs_plot_bounds, colors):
+                plot_by_element_distribution(metric, abs_plot_bound, color=color, tol=1, power=power,post_power_dir_name=post_power_dir_name, timestep=20)
+
 
 def create_final_crit_drum_angle_dict_and_plot_results(
     tols,
@@ -234,8 +244,8 @@ def plot_drum_angle_heat_source_walk_over_tols(
     """
     for tol, color in zip(tols, color_scheme):
         plt.plot(
-            crit_drum_angle_convergence_dict[tol],
-            heat_source_rel_norm_convergence_dict[tol],
+            crit_drum_angle_convergence_dict[tol][1:],
+            heat_source_rel_norm_convergence_dict[tol][1:],
             "-o",
             color=color,
             label=tol,
@@ -453,6 +463,15 @@ def plot_tol_vs_metric(
     fig.savefig(f"{filebase}.png", dpi=400)
     fig.clf()
 
+def plot_by_element_distribution(metric_name, abs_plot_bound, color, tol, power, post_power_dir_name, timestep):
+    _, metrics = np.loadtxt(f"{power}_{post_power_dir_name}/{tol}/{power}_{post_power_dir_name}_tol_{tol}_{metric_name}_{timestep}.csv", skiprows=1, delimiter=",",unpack=True)
+    counts, bin_edges = np.histogram(metrics, bins=np.linspace(-abs_plot_bound,abs_plot_bound,35))
+    plt.stairs(counts/counts.sum(), bin_edges, color=color, fill=True)
+    plt.xlabel(metric_name)
+    plt.ylabel("Frequency")
+    plt.grid(True, color="lightgrey", linestyle="-", linewidth=0.5)
+    plt.savefig(f"{power}_{post_power_dir_name}_tol_{tol}_{metric_name}_distribution.png",dpi=400)
+    plt.clf()
 
 def parse_args():
     ap = ArgumentParser()
