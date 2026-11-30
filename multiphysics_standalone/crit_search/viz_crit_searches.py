@@ -93,14 +93,23 @@ def main(tols, powers):
             bc_dict[bc_type],
         )
 
-    metrics = ["diff_u_to_u","diff_u_to_sigma"]
-    abs_plot_bounds = [0.006,0.9]
-    colors = ["r","g"]
-    post_power_dir_names = ["MW","MW_500000_ppb"]
+    metrics = ["diff_u_to_u", "diff_u_to_sigma"]
+    abs_plot_bounds = [0.006, 0.9]
+    colors = ["r", "g"]
+    post_power_dir_names = ["MW", "MW_500000_ppb"]
     for power in powers:
         for post_power_dir_name in post_power_dir_names:
-            for metric, abs_plot_bound,color in zip(metrics,abs_plot_bounds, colors):
-                plot_by_element_distribution(metric, abs_plot_bound, color=color, tol=1, power=power,post_power_dir_name=post_power_dir_name, timestep=20)
+            for metric, abs_plot_bound, color in zip(metrics, abs_plot_bounds, colors):
+                plot_by_element_distribution(
+                    metric,
+                    abs_plot_bound,
+                    num_bins=35,
+                    color=color,
+                    tol=1,
+                    power=power,
+                    post_power_dir_name=post_power_dir_name,
+                    timestep=20,
+                )
 
 
 def create_final_crit_drum_angle_dict_and_plot_results(
@@ -463,15 +472,44 @@ def plot_tol_vs_metric(
     fig.savefig(f"{filebase}.png", dpi=400)
     fig.clf()
 
-def plot_by_element_distribution(metric_name, abs_plot_bound, color, tol, power, post_power_dir_name, timestep):
-    _, metrics = np.loadtxt(f"{power}_{post_power_dir_name}/{tol}/{power}_{post_power_dir_name}_tol_{tol}_{metric_name}_{timestep}.csv", skiprows=1, delimiter=",",unpack=True)
-    counts, bin_edges = np.histogram(metrics, bins=np.linspace(-abs_plot_bound,abs_plot_bound,35))
-    plt.stairs(counts/counts.sum(), bin_edges, color=color, fill=True)
-    plt.xlabel(metric_name)
-    plt.ylabel("Frequency")
-    plt.grid(True, color="lightgrey", linestyle="-", linewidth=0.5)
-    plt.savefig(f"{power}_{post_power_dir_name}_tol_{tol}_{metric_name}_distribution.png",dpi=400)
+
+def plot_by_element_distribution(
+    metric_name,
+    abs_plot_bound,
+    num_bins,
+    color,
+    tol,
+    power,
+    post_power_dir_name,
+    timestep,
+):
+    _, metrics = np.loadtxt(
+        f"{power}_{post_power_dir_name}/{tol}/{power}_{post_power_dir_name}_tol_{tol}_{metric_name}_{timestep}.csv",
+        skiprows=1,
+        delimiter=",",
+        unpack=True,
+    )
+    counts, bin_edges = np.histogram(
+        metrics, bins=np.linspace(-abs_plot_bound, abs_plot_bound, num_bins)
+    )
+    norm_counts = counts / counts.sum()
+    fig, ax = plt.subplots()
+    ax.stairs(norm_counts, bin_edges, fc=color, ec="black", lw=0.5, fill=True)
+    ax.vlines(
+        bin_edges[1:-1],
+        ymin=0,
+        ymax=np.maximum(norm_counts[:-1], norm_counts[1:]),
+        color="black",
+        lw=0.5,
+    )
+    ax.set_xlabel(metric_name)
+    ax.set_ylabel("Frequency")
+    plt.savefig(
+        f"{power}_{post_power_dir_name}_tol_{tol}_{metric_name}_distribution.png",
+        dpi=400,
+    )
     plt.clf()
+
 
 def parse_args():
     ap = ArgumentParser()
