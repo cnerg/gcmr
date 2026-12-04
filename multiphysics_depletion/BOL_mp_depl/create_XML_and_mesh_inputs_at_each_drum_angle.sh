@@ -5,7 +5,7 @@
 #SBATCH --nodes=1                      # number of job nodes (max is 168 nodes on general, 336 nodes on short)
 #SBATCH --ntasks-per-node=112          # mpi ranks per node
 #SBATCH --cpus-per-task=1              # threads per mpi rank
-#SBATCH --wckey=edu_res                # project code
+#SBATCH --wckey=mrxtr                  # project code
 #SBATCH --error=setup_inputs.err.%J    # job error file
 #SBATCH --output=setup_inputs.txt.%J   # job output file
 

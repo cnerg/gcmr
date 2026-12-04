@@ -569,7 +569,7 @@ def write_angle_depl_schedule(
     np.savetxt(
         f"{filebase}.csv",
         data,
-        header="end of step time [d],time step increment [d],end of step bu [GWDay/tonne-I],step burn increment [GWday/tonne-U],critical angle [deg]",
+        header="end of step time [d],time step increment [d],end of step bu [GWDay/tonne-U],step burn increment [GWday/tonne-U],critical angle [deg]",
         delimiter=",",
         fmt="%.5f",
         comments="",

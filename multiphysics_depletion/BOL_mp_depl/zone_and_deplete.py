@@ -133,7 +133,7 @@ def main(
             openmc.deplete.pool.NUM_PROCESSES = num_procs
         else:
             openmc.deplete.pool.USE_MULTIPROCESSING = False
-        time_steps = [1, 2, 2, 5, 10, 15] + [30] * 7 + [60] * 40
+        time_steps = [1, 2, 2, 5, 10, 15] + [30] * 7 + [60] * 42
         prev_results = (
             openmc.deplete.Results("depletion_results.h5") if (continue_run) else None
         )

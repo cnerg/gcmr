@@ -5,7 +5,7 @@
 #SBATCH --nodes=48                   # number of job nodes (mpi ranks) (max is 168 nodes on general, 336 nodes on short)
 #SBATCH --ntasks-per-node=1          # mpi ranks per node
 #SBATCH --cpus-per-task=112          # cpus per mpi rank
-#SBATCH --wckey=edu_res              # project code
+#SBATCH --wckey=mrxtr                # project code
 #SBATCH --mem=0                      # full memory of node
 #SBATCH --error=sixth_core.err.%J    # job error file
 #SBATCH --output=sixth_core.txt.%J   # job output file

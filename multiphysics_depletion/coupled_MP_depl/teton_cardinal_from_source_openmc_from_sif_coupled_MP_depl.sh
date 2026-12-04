@@ -5,7 +5,7 @@
 #SBATCH --nodes=16                    # number of job nodes (mpi ranks) 
 #SBATCH --ntasks-per-node=6           # mpi ranks per node
 #SBATCH --cpus-per-task=64            # cpus per mpi rank
-#SBATCH --wckey=edu_res               # project code
+#SBATCH --wckey=mrxtr                 # project code
 #SBATCH --mem=0                       # full memory of node
 #SBATCH --exclusive                   # only allow this job on the node
 #SBATCH --no-requeue                  # do not allow the job to be restarted if there is a node issue
