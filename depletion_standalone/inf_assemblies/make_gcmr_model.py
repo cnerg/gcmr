@@ -185,7 +185,7 @@ def infinite_asembly(
         ring_3 = multiphysics_ring_list([(coolant_universe, False), (reflector_universe, False), (reflector_universe, False)]*6, ring=3)
         ring_4 = multiphysics_ring_list([(reflector_universe, False), (reflector_universe, False), (coolant_universe, False), (reflector_universe, False)]*6, ring=4)
         ring_5 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, False), (reflector_universe, False), (reflector_universe, False), (coolant_universe, False)]*6, ring=5)
-        BeO_ring = multiphysics_ring_list([(reflector_universe, False)]*36, ring=6) # TODO verify this works as needed
+        BeO_ring = multiphysics_ring_list([(reflector_universe, False)]*36, ring=6)
         # fmt: on
 
         # append the list of universes for each layer so the final lattice unvierse list of lists is properly populated
@@ -369,7 +369,7 @@ def infinite_asembly(
         ring_3 = multiphysics_ring_list([(coolant_universe, False), (reflector_universe, False), (reflector_universe, False)]*6, ring=3)
         ring_4 = multiphysics_ring_list([(reflector_universe, False), (reflector_universe, False), (coolant_universe, False), (reflector_universe, False)]*6, ring=4)
         ring_5 = multiphysics_ring_list([(reflector_universe, False), (coolant_universe, False), (reflector_universe, False), (reflector_universe, False), (coolant_universe, False)]*6, ring=5)
-        BeO_ring = multiphysics_ring_list([(reflector_universe, False)]*36, ring=6) # TODO verify this works as needed
+        BeO_ring = multiphysics_ring_list([(reflector_universe, False)]*36, ring=6)
         # fmt: on
 
         # append the list of universes for each layer so the final lattice unvierse list of lists is properly populated
