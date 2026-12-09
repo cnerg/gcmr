@@ -15,5 +15,5 @@ module load container-mpich
 
 INPUTS_DIR=${PWD}
 export PYTHONUNBUFFERED=1
-export OPENMC_CROSS_SECTIONS=/scratch/groslewi/cross_sections/endfb-viii.0-hdf5/cross_sections.xml
-srun apptainer exec /scratch/groslewi/py-openmc_a533fcd_HDF5v1.10.8_1.sif python ${INPUTS_DIR}/../zone_and_deplete.py
+export OPENMC_CROSS_SECTIONS=/scratch/${USER}/cross_sections/endfb-viii.0-hdf5/cross_sections.xml
+srun apptainer exec /scratch/${USER}/py-openmc_a533fcd_HDF5v1.10.8_1.sif python ${INPUTS_DIR}/../zone_and_deplete.py

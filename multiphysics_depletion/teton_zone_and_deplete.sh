@@ -16,5 +16,5 @@ module load openmc/0.16.0
 # launch the script from the directory containing the XML, which should be in a drum angle directory within BOL_MP_DEPL 
 INPUTS_DIR=${PWD}
 export PYTHONUNBUFFERED=1
-export OPENMC_CROSS_SECTIONS=/scratch/groslewi/cross_sections/endfb-viii.0-hdf5/cross_sections.xml
+export OPENMC_CROSS_SECTIONS=/scratch/${USER}/cross_sections/endfb-viii.0-hdf5/cross_sections.xml
 srun --mpi=cray_shasta python ${INPUTS_DIR}/../zone_and_deplete.py # zone_and_deplete.py should be one level up

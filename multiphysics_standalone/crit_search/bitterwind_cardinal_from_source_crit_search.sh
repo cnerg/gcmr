@@ -15,7 +15,7 @@ TOL_ARRAY=(0.1 0.25 0.5 1 2 3 4 5 10)
 
 module purge
 module load use.moose openmpi/4.1.5_ucx1.14.1
-export APPTAINERENV_OPENMC_CROSS_SECTIONS=~/cross_sections/endfb-viii.0-hdf5/cross_sections.xml
+export APPTAINERENV_OPENMC_CROSS_SECTIONS=/scratch/${USER}/cross_sections/endfb-viii.0-hdf5/cross_sections.xml
 
 echo "using a Cardinal from source build with this commit hash"
 cd ~/cardinal && git rev-parse --short HEAD && cd -

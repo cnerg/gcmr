@@ -15,5 +15,5 @@ module load openmc/0.16.0
 
 # driver script lives in BOL_mp_depl/theta_crit_depl
 export PYTHONUNBUFFERED=1
-export OPENMC_CROSS_SECTIONS=~/cross_sections/endfb-viii.0-hdf5/cross_sections.xml
-srun --mpi=cray_shasta python run_interpolated_critical_depletion.py -bp /scratch/groslewi/cnerg/gcmr/multiphysics_depletion/BOL_mp_depl/
+export OPENMC_CROSS_SECTIONS=/scratch/${USER}/cross_sections/endfb-viii.0-hdf5/cross_sections.xml
+srun --mpi=cray_shasta python run_interpolated_critical_depletion.py -bp /scratch/${USER}/cnerg/gcmr/multiphysics_depletion/BOL_mp_depl/

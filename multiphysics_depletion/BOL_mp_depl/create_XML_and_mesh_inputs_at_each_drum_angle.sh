@@ -14,8 +14,8 @@ module load py-openmc use.moose cardinal-openmpi
 export APPTAINERENV_OPENMC_CROSS_SECTIONS=~/cross_sections/endfb-viii.0-hdf5/cross_sections.xml
 export OMP_NUM_THREADS=${SLURM_CPUS_PER_TASK}
 
-base_path=/scratch/groslewi/cnerg/gcmr/multiphysics_depletion/BOL_mp_depl
-build_script_path=/scratch/groslewi/cnerg/gcmr/multiphysics_standalone/sixth_core
+base_path=/scratch/${USER}/cnerg/gcmr/multiphysics_depletion/BOL_mp_depl
+build_script_path=/scratch/${USER}/cnerg/gcmr/multiphysics_standalone/sixth_core
 
 # note that you must provide a list of angles to build
 for angle in "$@"; do
