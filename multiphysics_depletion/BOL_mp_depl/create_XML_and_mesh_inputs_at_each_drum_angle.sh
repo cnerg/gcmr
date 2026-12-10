@@ -5,7 +5,7 @@
 #SBATCH --nodes=1                      # number of job nodes (max is 168 nodes on general, 336 nodes on short)
 #SBATCH --ntasks-per-node=112          # mpi ranks per node
 #SBATCH --cpus-per-task=1              # threads per mpi rank
-#SBATCH --wckey=edu_res                # project code
+#SBATCH --wckey=mrxtr                  # project code
 #SBATCH --error=setup_inputs.err.%J    # job error file
 #SBATCH --output=setup_inputs.txt.%J   # job output file
 
@@ -14,8 +14,8 @@ module load py-openmc use.moose cardinal-openmpi
 export APPTAINERENV_OPENMC_CROSS_SECTIONS=~/cross_sections/endfb-viii.0-hdf5/cross_sections.xml
 export OMP_NUM_THREADS=${SLURM_CPUS_PER_TASK}
 
-base_path=/scratch/groslewi/cnerg/gcmr/multiphysics_depletion/BOL_mp_depl
-build_script_path=/scratch/groslewi/cnerg/gcmr/multiphysics_standalone/sixth_core
+base_path=/scratch/${USER}/cnerg/gcmr/multiphysics_depletion/BOL_mp_depl
+build_script_path=/scratch/${USER}/cnerg/gcmr/multiphysics_standalone/sixth_core
 
 # note that you must provide a list of angles to build
 for angle in "$@"; do

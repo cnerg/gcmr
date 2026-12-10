@@ -5,7 +5,7 @@
 #SBATCH --nodes=16                    # number of job nodes (mpi ranks) 
 #SBATCH --ntasks-per-node=6           # mpi ranks per node
 #SBATCH --cpus-per-task=64            # cpus per mpi rank
-#SBATCH --wckey=edu_res               # project code
+#SBATCH --wckey=mrxtr                 # project code
 #SBATCH --mem=0                       # full memory of node
 #SBATCH --exclusive                   # only allow this job on the node
 #SBATCH --no-requeue                  # do not allow the job to be restarted if there is a node issue
@@ -18,7 +18,7 @@ export OMP_DYNAMIC=FALSE
 export OMP_PROC_BIND=true
 export OMP_PLACES=cores
 export OMPI_MCA_osc=rdma # necessary for OpenMPI 5.X or MOOSE will hang
-export OPENMC_CROSS_SECTIONS=/scratch/groslewi/cross_sections/endfb-viii.0-hdf5/cross_sections.xml
+export OPENMC_CROSS_SECTIONS=/scratch/${USER}/cross_sections/endfb-viii.0-hdf5/cross_sections.xml
 
 let N_MPI=${SLURM_NNODES}*${SLURM_NTASKS_PER_NODE}
 
@@ -34,7 +34,7 @@ else
     # if not, grab the average fuel temperature from csv
     module purge
     module load container-mpich
-    T_prev_av_fuel=$(srun -n 1 apptainer exec /scratch/groslewi/py-openmc_a533fcd_HDF5v1.10.8_1.sif python grab_Tavg_fuel.py)
+    T_prev_av_fuel=$(srun -n 1 apptainer exec /scratch/${USER}/py-openmc_a533fcd_HDF5v1.10.8_1.sif python grab_Tavg_fuel.py)
     T_IC=$((T_prev_av_fuel + 100)) # if reading av fuel temp from csv, add 100K for burnout region
 fi
 
@@ -46,7 +46,7 @@ do
     mkdir -p "step_${step}_dt_${dt}"
     module purge
     module load openmpi/5.0.9-gcc13-3nks 
-    srun --mpi=pmix -n ${N_MPI} /scratch/groslewi/teton_cardinal/cardinal-opt -i multiphysics_crit_search.i T_IC=${T_IC} tol=${search_tol} --n-threads=${SLURM_CPUS_PER_TASK}
+    srun --mpi=pmix -n ${N_MPI} /scratch/${USER}/teton_cardinal/cardinal-opt -i multiphysics_crit_search.i T_IC=${T_IC} tol=${search_tol} --n-threads=${SLURM_CPUS_PER_TASK}
     # copy properties file to backup, needed for depletion step
     cp properties.h5 "step_${step}_dt_${dt}"
     # move all MP simulation outputs to backup, not needed for depletion step
@@ -56,7 +56,7 @@ do
     # do single depletion step
     module purge
     module load container-mpich
-    srun apptainer exec /scratch/groslewi/py-openmc_a533fcd_HDF5v1.10.8_1.sif python update_model_and_run_single_depletion_step.py --base_path=${SLURM_SUBMIT_DIR} --n_procs=${N_MPI} --curr_step="${step}" -ts "${time_steps[@]}" 
+    srun apptainer exec /scratch/${USER}/py-openmc_a533fcd_HDF5v1.10.8_1.sif python update_model_and_run_single_depletion_step.py --base_path=${SLURM_SUBMIT_DIR} --n_procs=${N_MPI} --curr_step="${step}" -ts "${time_steps[@]}" 
     # the updated materials.xml and current depletion_results.h5 should be backed up in the step folder
     # but should persist for the next Cardinal solve to update nuclide densities. 
     # the other depl outputs should all be grouped in the output directory specified by the python file, 
@@ -68,7 +68,7 @@ do
     if [ -n "$2" ]; then 
         :
     else 
-        T_prev_av_fuel=$(srun -n 1 apptainer exec /scratch/groslewi/py-openmc_a533fcd_HDF5v1.10.8_1.sif python grab_Tavg_fuel.py)
+        T_prev_av_fuel=$(srun -n 1 apptainer exec /scratch/${USER}/py-openmc_a533fcd_HDF5v1.10.8_1.sif python grab_Tavg_fuel.py)
         T_IC=$((T_prev_av_fuel + 100)) # if reading av fuel temp from csv, add 100K for burnout region
     fi
     ((step++))
