@@ -20,7 +20,7 @@ def main(results_path, drum_angles):
     ###############################################################################
 
     burnups, _ = compute_burnups(
-        f"{results_path}/{drum_angles[0]}", specs.full_core_power / 6
+        f"{results_path}/{drum_angles[0]}/depl_outputs", specs.full_core_power / 6
     )
     times, angle_to_eigs_dict = populate_eigs_dict(drum_angles, results_path)
     plot_quantity_over_drum_angles(
@@ -52,46 +52,40 @@ def main(results_path, drum_angles):
         figname="pass_1_rho_poison.png",
     )
 
-    for k_target in [1.005, 1.002, 1.00125, 1.001, 1.000]:
-        theta_crits = compute_target_angles_over_burnup(
-            drum_angles, burnups, angle_to_eigs_dict, k_target=k_target
-        )
-        plt.plot(burnups, theta_crits, "-o")
-        plt.title(
-            f"Predicting Control Drum Angle Over Burnup for k_target = {k_target}"
-        )
-        plt.xlim([0, 62])
-        plt.ylim([0, 180])
-        plt.xticks(np.linspace(0, 62, 32))
-        plt.yticks(np.linspace(0, 180, 19))
-        plt.xlabel("Burnup [GWday/tonne-U]")
-        plt.ylabel(r"$\theta_{k_{target}}(BU)$")
-        plt.legend()
-        plt.grid()
-        plt.savefig(f"predicted_theta_k_target_{k_target}.png", dpi=400)
-        plt.clf()
+    theta_crits = compute_target_angles_over_burnup(drum_angles, burnups, angle_to_eigs_dict)
+    plt.plot(burnups, theta_crits, "-o")
+    plt.title("Predicting Critical Control Drum Angle Over Burnup")
+    plt.xlim([0, 66])
+    plt.ylim([0, 180])
+    plt.xticks(np.linspace(0, 66, 34))
+    plt.yticks(np.linspace(0, 180, 19))
+    plt.xlabel("Burnup [GWday/tonne-U]")
+    plt.ylabel(r"$\theta_{k_{target}}(BU)$")
+    plt.legend()
+    plt.grid()
+    plt.savefig(f"predicted_theta_crit.png", dpi=400)
+    plt.clf()
 
     # add one more point between first two burnup steps to improve initial xenon estimate
     time_add, bu_add = 0.5 * (times[0] + times[1]), 0.5 * (burnups[0] + burnups[1])
     bu_sched = np.insert(burnups, 1, bu_add)
     time_sched = np.insert(times, 1, time_add)
-    theta_crits = compute_target_angles_over_burnup(
-        drum_angles, burnups, angle_to_eigs_dict, bu_samples=bu_sched, k_target=1.0
-    )
-    theta_500_pcm_higher = compute_target_angles_over_burnup(
-        drum_angles, burnups, angle_to_eigs_dict, bu_samples=bu_sched, k_target=1.005
-    )
+    bu_to_time_conv = time_sched[-1]/bu_sched[-1]
+    # 1) remove the last two time and BU steps which were visibly subcritical in pass 1
+    bu_sched = bu_sched[:-2]
+    time_sched = time_sched[:-2]
+    fine_near_EOL_bus = np.linspace(62,62.001,11) 
+    # 2) small iterative process found that beyond 62 GWday/tonne-U, the predicted BOS angle is 180 signifying EOL
+    bu_sched = np.append(bu_sched, 62)
+    time_sched = np.append(time_sched, 62 * bu_to_time_conv)
+    theta_crits = compute_target_angles_over_burnup(drum_angles, burnups, angle_to_eigs_dict, bu_samples=bu_sched)
     # average BOS and EOS predicted angle for schedule
     write_angle_depl_schedule(time_sched, bu_sched, theta_crits)
     # BOS schedule
     write_angle_depl_schedule(
         time_sched, bu_sched, theta_crits, av_step=False, filebase="BOS_schedule"
     )
-    # try shifting k_target up for later subcritical state
-    theta_crit_modified = np.append(theta_crits[0:23], theta_500_pcm_higher[23:])
-    write_angle_depl_schedule(
-        time_sched, bu_sched, theta_crit_modified, filebase="modified_schedule"
-    )
+
     ###############################################################################
     # ISOTOPE PLOTS
     ###############################################################################
@@ -100,9 +94,9 @@ def main(results_path, drum_angles):
     nuclide_list = list(set(reactor_physics_isotopes + poisons))
 
     for nuc in nuclide_list:
-        plot_total_atoms(nuc, results_path, drum_angles)
+        plot_total_atoms(nuc, bu_sched, results_path, drum_angles)
     for nuc in nuclide_list:
-        plot_total_atoms(nuc, results_path, drum_angles, yscale="log")
+        plot_total_atoms(nuc, bu_sched, results_path, drum_angles, yscale="log")
     # zoomed in poison plots
     poison_ylims = [[3e23, 1.3e24], [1e23, 1.3e24], [1e22, 9e23]]
     poison_slices = [(0, 20), (0, 25), (20, 40)]
@@ -110,6 +104,7 @@ def main(results_path, drum_angles):
         for ylim, slice in zip(poison_ylims, poison_slices):
             plot_total_atoms(
                 nuc,
+                bu_sched,
                 results_path,
                 drum_angles,
                 yscale="log",
@@ -121,6 +116,15 @@ def main(results_path, drum_angles):
 
 
 def plot_pass_2(results_path, nuclide_list):
+    """
+    This function visualizes the critical depletion simulation eigenvalue evolution 
+    as well as plots nuclide evolution for the specified nuclides in nuclide_list.
+
+    Parameters
+    ----------
+    results_path : str, path to directory that houses each angles' data
+    nuclide_list : list of str, nuclides to visualize
+    """
     # load the schedule provided as input to pass 2
     _, _, pass_2_burnups, _, critical_angles = np.loadtxt(
         "schedule.csv", skiprows=1, delimiter=",", unpack=True
@@ -131,7 +135,7 @@ def plot_pass_2(results_path, nuclide_list):
 
     # load the eigenvalue results from pass 2
     pass_2_results = openmc.deplete.Results(
-        f"{results_path}/theta_crit_depl/depletion_results.h5"
+        f"{results_path}/theta_crit_depl/depl_outputs/depletion_results.h5"
     )
     times_2, eigdata_pass2 = pass_2_results.get_keff(time_units="d")
     k_pass_2, sig_k_pass_2 = eigdata_pass2[:, 0], eigdata_pass2[:, 1]
@@ -253,7 +257,7 @@ def plot_quantity_over_drum_angles(
         )
     plt.xlabel("Burnup [GWd/tonne-U]")
     plt.ylabel(ylabel)
-    plt.xticks(np.linspace(0, 62, 32))
+    plt.xticks(np.linspace(0, 66, 34))
     plt.yticks(yticks)
     plt.title(title)
     plt.grid()
@@ -279,7 +283,7 @@ def populate_eigs_dict(drum_angles, results_path):
     angle_to_eigs_dict = {}
     for angle in drum_angles:
         results = openmc.deplete.Results(
-            filename=f"{results_path}/{angle}/depletion_results.h5"
+            filename=f"{results_path}/{angle}/depl_outputs/depletion_results.h5"
         )
         times, data = results.get_keff(time_units="d")
         angle_to_eigs_dict[angle] = data
@@ -439,6 +443,7 @@ def populate_depletable_ID_lists(materials):
 
 def plot_total_atoms(
     nuc,
+    burnups,
     results_path,
     drum_angles,
     yscale="linear",
@@ -453,14 +458,15 @@ def plot_total_atoms(
     Parameters
     ----------
     nuc : the nuclide to sum and plot at each step
+    burnups : list of burnup values corresponding to each depletion step
     results_path : str, path to directory that houses each angles' data
     drum_angles : list of int, angles over which there is data
+    yscale : str, default linear. linear or log
+    ylim : list, a list containing a minimum and maximum value for plotting
+    slice_tuple : tuple of int, indices of which to slice the plot
     one_plot : bool, default True, whether to plot the results from each drum angle on one plot or not
     """
 
-    burnups, _ = compute_burnups(
-        f"{results_path}/{drum_angles[0]}", specs.full_core_power / 6
-    )
     if slice_tuple is None:
         res_slice = slice(None)
         fig_name_base = f"{nuc}_vs_bu"
@@ -554,7 +560,7 @@ def write_angle_depl_schedule(
     plt.legend()
     plt.xlim([0, 62])
     plt.ylim([-1, 181])
-    plt.xticks(np.linspace(0, 62, 32))
+    plt.xticks(np.linspace(0, 62, 34))
     plt.yticks(np.linspace(0, 180, 19))
     plt.grid()
     plt.savefig(f"{filebase}.png", dpi=400)
@@ -601,10 +607,10 @@ def retrieve_total_atoms(
     """
 
     results = openmc.deplete.Results(
-        filename=f"{results_path}/{angle}/depletion_results.h5"
+        filename=f"{results_path}/{angle}/depl_outputs/depletion_results.h5"
     )
     materials = openmc.Materials.from_xml(
-        f"{results_path}/{angle}/depl_results/materials.xml"
+        f"{results_path}/{angle}/depl_outputs/materials.xml"
     )
 
     depletable_fuel_mat_ids, depletable_poison_mat_ids = populate_depletable_ID_lists(

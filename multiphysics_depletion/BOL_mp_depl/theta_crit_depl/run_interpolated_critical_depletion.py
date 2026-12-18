@@ -129,6 +129,7 @@ def continue_single_depletion_step(dts, powers, curr_model):
         prev_results=pr,
         chain_file="../../../depletion_standalone/casl_chain.xml",
     )
+    op.output_dir = "depl_outputs"  # put all outputs within a subdirectory
     openmc.deplete.CECMIntegrator(
         op, dts, powers, timestep_units="d", continue_timesteps=ct
     ).integrate(final_step=True)
